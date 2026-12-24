@@ -436,6 +436,9 @@ var bardemo := false
 var npcdemo := false
 var npcdemo_t := 0.0
 var npcdemo_stage := 0
+var markdemo := false
+var markdemo_t := 0.0
+var markdemo_stage := 0
 var bardemo_t := 0.0
 var bardemo_stage := 0
 var bt_arena_x := 18.6  # 当前战斗原点(街道18.6 / 办公楼内原地)
@@ -529,6 +532,7 @@ var click_dots: Array = []  # {id,level,pos,stand,face,action,arg,node,mat}
 var npc_dot_nodes: Array = []  # NPC互动白点池 {node,mat,info} 动态跟随NPC
 var stall_clerks: Array = []  # {spr,stall_x}
 var pending_npc: Dictionary = {}
+var hl_npc: Dictionary = {}  # 已高亮NPC(再点才对话, Hao 2026-12-25)
 var npc_line_i := 0
 var click_marker: MeshInstance3D
 var click_marker_t := 0.0
@@ -782,6 +786,7 @@ func _ready() -> void:
 	lifedemo = "--lifedemo" in args
 	bardemo = "--bardemo" in args
 	npcdemo = "--npcdemo" in args
+	markdemo = "--markdemo" in args
 	battlevisualdemo = "--battlevisualdemo" in args
 	p3demo = "--p3demo" in args
 	interactdemo = "--interactdemo" in args
@@ -2694,14 +2699,14 @@ void vertex() {
 }
 float ring_line(float d, float cyc, float wmul) {
 	float r = mix(0.16, 0.94, cyc);
-	float w = mix(0.048, 0.026, cyc) * wmul;
+	float w = mix(0.058, 0.034, cyc) * wmul;
 	return smoothstep(w, 0.0, abs(d - r)) * pow(1.0 - cyc, 1.6);
 }
 void fragment() {
 	float d = length(UV - vec2(0.5)) * 2.0;
 	float cyc = fract(anim_t * 0.26 + phase);
 	float cyc2 = fract(anim_t * 0.26 + phase + 0.5);
-	float dot_a = smoothstep(0.115, 0.082, d);
+	float dot_a = smoothstep(0.13, 0.095, d);
 	float ring_a = max(ring_line(d, cyc, 1.0),
 		ring_line(d, cyc2, 1.0) * 0.5);
 	float col_a = max(dot_a, ring_a * 0.92);
@@ -2731,6 +2736,35 @@ func _mark_set_color(mat: Material, col: Color, anim_t := -1.0) -> void:
 			(mat as ShaderMaterial).set_shader_parameter("anim_t", anim_t)
 	elif mat is StandardMaterial3D:
 		(mat as StandardMaterial3D).albedo_color = col
+
+# 高亮提示音(Hao 2026-12-25): 电子科技短促双音上扫, 程序合成无二进制
+var _hl_player: AudioStreamPlayer = null
+var hl_beep_count := 0
+func _hl_beep() -> void:
+	hl_beep_count += 1
+	if _hl_player == null:
+		var rate := 22050
+		var frames := int(0.11 * rate)
+		var data := PackedByteArray()
+		data.resize(frames * 2)
+		var phase := 0.0
+		for i in frames:
+			var tt := float(i) / rate
+			var f := lerpf(1480.0, 2210.0, tt / 0.11)
+			phase += TAU * f / rate
+			var env := minf(tt / 0.004, 1.0) * exp(-tt * 34.0)
+			var v := (sin(phase) * 0.62 + sin(phase * 2.0) * 0.22) * env
+			data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32767.0))
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = rate
+		wav.data = data
+		_hl_player = AudioStreamPlayer.new()
+		_hl_player.stream = wav
+		_hl_player.volume_db = -13.0
+		add_child(_hl_player)
+	if audio_unlocked:
+		_hl_player.play()
 
 var _mark_tex: ImageTexture = null
 func _excl_texture() -> ImageTexture:
@@ -2770,7 +2804,7 @@ func _excl_texture() -> ImageTexture:
 func _mark_quad(mat: Material, outdoor := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.62, 0.62) if outdoor else Vector2(0.17, 0.51)
+	q.size = Vector2(0.68, 0.68) if outdoor else Vector2(0.17, 0.51)
 	q.material = mat
 	mi.mesh = q
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3179,9 +3213,10 @@ func _set_state(t: float) -> void:
 		var orange_on := story_dead and String(dd.get("orange_id", "")) != "" \
 			and not _p13_dot_done(String(dd["orange_id"]))
 		var a_arm := armed_apt == di
-		var pulse := (0.88 if a_arm else \
+		var pulse := ((0.82 + 0.18 * sin(t * 9.0)) if a_arm else \
 			0.72 + 0.26 * sin(t * 2.2 + float(di) * 0.7)) * fade_a
-		_outline_alpha(dd, pulse)
+		_outline_alpha(dd, pulse,
+			Color(0.45, 0.95, 1.0) if a_arm else Color.TRANSPARENT)
 		_outline_visible(dd, hero_level == 3 and not opening \
 			and act_kind == "" and not done_a and not orange_on \
 			and not battle_active and fade_a > 0.02)  # 战斗中不显交互点
@@ -3202,17 +3237,20 @@ func _set_state(t: float) -> void:
 		var quest_c := _dot_is_quest(String(cd["id"]))
 		var fade_c := _dot_fade(cdist2, keep_c or quest_c)
 		var outdoor_c := _is_outdoor_level(int(cd["level"]))
-		var pulse2 := (0.95 if outdoor_c else \
-			0.85 + 0.15 * sin(t * (5.0 if armed else 2.2) \
-			+ float(di) * 0.7)) * fade_c
-		_mark_set_color(cd["mat"], Color(1.0, 0.82, 0.15, pulse2) \
-			if quest_c else Color(1, 1, 1, pulse2), t)
+		var pulse2 := ((0.82 + 0.18 * sin(t * 9.0)) if armed else \
+			(0.95 if outdoor_c else 0.85 + 0.15 * sin(t * 2.2 \
+			+ float(di) * 0.7))) * fade_c
+		var base_col := Color(1.0, 0.88, 0.25) if quest_c else Color(1, 1, 1)
+		if armed and not quest_c:
+			base_col = Color(0.45, 0.95, 1.0)  # 高亮青色
+		base_col.a = pulse2
+		_mark_set_color(cd["mat"], base_col, t)
 		var cnode := cd["node"] as MeshInstance3D
 		cnode.position = Vector3((cd["pos"] as Vector3).x,
-			(cd["pos"] as Vector3).y + (0.0 if outdoor_c else \
+			(cd["pos"] as Vector3).y + (0.22 if outdoor_c else \
 				sin(t * 2.2 + float(di) * 0.7) * 0.035),
 			(cd["pos"] as Vector3).z + 1.6)  # 室内浮动/户外涟漪扩散; 前移免被招牌吃掉
-		cnode.scale = Vector3.ONE * (1.25 if armed else 1.0)
+		cnode.scale = Vector3.ONE * (1.75 if armed else 1.0)
 		var dot_ok := not battle_active  # 战斗中街道/场景白点全藏(原仅battle/office_in判了)
 		if String(cd["id"]) == "battle":
 			dot_ok = story_dead and p14_stage >= 5 and not battle_done \
@@ -3240,9 +3278,12 @@ func _set_state(t: float) -> void:
 		var cdist := absf(hero_x - float(pd["stand"]))
 		var fade_p := _dot_fade(cdist, true)  # 线索=任务类, 黄标无距离限制
 		# v25 黄色感叹号慢闪，与白涟漪点区分；处理完消失（v24规则）
-		var pp := (0.95 if parmed else \
+		var pp := ((0.82 + 0.18 * sin(t * 9.0)) if parmed else \
 			0.82 + 0.18 * sin(t * 2.2)) * fade_p
-		_outline_alpha(pd, pp)
+		_outline_alpha(pd, pp,
+			Color(1.0, 0.9, 0.3) if parmed else Color.TRANSPARENT)
+		for onode in pd.get("outlines", []):
+			(onode as Node3D).scale = Vector3.ONE * (1.45 if parmed else 1.0)
 		_outline_visible(pd, story_dead and hero_level == 3 and not done \
 			and act_kind == "" and not battle_active and fade_p > 0.02)
 		if story_dead and not done and cdist < nearest_clue:
@@ -3322,7 +3363,9 @@ func _process(delta: float) -> void:
 		if shot_name.begins_with("mark-") and shot_frame == 8:
 			story_dead = true; p14_called = true; p14_met_may = false
 			p14_stage = 5; battle_done = false
-			if shot_name == "mark-bar":
+			if shot_name == "mark-hl-bar":
+				armed_dot = "bar_b03"
+			if shot_name in ["mark-bar", "mark-hl-bar"]:
 				hero_x = BAR_X + 4.95; hero_bar_z = 1.22
 				if bar_guests: bar_guests.populate_instant()
 			_apply_level_visibility()
@@ -3466,6 +3509,8 @@ func _process(delta: float) -> void:
 		_run_alitest()
 	elif clinicdemo:
 		_run_clinicdemo(delta)
+	elif markdemo:
+		_run_markdemo(delta)
 	elif npcdemo:
 		_run_npcdemo(delta)
 	elif bardemo:
@@ -5836,8 +5881,10 @@ func _make_ripple(pos: Vector3, col: Color) -> Dictionary:
 	add_child(dot)
 	return {"nodes": [dot], "mats": [cm]}
 
-func _outline_alpha(d: Dictionary, a: float) -> void:
-	var col: Color = d.get("ocol", Color.WHITE)
+func _outline_alpha(d: Dictionary, a: float,
+		col_override := Color.TRANSPARENT) -> void:
+	var col: Color = col_override if col_override.a > 0.0 \
+		else d.get("ocol", Color.WHITE)
 	for m in d.get("omats", []):
 		if m is ShaderMaterial:
 			(m as ShaderMaterial).set_shader_parameter("col",
@@ -6960,7 +7007,7 @@ func _build_click_dots() -> void:
 		add_child(nmi)
 		var om := _ripple_mat(fposmod(float(i) * 0.37, 1.0))
 		var oquad := QuadMesh.new()
-		oquad.size = Vector2(0.62, 0.62)
+		oquad.size = Vector2(0.68, 0.68)
 		oquad.material = om
 		npc_dot_nodes.append({"node": nmi, "mat": nm, "info": {},
 			"in_mesh": nmi.mesh, "out_mesh": oquad, "out_mat": om})
@@ -7058,6 +7105,7 @@ func _nav_to(x: float, face := 0) -> void:
 
 func _click_ground_bar(x: float, lz: float) -> void:
 	pending_npc = {}
+	hl_npc = {}
 	pending_dot = ""
 	armed_dot = ""
 	nav_tz = clampf(lz, 0.30, 3.20)
@@ -7066,6 +7114,7 @@ func _click_ground_bar(x: float, lz: float) -> void:
 
 func _click_ground_clinic(x: float, lz: float) -> void:
 	pending_npc = {}
+	hl_npc = {}
 	pending_dot = ""
 	armed_dot = ""
 	nav_tz = clampf(lz, 0.30, _clinic_d() - 0.35)
@@ -7074,6 +7123,7 @@ func _click_ground_clinic(x: float, lz: float) -> void:
 
 func _click_ground_ali(x: float, lz: float) -> void:
 	pending_npc = {}
+	hl_npc = {}
 	pending_dot = ""
 	armed_dot = ""
 	nav_tz = clampf(lz, 0.30, _ali_d() - 0.35)
@@ -7083,10 +7133,13 @@ func _click_ground_ali(x: float, lz: float) -> void:
 func _click_ground_x(x: float) -> void:
 	woman_armed = false
 	pending_npc = {}
+	hl_npc = {}
 	pending_dot = ""
 	armed_dot = ""
 	pending_apt = -1
 	armed_apt = -1
+	p13_armed = ""
+	p13_pending = ""
 	_nav_to(x, 1 if x > hero_x else -1)
 	_show_marker(Vector3(nav_x, hero_floor, _hero_z() if hero_level != 0 else 0.0))
 
@@ -7128,6 +7181,15 @@ func _click_dot(id: String) -> void:
 		return  # 正在走近，连点不加速不瞬移
 	pending_apt = -1
 	armed_apt = -1
+	hl_npc = {}
+	if at_stand and not nav_has and not nav_z_has:
+		# 已在旁: 首点只高亮+提示音, 再点才交互(Hao 2026-12-25)
+		armed_dot = id
+		pending_dot = ""
+		hero_dir = 1 if float(cd["stand"]) > hero_x + 0.05 else \
+			(-1 if float(cd["stand"]) < hero_x - 0.05 else hero_dir)
+		_hl_beep()
+		return
 	armed_dot = ""
 	pending_dot = id
 	var stand := float(cd["stand"])
@@ -7136,7 +7198,8 @@ func _click_dot(id: String) -> void:
 	_nav_to(stand, 1 if stand > hero_x + 0.05 else (-1 if stand < hero_x - 0.05 else hero_dir))
 	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35 and hero_level not in [5, 6, 7]:
 		nav_has = false
-		armed_dot = id  # 本来就站在门前：第一次点只站定转向，仍需再点
+		armed_dot = id  # 本来就站在门前：第一次点只高亮，仍需再点
+		_hl_beep()
 
 func _dot_action(cd: Dictionary) -> void:
 	match String(cd["action"]):
@@ -7252,14 +7315,22 @@ func _click_apt_dot(i: int) -> void:
 		return
 	pending_dot = ""
 	armed_dot = ""
+	hl_npc = {}
+	apt_face = int(d["face"])
+	if absf(hero_x - float(d["stand"])) < 0.4 and not nav_has:
+		armed_apt = i  # 首点高亮+提示音, 再点交互
+		pending_apt = -1
+		hero_dir = apt_face
+		_hl_beep()
+		return
 	armed_apt = -1
 	pending_apt = i
-	apt_face = int(d["face"])
 	_nav_to(float(d["stand"]), apt_face)
 	if absf(hero_x - float(d["stand"])) < 0.08:
 		nav_has = false
 		hero_dir = apt_face
 		armed_apt = i
+		_hl_beep()
 
 func _nav_step(delta: float) -> void:
 	if hero_level in [8, 10] and nav_has:
@@ -7308,12 +7379,15 @@ func _nav_step(delta: float) -> void:
 		if pending_dot != "":
 			armed_dot = pending_dot
 			pending_dot = ""
+			_hl_beep()
 		if pending_apt >= 0:
 			armed_apt = pending_apt
 			pending_apt = -1
+			_hl_beep()
 		if p13_pending != "":
 			p13_armed = p13_pending
 			p13_pending = ""
+			_hl_beep()
 		if hero_level == 3 and absf(hero_x - (woman_x - 0.78)) < 0.2:
 			woman_armed = true
 		return
@@ -7428,16 +7502,22 @@ func _update_npc_dots(t: float) -> void:
 				and clinic_quest_stage in [1, 2, 3]) \
 				or (String(info["kind"]) == "lin" \
 				and ali_quest_stage in [1, 2])
-		var fade := _dot_fade(dist, quest_n or (not pending_npc.is_empty()
+		var hl_n: bool = not hl_npc.is_empty() and hl_npc.get("spr") == spr
+		var fade := _dot_fade(dist, quest_n or hl_n
+			or (not pending_npc.is_empty()
 			and pending_npc.get("spr") == spr))
 		var outdoor_n := _is_outdoor_level(hero_level)
 		node.mesh = slot["out_mesh"] if outdoor_n else slot["in_mesh"]
 		node.visible = fade > 0.02 and not pano and not battle_active
 		node.position = spr.position + Vector3(0, 1.06 \
 			+ (0.0 if outdoor_n else sin(t * 2.2 + float(i) * 0.7) * 0.035), 0.06)
+		var npc_col := Color(1.0, 0.88, 0.25) if quest_n else Color(1, 1, 1)
+		if hl_n and not quest_n:
+			npc_col = Color(0.45, 0.95, 1.0)
+		npc_col.a = ((0.82 + 0.18 * sin(t * 9.0)) if hl_n else 0.94) * fade
+		node.scale = Vector3.ONE * (1.75 if hl_n else 1.0)
 		_mark_set_color(slot["out_mat"] if outdoor_n else slot["mat"],
-			Color(1.0, 0.82, 0.15, 0.95 * fade) if quest_n \
-			else Color(1, 1, 1, 0.92 * fade), t)
+			npc_col, t)
 		slot["info"] = info
 	# 待对话NPC: 跟随站位走近, 到位自动对话
 	if not pending_npc.is_empty():
@@ -7466,7 +7546,8 @@ func _update_npc_dots(t: float) -> void:
 			if arrived:
 				var info2 := pending_npc
 				pending_npc = {}
-				_npc_talk(info2)
+				hl_npc = info2  # 到位先高亮+提示音, 再点才对话
+				_hl_beep()
 			elif not nav_has:
 				if hero_level in [5, 6, 8]:
 					nav_tz = float(pending_npc["stand_z"])
@@ -7485,6 +7566,11 @@ func _click_npc_dot(screen_pos: Vector2) -> bool:
 			best = slot["info"]
 	if best.is_empty():
 		return false
+	if not hl_npc.is_empty() and hl_npc.get("spr") == best.get("spr"):
+		hl_npc = {}
+		pending_npc = {}
+		_npc_talk(best)  # 已高亮再点才开启对话
+		return true
 	pending_dot = ""
 	armed_dot = ""
 	pending_npc = best
@@ -8029,6 +8115,31 @@ func _run_clicktest() -> void:
 		.get_shader_parameter("col")
 	if bcol.g < 0.7 or bcol.b > 0.35:
 		fails += 1; print("FAIL quest ripple not yellow ", bcol)
+	# 14 高亮两段(Hao 2026-12-25): 近旁首点高亮+提示音不交互,
+	# 点别处取消, 再点才交互
+	var beeps0 := hl_beep_count
+	hero_x = 11.0; hero_zoff = 0.0; armed_dot = ""; pending_dot = ""
+	var money0 := p14_money
+	_click_dot("stall_11.0")
+	if armed_dot != "stall_11.0" or hl_beep_count != beeps0 + 1 \
+			or p14_money != money0:
+		fails += 1; print("FAIL hl first tap armed=", armed_dot,
+			" beeps=", hl_beep_count - beeps0)
+	_set_state(2.1)
+	var hlcol: Color = (mark_by_id["stall_11.0"]["mat"] as ShaderMaterial) \
+		.get_shader_parameter("col")
+	if hlcol.b < 0.9 or hlcol.r > 0.6:
+		fails += 1; print("FAIL hl not cyan ", hlcol)
+	_click_ground_x(9.0)
+	if armed_dot != "":
+		fails += 1; print("FAIL hl not cancelled by ground tap")
+	_nav_until_done()
+	hero_x = 11.0
+	_click_dot("stall_11.0")
+	_click_dot("stall_11.0")  # 第二点才交互(买零食扣款或对话)
+	if not exam_active and p14_money == money0:
+		fails += 1; print("FAIL hl second tap no interact")
+	_p14_finish_dialogue()
 	print("CLICKTEST ", "PASS click-move + two-stage dots + proximity/zoom/clue" if fails == 0
 		else "FAIL %d" % fails)
 	get_tree().quit()
@@ -8572,6 +8683,12 @@ func _click_p13_dot(id: String) -> void:
 				_start_open_lines(_exam_lines(id))
 				_p14_refresh_stage()
 				_p14_save()
+			return
+		if absf(hero_x - float(pd["stand"])) < 0.45 and not nav_has:
+			p13_armed = id  # 首点高亮+提示音, 再点查看
+			p13_pending = ""
+			hero_dir = int(pd["face"])
+			_hl_beep()
 			return
 		p13_armed = ""
 		p13_pending = id
@@ -14317,6 +14434,7 @@ func _bar_nav_step(delta: float) -> void:
 		if pending_dot != "":
 			armed_dot = pending_dot
 			pending_dot = ""
+			_hl_beep()
 		return
 	var wp: Vector2 = bar_path[0]
 	var d := wp - Vector2(hero_x, hero_bar_z)
@@ -14862,8 +14980,12 @@ func _run_bartest() -> void:
 			_update_npc_dots(3.3 + float(i) * 0.03)
 			if pending_npc.is_empty():
 				break
+		if exam_active or hl_npc.is_empty():
+			fails += 1; print("FAIL guest not highlighted on arrival")
+		_click_npc_dot(cam.unproject_position(
+			(talk_slot["node"] as MeshInstance3D).position))
 		if not exam_active:
-			fails += 1; print("FAIL guest talk not triggered")
+			fails += 1; print("FAIL guest talk not triggered on second tap")
 		_p14_finish_dialogue()
 	DirAccess.remove_absolute("user://nightingale_p14.cfg")
 	# 场所音效+无玻璃窗框(Hao 2026-12-24)
@@ -14948,6 +15070,43 @@ func _run_npcdemo(delta: float) -> void:
 		DirAccess.make_dir_recursive_absolute("res://capture")
 		get_viewport().get_texture().get_image().save_png(
 			"res://capture/npcframe_%03d.png" % int(t * 10.0))
+
+func _run_markdemo(delta: float) -> void:
+	# 户外涟漪+高亮演示: 点摊位走近到位高亮 -> 点地面取消 ->
+	# 再点高亮 -> 再点对话; 捕获帧拼GIF(Hao 2026-12-25)
+	markdemo_t += delta
+	var t := markdemo_t
+	if markdemo_stage == 0:
+		DirAccess.remove_absolute("user://nightingale_p14.cfg")
+		_p14_setup_free()
+		story_dead = true; p14_stage = 5; battle_done = false
+		p14_clock = 21 * 60 + 40; p14_money = 60
+		hero_level = 0; hero_x = 9.6; hero_zoff = 0.0
+		_apply_level_visibility()
+		_unlock_audio()
+		markdemo_stage = 1
+	elif markdemo_stage == 1 and t > 0.7:
+		_click_dot("stall_11.0")
+		markdemo_stage = 2
+	elif markdemo_stage == 2 and armed_dot == "stall_11.0" and t > 3.4:
+		_click_ground_x(9.9)  # 点别处取消高亮
+		markdemo_stage = 3
+	elif markdemo_stage == 3 and t > 4.8:
+		_click_dot("stall_11.0")
+		markdemo_stage = 4
+	elif markdemo_stage == 4 and armed_dot == "stall_11.0" and t > 6.6:
+		_click_dot("stall_11.0")  # 已高亮再点才交互
+		markdemo_stage = 5
+	elif markdemo_stage == 5 and t > 9.0:
+		print("MARKDEMO DONE exam=", exam_active, " beeps=", hl_beep_count)
+		get_tree().quit()
+		return
+	_nav_step(delta)
+	_set_state(t)
+	if int(t * 10.0) != int((t - delta) * 10.0) and t > 0.3:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/markframe_%03d.png" % int(t * 10.0))
 
 func _run_bardemo(delta: float) -> void:
 	# 街道进门 -> 室内走到B01见阿May -> B04柜台 -> 出门回街道, 捕获帧拼GIF
@@ -15115,6 +15274,7 @@ func _clinic_nav_step(delta: float) -> void:
 		if pending_dot != "":
 			armed_dot = pending_dot
 			pending_dot = ""
+			_hl_beep()
 		return
 	var wp: Vector2 = clinic_path[0]
 	var d := wp - Vector2(hero_x, hero_clinic_z)
@@ -16035,6 +16195,7 @@ func _ali_nav_step(delta: float) -> void:
 		if pending_dot != "":
 			armed_dot = pending_dot
 			pending_dot = ""
+			_hl_beep()
 		return
 	var wp: Vector2 = ali_path[0]
 	var d := wp - Vector2(hero_x, hero_ali_z)
