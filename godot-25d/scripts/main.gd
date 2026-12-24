@@ -2685,6 +2685,7 @@ func _mark_quad(mat: Material) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.layers = L_WORLD
 	mi.visible = false
+	mi.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))  # billboard防视锥误裁
 	return mi
 
 func _hide_interact_dots() -> void:
