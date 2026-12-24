@@ -6749,8 +6749,8 @@ func _build_click_dots() -> void:
 		CLINIC_X + 9.55, "clinic_staff", 0.0, -1, 0.85)
 	_add_dot("clinic_b_exit", 7, Vector3(CLINIC_B_X + 0.4, 1.45, -0.85),
 		CLINIC_B_X + 0.85, "clinic_b_exit", 0.0, -1, 0.85)
-	_add_dot("clinic_b_bed", 7, Vector3(CLINIC_B_X + 3.2, 1.3, -2.2),
-		CLINIC_B_X + 3.2, "clinic_b_bed", 0.0, -1, 1.35)
+	_add_dot("clinic_b_bed", 7, Vector3(CLINIC_B_X + 3.2, 1.3, -1.55),
+		CLINIC_B_X + 3.2, "clinic_b_bed", 0.0, -1, 0.70)
 	_add_dot("clinic_b_fridge", 7, Vector3(CLINIC_B_X + 5.4, 1.6, -3.9),
 		CLINIC_B_X + 5.4, "clinic_b_fridge", 0.0, -1, 3.05)
 	_add_dot("clinic_b_archive", 7, Vector3(CLINIC_B_X + 7.2, 1.6, -3.9),
@@ -14585,10 +14585,10 @@ const CLINIC_FOOTPRINTS := [
 	[8.04, 2.15, 0.674, 0.515], [9.72, 3.87, 0.92, 0.44],
 	[9.78, 2.15, 0.38, 0.445]]
 const CLINIC_B_FOOTPRINTS := [  # 地下6GLB施工包(Hao 2026-12-24)
-	[3.20, 2.20, 2.08, 0.85], [5.40, 3.90, 1.02, 0.64],
+	[3.20, 1.55, 2.08, 0.85], [5.40, 3.90, 1.02, 0.64],
 	[7.20, 3.90, 1.60, 0.56], [9.00, 2.20, 1.80, 0.80],
 	[10.60, 3.90, 0.92, 0.44], [4.76, 2.55, 0.54, 0.44],
-	[2.35, 3.65, 0.54, 0.44]]
+	[2.35, 2.45, 0.54, 0.44]]
 
 func _in_clinic() -> bool:
 	return hero_level in [6, 7]
@@ -14949,7 +14949,7 @@ func _build_clinic_basement() -> void:
 	for mi in fmeshes:
 		(mi as MeshInstance3D).cast_shadow = \
 			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for bp in [[3.20, 2.20], [5.40, 3.90], [7.20, 3.90], [9.00, 2.20]]:
+	for bp in [[3.20, 1.55], [5.40, 3.90], [7.20, 3.90], [9.00, 2.20]]:
 		blob(clinic_b_root, Vector3(CLINIC_B_X + float(bp[0]), 0.015,
 			-float(bp[1]) + 0.08), 1.1)
 	_clinic_glb(clinic_b_root, CLINIC_B_X, "supply_shelf", 10.60, 3.90,
@@ -15415,6 +15415,31 @@ func _run_clinictest() -> void:
 				>= (stair_e as Node3D).position.x \
 			or (stair_rail as Node3D).rotation.z <= 0.0:
 		fails += 1; print("FAIL clinic basement stair direction")
+	# 观察床前移不挡楼梯(Hao 2026-12-24 23:58): 床z=1.55靠镜头,
+	# 监测仪随床头z=2.45; 楼梯下行->通行带/床后道/床前道全通
+	var bed_node := clinic_b_root.get_node_or_null(
+		"BasementFurnitureOnly/B01_Bed")
+	var mon_node := clinic_b_root.get_node_or_null(
+		"BasementFurnitureOnly/B06_Monitor")
+	if bed_node == null or mon_node == null \
+			or absf((bed_node as Node3D).position.z + 1.55) > 0.01 \
+			or absf((mon_node as Node3D).position.z + 2.45) > 0.01:
+		fails += 1; print("FAIL clinic basement bed/monitor z")
+	var lvl_keep := hero_level
+	hero_level = 7
+	var chan_blocked := false
+	for i in 16:  # 楼梯下行口(x=1.8)南下到通行带
+		if _clinic_blocked(1.8, 3.8 - i * 0.2):
+			chan_blocked = true
+	for i in 15:  # 床后道东行(z=3.1)
+		if _clinic_blocked(1.8 + i * 0.2, 3.1):
+			chan_blocked = true
+	for i in 42:  # 床前通行带东行(z=0.6)
+		if _clinic_blocked(0.85 + i * 0.2, 0.6):
+			chan_blocked = true
+	hero_level = lvl_keep
+	if chan_blocked:
+		fails += 1; print("FAIL clinic basement bed blocks channel")
 	print("CLINICTEST ", "PASS enter-stafflock-quest-basement-confront-"
 		+ "night-treat-trade-save-exit" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()

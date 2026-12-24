@@ -9,11 +9,11 @@
       "id": "B01_Bed",
       "model": "basement_observation_bed",
       "x": 3.2,
-      "z": 2.2,
+      "z": 1.55,
       "footprint_w": 2.08,
       "footprint_d": 0.85,
       "interact_x": 3.2,
-      "interact_z": 1.35
+      "interact_z": 0.7
     },
     {
       "id": "B02_Cold",
@@ -59,11 +59,11 @@
       "id": "B06_Monitor",
       "model": "basement_patient_monitor",
       "x": 2.35,
-      "z": 3.65,
+      "z": 2.45,
       "footprint_w": 0.54,
       "footprint_d": 0.44,
       "interact_x": 2.35,
-      "interact_z": 3.03
+      "interact_z": 1.83
     }
   ],
   "keep_existing_shelf": {
