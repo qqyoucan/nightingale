@@ -298,6 +298,10 @@ var dodgedemo_t := 0.0
 var dodgedemo_stage := 0
 var bossdemo := false
 var scavdemo := false
+var carddemo := false
+var cardtest := false
+var carddemo_t := 0.0
+var carddemo_stage := 0
 var scavdemo_t := 0.0
 var scavdemo_stage := 0
 var bossdemo_t := 0.0
@@ -445,6 +449,7 @@ var safe_win_mat: StandardMaterial3D
 var env_ref: Environment
 var sun_ref: DirectionalLight3D
 var char_fill: OmniLight3D  # 跟随主角前侧补光: shaded人物吃场景光  # 月光/日光同一方向光, 昼夜切换色温能量角度
+var indoor_face_lights: Array = []  # [{spr, light, y_off}] 室内上半身柔和顺暖光(Hao 2026-12-24 19:58)
 var dn_lights: Array = []  # [light, base_energy, kind, base_color] kind=street/indoor/window/terrace
 var dn_emissives: Array = []  # [mat, base_energy, kind] kind=sign/city/terrace/indoor
 var dn_collected := false
@@ -664,6 +669,8 @@ func _ready() -> void:
 	dodgedemo = "--dodgedemo" in args
 	bossdemo = "--bossdemo" in args
 	scavdemo = "--scavdemo" in args
+	carddemo = "--carddemo" in args
+	cardtest = "--cardtest" in args
 	p21ddemo = "--p21ddemo" in args
 	officedemo = "--officedemo" in args
 	officetest = "--officetest" in args
@@ -1675,6 +1682,22 @@ func _build_characters() -> void:
 	_build_shower_fx()
 	_build_ambient()
 	_build_life_agents()
+	# 室内柔和顺暖光(Hao 2026-12-24 19:58): 暖色点光罩上半身/脸部高度,
+	# 近距离强衰减使下半身自然沉回环境; 场景光源实现, 非unshaded/非整人提亮。
+	# 安全屋主角/映月、BAR阿May同口径, 后续店铺NPC照此注册。
+	_add_indoor_face_light(hero, 0.62)
+	_add_indoor_face_light(woman, 0.45)
+	_add_indoor_face_light(may_spr, 0.55)
+
+func _add_indoor_face_light(spr: Sprite3D, y_off: float) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.80, 0.60)  # 柔和顺暖光
+	l.light_energy = 0.0  # _apply_all_char_lighting 按 indoor_factor 驱动
+	l.omni_range = 2.4
+	l.omni_attenuation = 1.9  # 脸近光抬、下半身远光沉
+	l.shadow_enabled = false
+	add_child(l)
+	indoor_face_lights.append({"spr": spr, "light": l, "y_off": y_off})
 
 # 环境路人：偶发经过的独立实体，密度克制。周期含长等待（低概率），
 # 在摊位/巷口驻足，儿童跟随母亲、推车人带货车、猫贴墙、狗独行小跑。
@@ -2535,6 +2558,14 @@ func _apply_all_char_lighting(t: float) -> void:
 	if char_fill and hero:
 		char_fill.position = hero.position + Vector3(0.4, 0.7, 3.4)
 		char_fill.light_color = Color(0.72, 0.80, 0.95).lerp(Color(1.0, 0.82, 0.66), indoor_factor)
+	for e in indoor_face_lights:
+		var spr := e["spr"] as Sprite3D
+		var l := e["light"] as OmniLight3D
+		if spr == null or l == null:
+			continue
+		# 光源在人物前侧脸部高度, 顺光罩上半身; 仅室内亮, 街道熄灭
+		l.position = spr.global_position + Vector3(0.18, float(e["y_off"]), 1.35)
+		l.light_energy = 0.85 * indoor_factor if spr.visible else 0.0
 	var k := 1.0
 	if shot_name == "":
 		var dt := 0.016 if _char_light_last_t < 0.0 \
@@ -3155,6 +3186,10 @@ func _process(delta: float) -> void:
 		_run_officedemo(delta)
 	elif statusdemo:
 		_run_statusdemo(delta)
+	elif cardtest:
+		_run_cardtest()
+	elif carddemo:
+		_run_carddemo(delta)
 	elif scavdemo:
 		_run_scavdemo(delta)
 	elif bossdemo:
@@ -11292,14 +11327,14 @@ func _run_grouptest() -> void:
 	# 重击时间代价 > 轻击（去蓄势）
 	if float(group_battle.ACT["heavy"]["dur"]) <= float(group_battle.ACT["quick"]["dur"]):
 		fails += 1; print("FAIL heavy-time-cost")
-	# 四指令: 四牌/4时间槽(重攻2槽)/删七牌旧动作/自动接近/撤退
+	# 生死牌局V1: 五手牌/3行动槽/删七牌旧动作/自动接近/撤退
 	_start_group_battle("1v1")
-	if group_battle.cards.size() != 4: fails += 1; print("FAIL card-count ", group_battle.cards.size())
+	if group_battle.cards.size() != 5: fails += 1; print("FAIL card-count ", group_battle.cards.size())
 	for bad in ["advance", "retreat", "lane_up", "lane_dn", "slash", "thrust", "guard", "parry", "rest"]:
 		if group_battle.ACT.has(bad): fails += 1; print("FAIL removed-act ", bad)
-	for i in 5: group_battle.queue_player("quick")  # 四槽手牌, 第5张应被拒
-	if group_battle.slots_used(group_battle.player()) != 4 or group_battle.player()["queue"].size() != 4:
-		fails += 1; print("FAIL slots ", group_battle.player()["queue"])
+	for i in 5: group_battle.queue_player("quick")  # 3行动槽, 第4张应被拒
+	if group_battle.selected.size() != 3:
+		fails += 1; print("FAIL slots ", group_battle.selected)
 	group_battle.undo_queue(); group_battle.undo_queue()
 	# 远距选攻击自动接近占时
 	group_battle.units[0]["x"] = -2.8
@@ -11410,7 +11445,7 @@ func _run_grouptest() -> void:
 			and arrived2 and arrived3 and gb2.result == "win"):
 		fails += 1; print("FAIL gauntlet")
 	_leave_battle()
-	print("GROUPTEST ", "PASS gauntlet1v1-1v2-1v3-pixel4actions-4cards-4slots-approach-escape-weather" if fails == 0 else "FAIL %d" % fails)
+	print("GROUPTEST ", "PASS gauntlet1v1-1v2-1v3-pixel4actions-cardgame5hand3slots-approach-escape-weather" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
 
 func _run_gauntletdemo(delta: float) -> void:
@@ -11569,6 +11604,132 @@ func _run_statusdemo(delta: float) -> void:
 	if statusdemo_t >= 2.8:  # 等战斗镜头推近到位再拍(1.4s时人物虚小)
 		get_viewport().get_texture().get_image().save_png("res://battle-status-bars.png")
 		print("STATUSDEMO DONE")
+		get_tree().quit()
+
+func _run_cardtest() -> void:
+	var fails := 0
+	var gb = group_battle
+	_start_group_battle("1v1", "rain", true)
+	# 牌库36/手牌5/意图3
+	if gb.deck.size() + gb.hand.size() != 36: fails += 1; print("FAIL deck36 ", gb.deck.size(), "+", gb.hand.size())
+	if gb.hand.size() != 5: fails += 1; print("FAIL hand5")
+	if gb.enemy_intent.size() != 3: fails += 1; print("FAIL intent3")
+	# 四牌型判定+优先级
+	var cases := [
+		[[["quick", 7], ["defend", 7], ["heavy", 8]], "对子"],
+		[[["quick", 7], ["heavy", 8], ["quick", 9]], "顺子"],
+		[[["quick", 2], ["quick", 5], ["quick", 9]], "同类"],
+		[[["quick", 7], ["defend", 7], ["heavy", 7]], "三条"],
+		[[["quick", 7], ["quick", 7], ["quick", 7]], "三条"],
+	]
+	for c in cases:
+		var sel: Array = []
+		for x in c[0]: sel.append({"act": x[0], "num": x[1]})
+		var ht: Dictionary = gb.hand_type(sel)
+		if not String(ht["name"]).begins_with(String(c[1])):
+			fails += 1; print("FAIL handtype ", c[1], " got ", ht["name"])
+	# 示例手牌三排法不同结果(消耗/牌型)
+	gb.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
+	gb.toggle_card(0); gb.toggle_card(1); gb.toggle_card(2)
+	var cost_pair: float = gb._sel_cost()
+	var name_pair: String = gb.hand_type(gb.selected_cards())["name"]
+	gb.selected.clear(); gb.toggle_card(0); gb.toggle_card(2); gb.toggle_card(4)
+	var cost_straight: float = gb._sel_cost()
+	var name_straight: String = gb.hand_type(gb.selected_cards())["name"]
+	gb.selected.clear(); gb.toggle_card(1); gb.toggle_card(3); gb.toggle_card(4)
+	var name_scatter: String = gb.hand_type(gb.selected_cards())["name"]
+	if name_pair == name_straight or name_straight == name_scatter or absf(cost_pair - cost_straight) < 0.01:
+		fails += 1; print("FAIL example-arrangements ", name_pair, "/", name_straight, "/", name_scatter)
+	# 换牌: 最多2张一次, 进弃牌
+	gb.selected.clear()
+	var disc0: int = gb.discard.size()
+	gb.toggle_swap(); gb.toggle_card(0); gb.toggle_card(1); gb.toggle_card(2)
+	if gb.swap_marks.size() != 2: fails += 1; print("FAIL swap-max2")
+	gb.toggle_swap()
+	if not gb.swap_used or gb.discard.size() != disc0 + 2 or gb.hand.size() != 5:
+		fails += 1; print("FAIL swap-discard")
+	gb.toggle_swap()
+	if gb.swap_armed: fails += 1; print("FAIL swap-once")
+	# 只选2张: 第三槽基础防御; 交锋后手牌全进弃牌
+	gb.toggle_card(0); gb.toggle_card(1)
+	var disc1: int = gb.discard.size()
+	gb.execute_window()
+	var pq: Array = gb.player()["queue"]
+	if pq.size() != 3 or not bool(pq[2].get("basic", false)):
+		fails += 1; print("FAIL basic-defend-slot")
+	if gb.discard.size() != disc1 + 5 or not gb.hand.is_empty():
+		fails += 1; print("FAIL discard-all")
+	# 洗牌: 牌库耗尽弃牌洗回
+	gb.deck.clear(); gb.discard = [{"act": "quick", "num": 1}, {"act": "defend", "num": 2}, {"act": "heavy", "num": 3}, {"act": "dodge", "num": 4}, {"act": "quick", "num": 5}, {"act": "defend", "num": 6}]
+	var drawn: Array = gb._draw_cards(5)
+	if drawn.size() != 5 or gb.deck.size() != 1: fails += 1; print("FAIL reshuffle")
+	# 体力不透支: 低体力选重击被拒
+	_start_group_battle("1v1", "rain", true)
+	gb.player()["stam"] = 10.0
+	gb.debug_set_hand([["heavy", 8], ["defend", 7], ["quick", 7], ["dodge", 4], ["quick", 9]])
+	gb.toggle_card(0)
+	if not gb.selected.is_empty(): fails += 1; print("FAIL stam-guard")
+	gb.toggle_card(1)
+	if gb.selected.size() != 1: fails += 1; print("FAIL basic-defend-affordable")
+	# 打断真实结算: 队列清空不凭空伤害
+	gb.player()["queue"] = [{"act": "heavy", "target": 1, "dmg_mult": 1.8}]
+	var ehp: float = gb.units[1]["hp"]
+	gb._interrupt(gb.player(), 0.5, "light")
+	gb.player()["queue"].clear()
+	if gb.units[1]["hp"] != ehp: fails += 1; print("FAIL interrupt-no-free-dmg")
+	print("CARDTEST ", "PASS" if fails == 0 else "FAIL %d" % fails,
+		" deck/hand/intent/4types/swap/discard/reshuffle/stam/interrupt/example")
+	get_tree().quit()
+
+func _run_carddemo(delta: float) -> void:
+	# 生死牌局V1演示: 示例手牌剑7盾7锤8人形4剑9, 两轮不同排法交锋, 截帧拼视频
+	if carddemo_stage == 0:
+		story_dead = true; p14_stage = 5; p14_hp = 100.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		_start_group_battle("1v1", "rain", true)
+		group_battle.set_weather("rain", false, 0.50)
+		for u in group_battle.units:
+			u["hp"] = 900.0; u["maxhp"] = 900.0; u["stam"] = 100.0
+		group_battle.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
+		carddemo_stage = 1; carddemo_t = 0.0
+		return
+	carddemo_t += delta
+	var t := carddemo_t
+	if carddemo_stage == 1 and t >= 1.2:
+		group_battle.toggle_card(0)  # 剑7
+		carddemo_stage = 2
+	elif carddemo_stage == 2 and t >= 2.0:
+		group_battle.toggle_card(1)  # 盾7 对子
+		carddemo_stage = 3
+	elif carddemo_stage == 3 and t >= 2.8:
+		group_battle.toggle_card(2)  # 锤8
+		carddemo_stage = 4
+	elif carddemo_stage == 4 and t >= 3.4:
+		get_viewport().get_texture().get_image().save_png("res://card-decision.png")
+		carddemo_stage = 41
+	elif carddemo_stage == 41 and t >= 3.8:
+		group_battle.execute_window()
+		carddemo_stage = 5
+	elif carddemo_stage == 5 and t >= 8.2:
+		# 第二轮: 顺子排法剑7锤8剑9
+		group_battle.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
+		for u in group_battle.units:
+			u["stam"] = 100.0
+		group_battle.toggle_card(0); group_battle.toggle_card(2); group_battle.toggle_card(4)
+		carddemo_stage = 6
+	elif carddemo_stage == 6 and t >= 8.8:
+		get_viewport().get_texture().get_image().save_png("res://card-decision-straight.png")
+		carddemo_stage = 61
+	elif carddemo_stage == 61 and t >= 9.6:
+		group_battle.execute_window()
+		carddemo_stage = 7
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 14.0:
+		get_viewport().get_texture().get_image().save_png("res://capture/card_%03d.png" % int(t * 12.0))
+	if t >= 14.0:
+		print("CARDDEMO DONE")
 		get_tree().quit()
 
 func _run_scavdemo(delta: float) -> void:
