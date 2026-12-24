@@ -8699,7 +8699,7 @@ func _char_label(text: String, size := 13, col := Color(0.90, 0.94, 1.0)) -> Lab
 	l.add_theme_color_override("font_color", col)
 	return l
 
-func _char_bar(icon: String, val: float, col: Color) -> HBoxContainer:
+func _char_bar(icon: String, val: float, col: Color, display := -1.0) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var ic := _char_label(icon, 15, col)
@@ -8708,12 +8708,13 @@ func _char_bar(icon: String, val: float, col: Color) -> HBoxContainer:
 	var bg := ColorRect.new()
 	bg.color = Color(0.10, 0.13, 0.20)
 	bg.custom_minimum_size = Vector2(200, 12)
+	bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var fg := ColorRect.new()
 	fg.color = col
 	fg.size = Vector2(200.0 * clampf(val, 0.0, 100.0) / 100.0, 12)
 	bg.add_child(fg)
 	row.add_child(bg)
-	row.add_child(_char_label(str(int(round(val))), 13, col))
+	row.add_child(_char_label(str(int(round(display if display >= 0.0 else val))), 13, col))
 	return row
 
 func _refresh_char_card() -> void:
@@ -8755,7 +8756,7 @@ func _refresh_char_card() -> void:
 			char_box.add_child(_char_bar("♥", p14_hp, Color(0.95, 0.30, 0.35)))
 			char_box.add_child(_char_bar("饱", p14_hunger, Color(0.98, 0.72, 0.28)))
 			char_box.add_child(_char_bar("疲", 100.0 - p14_fatigue, Color(0.45, 0.80, 0.95)))
-			char_box.add_child(_char_bar("力", _explore_stam_cap() / 1.25, Color(0.40, 0.95, 0.65)))
+			char_box.add_child(_char_bar("力", _explore_stam_cap() / 1.25, Color(0.40, 0.95, 0.65), _explore_stam_cap()))
 			var debt_txt := ("   欠 €%d" % may_debt) if may_debt > 0 else ""
 			char_box.add_child(_char_label("€ %d%s" % [p14_money, debt_txt], 18, Color(1.0, 0.85, 0.40)))
 		1:
