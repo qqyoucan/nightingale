@@ -14065,13 +14065,10 @@ func _build_bar() -> void:
 	box(bar_root, Vector3(BAR_X + 10.09, 1.575, -2.55), Vector3(0.18, 3.15, 5.3), cream_cool)
 	box(bar_root, Vector3(BAR_X + 0.03, 0.45, -2.55), Vector3(0.05, 0.9, 5.1), green)
 	box(bar_root, Vector3(BAR_X + 9.97, 0.45, -2.55), Vector3(0.05, 0.9, 5.1), green)
-	# 天花剖切: 后段顶+横梁, 不挡镜头
+	# 天花剖切: 只留后段顶, 横梁全删不挡画面(Hao 2026-12-24 23:33)
 	box(bar_root, Vector3(BAR_X + 5.0, 3.23, -4.15), Vector3(10.4, 0.16, 2.1), ceil_m)
-	for bz in [-0.9, -2.5, -4.1]:
-		box(bar_root, Vector3(BAR_X + 5.0, 3.08, bz), Vector3(10.0, 0.14, 0.18), wood_dark)
-	# 前墙剖切: 左短墙+门框(门x0.2-1.4)+橱窗带(低窗台/玻璃/窗楣), 相机前只留框
-	box(bar_root, Vector3(BAR_X + 0.1, 1.575, 0.0), Vector3(0.2, 3.15, 0.16), cream)
-	box(bar_root, Vector3(BAR_X + 0.8, 2.70, 0.0), Vector3(1.2, 0.9, 0.16), cream)
+	# 前墙全删(Hao 2026-12-24 23:33): 上下挡墙/窗楣/窗台/框全不要,
+	# 整个画面干净开阔的室内, 只在左边留一个门(门框+门扇, 白点点击出去)
 	box(bar_root, Vector3(BAR_X + 0.2, 1.125, 0.0), Vector3(0.09, 2.25, 0.20), green_dark)
 	box(bar_root, Vector3(BAR_X + 1.4, 1.125, 0.0), Vector3(0.09, 2.25, 0.20), green_dark)
 	box(bar_root, Vector3(BAR_X + 0.8, 2.28, 0.0), Vector3(1.29, 0.09, 0.20), green_dark)
@@ -14083,14 +14080,7 @@ func _build_bar() -> void:
 	cyl(bar_root, Vector3(BAR_X + 0.24, 1.05, -1.08), 0.035, 0.16, brass,
 		L_WORLD, Vector3(PI / 2, 0, 0))
 	leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	# 前墙剖切: 只留低窗台墙+窗楣墙; 玻璃与窗框全删(Hao 2026-12-24 23:18:
-	# 除了门框什么框都不要, 室内干净无反光圆点; 其他室内同口径)
-	box(bar_root, Vector3(BAR_X + 5.7, 0.19, 0.0), Vector3(8.3, 0.38, 0.16), green)
-	box(bar_root, Vector3(BAR_X + 5.7, 2.80, 0.0), Vector3(8.3, 0.70, 0.16), cream)
-	# 窗楣内侧招牌(夜晚发光, 白天留色)
-	var sign_m := mat_emissive_tex("sign_bar", 1.1)
-	bar_emissives.append([sign_m, 1.1, "neon"])
-	quad(bar_root, Vector3(BAR_X + 9.45, 2.80, 0.10), Vector2(0.34, 0.68), sign_m)  # sign_bar为竖版64x128, 按原比例
+	# (原窗楣内侧招牌随前墙一并删, 不悬空; 街道招牌不受影响)
 	# 墙面少量旧海报/价目牌/挂钟(不遮家具)
 	box(bar_root, Vector3(BAR_X + 2.9, 2.05, -5.06), Vector3(0.72, 0.98, 0.04), wood_dark)
 	quad(bar_root, Vector3(BAR_X + 2.9, 2.05, -5.03), Vector2(0.64, 0.90),
@@ -14429,6 +14419,20 @@ func _run_bartest() -> void:
 						print("BAR front glass at ", (nd as MeshInstance3D).global_position)
 	if glass_meshes > 0:
 		fails += 1; print("FAIL bar glass meshes ", glass_meshes)
+	# 前墙全删(Hao 2026-12-24 23:33): z≈0平面只许左侧门框(x<1.5)
+	var front_meshes := 0
+	stack = [bar_root]
+	while not stack.is_empty():
+		var nd2: Node = stack.pop_back()
+		for ch2 in nd2.get_children():
+			stack.append(ch2)
+		if nd2 is MeshInstance3D:
+			var gp := (nd2 as MeshInstance3D).global_position
+			if gp.z > -0.1 and gp.x > BAR_X + 1.5:
+				front_meshes += 1
+				print("BAR front wall mesh at ", gp)
+	if front_meshes > 0:
+		fails += 1; print("FAIL bar front wall meshes ", front_meshes)
 	print("BARTEST ", "PASS enter-meet-booth-collision-coffee-trade-save-exit-guests"
 		if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
@@ -14788,20 +14792,21 @@ func _build_clinic() -> void:
 		clinic_emissives.append([tube_m, 1.3, "fluor"])
 		box(clinic_root, Vector3(CLINIC_X + lx, 3.02, -2.6),
 			Vector3(1.5, 0.05, 0.18), tube_m)
-	# 前墙剖切: 门框x0.7 + 橱窗带(磨砂, 隐私)
-	box(clinic_root, Vector3(CLINIC_X + 0.1, 1.55, 0.0),
-		Vector3(0.2, 3.1, 0.16), tile)
-	box(clinic_root, Vector3(CLINIC_X + 0.7, 2.62, 0.0),
-		Vector3(1.0, 0.96, 0.16), tile)
+	# 前墙全删(Hao 2026-12-24 23:33): 上下挡墙/窗楣/窗台/玻璃/窗框全不要,
+	# 整个画面干净开阔的室内, 只在左边留一个门(门框+门扇, 白点点击出去)
 	box(clinic_root, Vector3(CLINIC_X + 0.2, 1.05, 0.0),
 		Vector3(0.09, 2.1, 0.2), green_dark)
 	box(clinic_root, Vector3(CLINIC_X + 1.2, 1.05, 0.0),
 		Vector3(0.09, 2.1, 0.2), green_dark)
-	box(clinic_root, Vector3(CLINIC_X + 6.0, 0.19, 0.0),
-		Vector3(8.6, 0.38, 0.16), green)
-	box(clinic_root, Vector3(CLINIC_X + 6.0, 2.80, 0.0),
-		Vector3(8.6, 0.60, 0.16), tile)
-	# 前墙玻璃与窗框全删(Hao 2026-12-24: 只留门框, 室内干净无反光)
+	box(clinic_root, Vector3(CLINIC_X + 0.7, 2.13, 0.0),
+		Vector3(1.09, 0.09, 0.2), green_dark)
+	# 门扇向内开贴左墙(实心嵌板无玻璃, 同BAR口径)
+	box(clinic_root, Vector3(CLINIC_X + 0.16, 1.05, -0.52),
+		Vector3(0.05, 2.1, 0.96), green)
+	box(clinic_root, Vector3(CLINIC_X + 0.20, 1.45, -0.52),
+		Vector3(0.03, 0.85, 0.72), green_dark)
+	cyl(clinic_root, Vector3(CLINIC_X + 0.24, 1.02, -0.92), 0.03, 0.14,
+		steel, L_WORLD, Vector3(PI / 2, 0, 0))
 	# 墙面: 眼科E字表/营业牌/付款纸(少量, 不贴满)
 	box(clinic_root, Vector3(CLINIC_X + 3.2, 2.1, -4.37),
 		Vector3(0.55, 0.8, 0.03), mat_color(Color(0.85, 0.84, 0.78), 0.8))
@@ -15246,6 +15251,20 @@ func _run_clinictest() -> void:
 	_click_dot("clinic_exit"); _nav_until_done()
 	if hero_level != 0 or absf(hero_x - 1.9) > 0.1:
 		fails += 1; print("FAIL clinic exit level=", hero_level, " x=", hero_x)
+	# 前墙全删(Hao 2026-12-24 23:33): z≈0平面只许左侧门框(x<1.3)
+	var front_meshes := 0
+	var stack: Array = [clinic_root]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		for ch in nd.get_children():
+			stack.append(ch)
+		if nd is MeshInstance3D:
+			var gp := (nd as MeshInstance3D).global_position
+			if gp.z > -0.1 and gp.x > CLINIC_X + 1.3:
+				front_meshes += 1
+				print("CLINIC front wall mesh at ", gp)
+	if front_meshes > 0:
+		fails += 1; print("FAIL clinic front wall meshes ", front_meshes)
 	print("CLINICTEST ", "PASS enter-stafflock-quest-basement-confront-"
 		+ "night-treat-trade-save-exit" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
