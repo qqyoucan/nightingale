@@ -208,6 +208,8 @@ var time := 0.0
 var window_open := true        # 决策窗口（慢动作）
 var exec_t := 0.0              # 执行段已走时间
 var player_target := -1
+var gauntlet_current := 1  # 车轮战: 当前唯一交战敌人id, 其余画外等待
+var gauntlet_entering := false  # 下一位正从街上走入, 进场前不攻击
 var ally_mode := "focus"       # focus/protect/pin/retreat
 var result := ""               # win/lose/escape
 var no_escape := false         # BOSS战无法撤离
@@ -423,7 +425,7 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 		"anim_outcome": "miss", "hit_kind": "light", "impact_t": 0.0,
 		"dodge_lat": 1.0, "prev_x": x, "prev_z": zoff,
 		"parry_ok_t": -9.0, "dodge_until": -9.0, "guard_until": -9.0, "immune_until": -9.0,
-		"dead": false, "delay": 0.0, "balance": 100.0, "pending_balance": 0.0,
+		"dead": false, "waiting": false, "entering": false, "delay": 0.0, "balance": 100.0, "pending_balance": 0.0,
 		"splash_t": 0.0, "stance_t": float(id) * 1.37, "render_dx": 0.0,
 		"approach_t": 0.0, "base_dur": 0.0, "strike_at": -1.0,
 	}
@@ -447,13 +449,18 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	match sc:
 		"1v1":
 			units.append(_mk_unit(1, "清道夫", 1, false, 1.55, 0.0, 95.0, 100.0, Color(2.58, 2.48, 2.38)))
-		"1v2":
-			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.70, -0.32, 85.0, 100.0, Color(2.58, 2.48, 2.38)))
-			units.append(_mk_unit(2, "清道夫乙", 1, false, 2.35, 0.34, 85.0, 100.0, Color(2.42, 2.36, 2.50)))
+		"1v2":  # 车轮战: 画面仅1V1, 后续画外等待, 前敌死亡后下一位进场
+			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.55, 0.0, 85.0, 100.0, Color(2.58, 2.48, 2.38)))
+			units.append(_mk_unit(2, "清道夫乙", 1, false, 9.5, 0.0, 85.0, 100.0, Color(2.42, 2.36, 2.50)))
 		"1v3":
-			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.55, -0.34, 80.0, 100.0, Color(2.58, 2.48, 2.38)))
-			units.append(_mk_unit(2, "清道夫乙", 1, false, 2.25, 0.05, 80.0, 100.0, Color(2.42, 2.36, 2.50)))
-			units.append(_mk_unit(3, "清道夫丙", 1, false, 2.95, 0.40, 80.0, 100.0, Color(2.50, 2.42, 2.30)))
+			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.55, 0.0, 80.0, 100.0, Color(2.58, 2.48, 2.38)))
+			units.append(_mk_unit(2, "清道夫乙", 1, false, 9.5, 0.0, 80.0, 100.0, Color(2.42, 2.36, 2.50)))
+			units.append(_mk_unit(3, "清道夫丙", 1, false, 11.0, 0.0, 80.0, 100.0, Color(2.50, 2.42, 2.30)))
+	gauntlet_current = 1
+	gauntlet_entering = false
+	for u in units:
+		if u["side"] == 1 and int(u["id"]) != gauntlet_current:
+			u["waiting"] = true  # 画外: 不显示/不攻击/不被选/无标记血条
 	player_target = _first_enemy()
 	_open_window()
 	log_line = "决策：七牌排入4时间槽，可留空槽应对意外"
@@ -698,10 +705,44 @@ func _tick_weather(delta: float, dt: float) -> void:
 			card_root.visible = false
 
 func _first_enemy() -> int:
-	for u in units:
-		if u["side"] == 1 and not u["down"]:
-			return u["id"]
+	# 车轮战目标永远是当前交战敌人(暂时倒地也不换目标)
+	var cur := unit(gauntlet_current)
+	if not cur.is_empty() and not cur.get("dead", false):
+		return gauntlet_current
 	return -1
+
+func _gauntlet_next() -> Dictionary:
+	for u in units:
+		if u["side"] == 1 and u.get("waiting", false) and not u.get("dead", false):
+			return u
+	return {}
+
+func _gauntlet_advance() -> bool:
+	# 当前敌人真正死亡后: 下一位从街上画外走入; 玩家血量/体力不重置
+	var nxt := _gauntlet_next()
+	if nxt.is_empty():
+		return false
+	for u in units:  # 清上一轮未执行指令, 不残留伤害
+		u["queue"].clear()
+		u["reserve"] = 0
+		u["strike_at"] = -1.0
+		if u["is_player"]:
+			u["struck"] = true
+	nxt["waiting"] = false
+	nxt["entering"] = true
+	nxt["x"] = 7.8  # 街上画外入场点, 走入对峙位
+	nxt["z"] = 0.0
+	nxt["home_z"] = 0.0
+	nxt["facing"] = -1
+	nxt["state"] = "idle"
+	gauntlet_current = int(nxt["id"])
+	gauntlet_entering = true
+	player_target = gauntlet_current
+	window_open = false
+	exec_t = 0.0
+	log_line = "%s 从街上进场——" % nxt["name"]
+	_refresh_ui()
+	return true
 
 func unit(id: int) -> Dictionary:
 	for u in units:
@@ -718,7 +759,10 @@ func bounds() -> Dictionary:
 	var hi := -1e9
 	var n := 0
 	for u in units:
-		# 击倒/死亡仍计入包围盒: 否则跨度瞬间塌缩, 镜头猛推近(泵动)
+		if u.get("waiting", false):
+			continue  # 画外等待不抢镜头
+		if u.get("dead", false) and int(u["id"]) != gauntlet_current:
+			continue  # 已换下的尸体不计入(当前倒下未换人时仍计, 防镜头泵动)
 		lo = minf(lo, u["x"])
 		hi = maxf(hi, u["x"])
 		if not u.get("dead", false):
@@ -731,15 +775,12 @@ func bounds() -> Dictionary:
 func _open_window() -> void:
 	window_open = true
 	exec_t = 0.0
-	var cur := unit(player_target)
-	if cur.is_empty() or cur["down"] or cur.get("dead", false):
-		player_target = _first_enemy()  # 目标倒地/死亡后换可战敌人
-	# 敌人/队友在窗口开启时各自决策（独立队列，执行中也可再决策）
+	player_target = _first_enemy()  # 车轮战只锁当前敌人, 暂时倒地不换
 	for u in units:
-		if not u["is_player"] and not u["down"]:
+		if not u["is_player"] and not u["down"] and not u.get("waiting", false) \
+				and not u.get("entering", false) and int(u["id"]) == gauntlet_current:
 			_ai_decide(u)
-			# 单对多错峰：敌人依次压上，不同一帧全砸下来
-			u["delay"] = float(int(u["id"]) - 1) * 0.38
+			u["delay"] = 0.0
 
 func execute_window() -> void:
 	if not active or not window_open or result != "":
@@ -748,7 +789,7 @@ func execute_window() -> void:
 	exec_t = 0.0
 	# P2-FIX 应急资源: 每预留一时间槽=一次临时防御机会; 排满四槽=0次, 执行中不恢复
 	for u in units:
-		u["reserve"] = maxi(0, MAX_SLOTS - slots_used(u)) if not u["down"] else 0
+		u["reserve"] = maxi(0, MAX_SLOTS - slots_used(u)) if not u["down"] and not u.get("waiting", false) and not u.get("entering", false) and not u.get("dead", false) else 0
 	log_line = "交锋——动作在同一条时间轴上展开"
 	_refresh_ui()
 
@@ -867,7 +908,7 @@ func _reaction(u: Dictionary, act: String) -> void:
 	# P2-FIX: 应急机会=预留槽次数; 硬直/破防/倒地/起身期间禁止覆盖; 扣对应体力
 	if result != "":
 		return
-	if u["down"] or u.get("dead", false) or \
+	if u["down"] or u.get("dead", false) or u.get("waiting", false) or u.get("entering", false) or \
 			u["state"] in ["hit", "guardbreak", "downfall", "getup", "down"]:
 		log_line = "%s 硬直中——临时指令无法覆盖" % u["name"]
 		_refresh_ui()
@@ -888,23 +929,13 @@ func _reaction(u: Dictionary, act: String) -> void:
 	_refresh_ui()
 
 func cycle_target() -> void:
-	var foes: Array = []
-	for u in units:
-		if u["side"] == 1 and not u["down"]:
-			foes.append(u["id"])
-	if foes.is_empty():
-		return
-	var i := foes.find(player_target)
-	player_target = foes[(i + 1) % foes.size()]
-	# 已排指令的目标同步改（换目标真正成立）
-	for q in player()["queue"]:
-		q["target"] = player_target
-	log_line = "目标 → %s" % _target_name(player_target)
+	# 车轮战画面仅1V1, 无可切换目标
+	log_line = "车轮战——目标锁定当前敌人"
 	_refresh_ui()
 
 func set_ally_mode(_m: String) -> void:
 	# 多对多暂停：队友参战不做，此入口保留兼容旧调用但不生效
-	log_line = "多对多暂停——当前只单对单/单对多"
+	log_line = "多对多暂停——当前只单对单/车轮战"
 	_refresh_ui()
 
 func _target_name(id: int) -> String:
@@ -913,7 +944,8 @@ func _target_name(id: int) -> String:
 
 # ---------- AI ----------
 func _ai_decide(u: Dictionary) -> void:
-	if u["down"] or result != "" or u["side"] == 0:
+	if u["down"] or result != "" or u["side"] == 0 or u.get("waiting", false) \
+			or u.get("entering", false) or int(u["id"]) != gauntlet_current:
 		return
 	var tgt := player()
 	if tgt.is_empty() or tgt["down"]:
@@ -973,6 +1005,11 @@ func _ai_decide(u: Dictionary) -> void:
 func _begin_action(u: Dictionary, act: String, target_id: int) -> bool:
 	if result != "":
 		return false  # 战斗已结束: 不再执行任何指令
+	if u.get("waiting", false) or u.get("entering", false) or u.get("dead", false):
+		return false  # 车轮战画外/进场中敌人不攻击
+	var tgt0 := unit(target_id)
+	if not tgt0.is_empty() and (tgt0.get("waiting", false) or tgt0.get("entering", false)):
+		return false  # 不能打画外/进场中敌人
 	var def: Dictionary = ACT[act]
 	# P2-FIX 执行前查实际剩余体力: 不足取消该动作并提示(禁止零体力重斩)
 	if float(u["stam"]) < float(def["cost"]):
@@ -1052,8 +1089,10 @@ func _strike(u: Dictionary) -> void:
 		return  # 结束判定后无额外伤害
 	var act: String = u["act"]
 	var def: Dictionary = ACT[act]
+	if u.get("waiting", false) or u.get("entering", false):
+		return
 	var tgt := unit(u["target"])
-	if tgt.is_empty() or tgt["down"]:
+	if tgt.is_empty() or tgt["down"] or tgt.get("waiting", false) or tgt.get("entering", false):
 		u["anim_outcome"] = "miss"
 		return
 	var dx: float = tgt["x"] - u["x"]
@@ -1092,12 +1131,7 @@ func _strike(u: Dictionary) -> void:
 		log_line = "%s 招架 %s，反击！" % [tgt["name"], u["name"]]
 		return
 	var dmg := float(def["dmg"]) * (0.62 if u["side"] == 1 else 1.0)
-	if u["side"] == 1:
-		var foes_n := 0
-		for v in units:
-			if v["side"] == 1 and not v["down"]:
-				foes_n += 1
-		dmg *= 1.0 if foes_n <= 1 else (0.78 if foes_n == 2 else 0.62)
+	# 车轮战同一时间只有一名敌人交战, 不再做多人围攻伤害折减(平衡数值冻结)
 	var post := float(def["post"])
 	var guarded: bool = time <= float(tgt["guard_until"]) and tgt["state"] == "act" and tgt["act"] == "guard"
 	u["anim_outcome"] = "hit"  # 命中/被格挡：停刀卸力收招
@@ -1236,6 +1270,11 @@ func _check_end() -> void:
 		if u["side"] == 1 and not u.get("dead", false) and float(u["hp"]) > 0.0:
 			foes_able = true
 	var p := player()
+	var cur := unit(gauntlet_current)
+	if not cur.is_empty() and cur.get("dead", false) and result == "" \
+			and not (not p.is_empty() and (p.get("dead", false) or float(p["hp"]) <= 0.0)):
+		if _gauntlet_advance():
+			return  # 下一位进场, 未胜利; 玩家状态跨轮继承
 	if not foes_able:
 		_set_result("win")
 	elif not p.is_empty() and (p.get("dead", false) or float(p["hp"]) <= 0.0):
@@ -1256,7 +1295,20 @@ func tick(delta: float) -> void:
 		battle_rim_light.light_energy = 2.6 * rim_light_t
 		var bb := bounds()
 		battle_rim_light.position = Vector3(arena_x + bb["cx"] - 2.6, arena_y + 2.5, -2.4)
-	if not window_open and result == "":
+	if gauntlet_entering and result == "":
+		var cur := unit(gauntlet_current)
+		var p0 := player()
+		if not cur.is_empty() and not p0.is_empty():
+			var want_x := clampf(float(p0["x"]) + ENGAGE_DIST + 0.35, -3.3, 3.3)
+			cur["x"] = move_toward(float(cur["x"]), want_x, delta * 2.6)
+			cur["facing"] = -1
+			if absf(float(cur["x"]) - want_x) < 0.05:
+				cur["entering"] = false
+				gauntlet_entering = false
+				_open_window()  # 到对峙位才开始新一轮决策
+				log_line = "决策 · %s · 排牌或直接交锋" % dist_label(player(), unit(player_target))
+				_refresh_ui()
+	elif not window_open and result == "":
 		exec_t += delta
 		if exec_t >= WINDOW_LEN:
 			_open_window()
@@ -1297,6 +1349,8 @@ func tick(delta: float) -> void:
 		_refresh_ui()
 
 func _tick_unit(u: Dictionary, dt: float) -> void:
+	if u.get("waiting", false):
+		return  # 画外等待: 不行动/不恢复/不排指令
 	# P2-FIX: 应急资源执行阶段不自动恢复(只由预留槽在execute时发放)
 	u["impact_t"] = maxf(0.0, float(u.get("impact_t", 0.0)) - dt)
 	# 步态相位由实际位移驱动（支撑脚贴地）
@@ -1357,7 +1411,7 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 		if not u["queue"].is_empty() and not window_open:
 			var q: Dictionary = u["queue"].pop_front()
 			_begin_action(u, q["act"], q["target"])
-		elif u["queue"].is_empty() and not u["is_player"] and not window_open:
+		elif u["queue"].is_empty() and not u["is_player"] and not window_open and not u.get("entering", false):
 			u["ai_t"] -= dt
 			if u["ai_t"] <= 0.0:
 				u["ai_t"] = rng.randf_range(0.25, 0.7)
@@ -1425,7 +1479,7 @@ func _separation(dt: float) -> void:
 		for j in range(i + 1, units.size()):
 			var a: Dictionary = units[i]
 			var b: Dictionary = units[j]
-			if a["down"] or b["down"]:
+			if a["down"] or b["down"] or a.get("waiting", false) or b.get("waiting", false):
 				continue
 			var attacking := false
 			for u in [a, b]:
@@ -1452,6 +1506,9 @@ func _tex(n: String) -> Texture2D:
 func frame_name(u: Dictionary) -> String:
 	# 状态/动作进度 -> btp 帧名（四动作全身关键姿态帧序）
 	var who := "hero" if int(u["side"]) == 0 else "enemy"
+	if u.get("entering", false):
+		var nwe: int = FRAME_N["walk"]
+		return "btp-%s-walk-%d" % [who, clampi(int(fmod(float(u["move_phase"]), 1.0) * float(nwe)), 0, nwe - 1)]
 	var act := "idle"
 	var prog := 0.0
 	match String(u["state"]):
@@ -1764,6 +1821,15 @@ func _spawn_ghost(u: Dictionary) -> void:
 func _sync_units(delta: float) -> void:
 	for u in units:
 		var spr := u["char"] as Sprite3D
+		var hidden := bool(u.get("waiting", false))
+		spr.visible = not hidden
+		(u["blob"] as MeshInstance3D).visible = not hidden
+		(u["rim_l"] as Sprite3D).visible = not hidden
+		(u["rim_r"] as Sprite3D).visible = not hidden
+		(u["trail"] as MeshInstance3D).visible = not hidden
+		if hidden:
+			(u["marker"] as MeshInstance3D).visible = false
+			continue
 		# 帧画布 160x112, 地面 y=104: 中心高=(104-56)*0.024=1.152, 鞋底落地面
 		# 对峙小碎步相位用真实时间推进(决策慢动作里也不冻住): 主角2.6s四小步,
 		# 清道夫更慢更沉; 不做整身渲染位移, 支撑脚落点固定避免滑步
@@ -1803,6 +1869,12 @@ func _sync_units(delta: float) -> void:
 			base.b * tint.b * bright)
 		var f := clampf(u["hit_flash"] / 0.16, 0.0, 1.0)
 		spr.modulate = base.lerp(Color(2.2, 0.55, 0.45), f)
+		if u.get("dead", false) and int(u["id"]) != gauntlet_current:
+			# 已换下的尸体淡出, 画面回到仅1V1
+			u["corpse_a"] = maxf(0.0, float(u.get("corpse_a", 1.0)) - delta * 0.8)
+			spr.modulate.a = float(u["corpse_a"])
+			spr.visible = float(u["corpse_a"]) > 0.01
+			(u["blob"] as MeshInstance3D).visible = spr.visible
 		_update_trail(u, delta)
 		if fx_enabled and u["state"] == "act" and u["act"] == "dodge":
 			u["ghost_t"] = float(u["ghost_t"]) - delta
@@ -1817,7 +1889,7 @@ func _sync_units(delta: float) -> void:
 			(bpm2.material as StandardMaterial3D).albedo_color.a = \
 				clampf(0.62 + 0.38 * env_w, 0.0, 1.0)
 		var marker: MeshInstance3D = u["marker"]
-		marker.visible = u["id"] == player_target and not u["down"]
+		marker.visible = u["id"] == player_target and not u["down"] and not u.get("entering", false)
 		# 红色向下三角形箭头慢速跳动（约2.9秒一周期），不旋转
 		marker.position = Vector3(arena_x + u["x"] + float(u["render_dx"]),
 			arena_y + 2.22 + sin(time * 2.2) * 0.06, u["z"] + 0.1)
@@ -2118,6 +2190,10 @@ func _refresh_ui() -> void:
 		return
 	var lines: Array = []
 	for u in units:
+		if u.get("waiting", false):
+			continue  # 画外敌人无血条/不进状态栏
+		if u.get("dead", false) and int(u["id"]) != gauntlet_current:
+			continue
 		lines.append("%s %d/%d/%d/%d%s" % [u["name"], int(u["hp"]),
 			int(u["stam"]), int(u["posture"]), int(u["reserve"]),
 			" 倒" if u["down"] else ""])
@@ -2135,8 +2211,15 @@ func _refresh_ui() -> void:
 	ui_log.text = log_line
 	# P2-1D 海报界面数据
 	if status_ui:
-		status_ui.cells = units.duplicate()
-		status_ui.size.y = 14.0 + units.size() * 17.0
+		var vis_units: Array = []
+		for u in units:
+			if u.get("waiting", false):
+				continue
+			if u.get("dead", false) and int(u["id"]) != gauntlet_current:
+				continue
+			vis_units.append(u)
+		status_ui.cells = vis_units
+		status_ui.size.y = 14.0 + vis_units.size() * 17.0
 		status_ui.queue_redraw()
 	if subtitle_ui:
 		subtitle_ui.title = log_line

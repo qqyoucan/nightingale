@@ -314,6 +314,9 @@ var bt_context := "street"  # street/office
 var bt_return := {}  # 战后返回 {level,x,floor,guard_id}
 var groupdemo_t := 0.0
 var groupdemo_stage := 0
+var gauntletdemo := false
+var gauntletdemo_t := 0.0
+var gauntletdemo_stage := 0
 # 战斗专用摄影机（Hao 2026-12-24 视觉样片）：推近参战者、背景压暗降饱和、
 # 路人离场、菜单交锋收起；不打白光，靠店铺侧光/轮廓光/地面反射立人物
 var battlevisualdemo := false
@@ -401,6 +404,16 @@ var safe_door_pivot: Node3D
 var safe_front_mat: StandardMaterial3D
 var safe_win_mat: StandardMaterial3D
 var env_ref: Environment
+var sun_ref: DirectionalLight3D  # 月光/日光同一方向光, 昼夜切换色温能量角度
+var dn_lights: Array = []  # [light, base_energy, kind, base_color] kind=street/indoor/window/terrace
+var dn_emissives: Array = []  # [mat, base_energy, kind] kind=sign/city/terrace/indoor
+var dn_collected := false
+var dn_day := 0.0  # 昼夜: 0=夜 1=白天 (真实时钟 p14_clock 驱动)
+var dn_warm := 0.0  # 清晨/黄昏暖光权重
+var dn_side := 0.0  # 太阳方位: +东(右) -西(左)
+var dn_sun_col := Color(0.45, 0.58, 0.85)
+var dn_sign_f := 1.0  # 招牌发光系数(白天收, 战斗冻结回1)
+var apt_win_glass_mats: Array = []
 var indoor_factor := 1.0
 var terrace_factor := 0.0  # 主角上露台时相机拉远抬高俯看高空下方
 var below_cars: Array = []
@@ -558,6 +571,7 @@ func _ready() -> void:
 	grouptest = "--grouptest" in args
 	p2fixtest = "--p2fixtest" in args
 	groupdemo = "--groupdemo" in args
+	gauntletdemo = "--gauntletdemo" in args
 	p2demo = "--p2demo" in args or "--p2demo-nofx" in args
 	p2demo_nofx = "--p2demo-nofx" in args
 	guarddemo = "--guarddemo" in args
@@ -606,6 +620,8 @@ func _ready() -> void:
 			shot_level = int(a.trim_prefix("--level="))
 		if a.begins_with("--pitch="):
 			pitch_override = float(a.trim_prefix("--pitch="))
+		if a.begins_with("--clock="):  # 截图/验收指定游戏时钟(分钟)
+			p14_clock = int(a.trim_prefix("--clock="))
 	_build_environment()
 	_build_ground()
 	_build_skyline()
@@ -633,6 +649,7 @@ func _ready() -> void:
 	group_battle = preload("res://scripts/battle_group.gd").new()
 	add_child(group_battle)
 	group_battle.setup(self)
+	_collect_daynight()
 	_init_opening()
 	_set_state(0.0)
 	if p3demo:
@@ -670,6 +687,7 @@ func _build_environment() -> void:
 	moon.light_color = Color(0.45, 0.58, 0.85)
 	moon.light_energy = 0.38
 	moon.rotation_degrees = Vector3(-38, -24, 0)
+	sun_ref = moon
 	add_child(moon)
 
 func _build_ground() -> void:
@@ -2031,6 +2049,27 @@ func _sample_char_light(pos: Vector3) -> Array:
 			col_l += lc * w * (1.0 + sat * 2.2); wsum_l += w * (1.0 + sat * 2.2)
 		elif side > 0.05:
 			col_r += lc * w * (1.0 + sat * 2.2); wsum_r += w * (1.0 + sat * 2.2)
+	# 昼夜虚拟光源进同一采样: 室外太阳(晨东昏西, 身后侧逆光给单边轮廓),
+	# 安全屋窗光(白天自然光从窗侧来); 夜晚两者权重0, 现行夜光影不变。
+	# 战斗中 dn 系数已冻结回夜口径, 但太阳权重按 battle_cam 压掉防改坏战斗。
+	var sun_w := dn_day * (1.0 - battle_cam)
+	if sun_w > 0.01 and pos.x < 90.0 and pos.y > -1.0:
+		var att_s := sun_w * 0.85 + dn_warm * 0.25 * (1.0 - battle_cam)
+		w_l += att_s * pow(maxf(-dn_side, 0.0), 0.7)
+		w_r += att_s * pow(maxf(dn_side, 0.0), 0.7)
+		col_acc += dn_sun_col * att_s * 1.6
+		w_sum += att_s * 1.6
+		if dn_side < -0.05:
+			col_l += dn_sun_col * att_s * 1.6; wsum_l += att_s * 1.6
+		elif dn_side > 0.05:
+			col_r += dn_sun_col * att_s * 1.6; wsum_r += att_s * 1.6
+	elif dn_day > 0.01 and pos.x >= 99.0 and pos.x < 113.0:
+		var att_w := dn_day * 0.55 + dn_warm * 0.20
+		var win_col := Color(0.78, 0.86, 1.0).lerp(Color(1.0, 0.62, 0.40), dn_warm * 0.55)
+		w_r += att_w * 0.5  # 窗在东/前侧, 轮廓偏右且克制
+		col_acc += win_col * att_w * 1.4
+		w_sum += att_w * 1.4
+		col_r += win_col * att_w * 1.4; wsum_r += att_w * 1.4
 	var tl := clampf(w_l * 0.55, 0.0, 0.90)
 	var tr := clampf(w_r * 0.55, 0.0, 0.90)
 	# 单边轮廓光: 只亮朝光一侧, 背光侧完全不亮 (不是描边)
@@ -2348,11 +2387,11 @@ func _set_state(t: float) -> void:
 	_anim_smooth(fg_walker, t * 1.25 / 0.117)
 	# 霓虹闪烁（光源与发光面同步，地面反射随之同步——真实反射）
 	var fl := _flicker(t)
-	neon_light.light_energy = 2.0 * fl * lerpf(1.0, 0.45, battle_cam)
-	neon_mat.emission_energy_multiplier = 2.4 * fl * lerpf(1.0, 0.38, battle_cam)
+	neon_light.light_energy = 2.0 * fl * dn_sign_f * lerpf(1.0, 0.45, battle_cam)
+	neon_mat.emission_energy_multiplier = 2.4 * fl * dn_sign_f * lerpf(1.0, 0.38, battle_cam)
 	for i in tv_mats.size():
 		(tv_mats[i] as StandardMaterial3D).emission_energy_multiplier = \
-			(0.97 + 0.05 * sin(t * 1.3 + float(i) * 2.1)) * lerpf(1.0, 0.42, battle_cam)
+			(0.97 + 0.05 * sin(t * 1.3 + float(i) * 2.1)) * dn_sign_f * lerpf(1.0, 0.42, battle_cam)
 	# 摄影机固定高度/角度/焦距，仅横移平滑跟随（软钳制，街端减速）
 	# 战斗专用摄影机：按参战者包围盒推近/拉远，中心平滑跟随四人
 	battle_cam = lerpf(battle_cam, 1.0 if battle_active else 0.0,
@@ -2672,6 +2711,8 @@ func _process(delta: float) -> void:
 		_run_guarddemo(delta)
 	elif p2demo:
 		_run_p2demo(delta)
+	elif gauntletdemo:
+		_run_gauntletdemo(delta)
 	elif groupdemo or battledemo:
 		_run_groupdemo(delta)
 	elif interactdemo:
@@ -4082,29 +4123,191 @@ func _build_audio() -> void:
 	add_child(room_player)
 	_build_audio_s1s2()
 
+func _daynight_params() -> Dictionary:
+	# 真实世界时钟 -> 昼夜参数: 清晨/白天/黄昏/夜晚平滑过渡(smoothstep插值)
+	# 关键帧 [小时, daylight, warm]: 5:00夜 6:30清晨 8:00白天 16:30白天 18:30黄昏 20:00夜
+	var hour := fmod(float(p14_clock), 1440.0) / 60.0
+	var keys := [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [6.5, 0.45, 1.0],
+		[8.0, 1.0, 0.15], [16.5, 1.0, 0.10], [18.5, 0.42, 1.0],
+		[20.0, 0.0, 0.15], [24.0, 0.0, 0.0]]
+	var day := 0.0
+	var warm := 0.0
+	for i in keys.size() - 1:
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if hour >= float(a[0]) and hour <= float(b[0]):
+			var k := clampf((hour - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0)
+			k = k * k * (3.0 - 2.0 * k)
+			day = lerpf(float(a[1]), float(b[1]), k)
+			warm = lerpf(float(a[2]), float(b[2]), k)
+			break
+	# 太阳方位: 清晨在东(右+), 正午居中, 黄昏在西(左-); 夜晚月光偏左
+	var side := clampf((12.5 - hour) / 6.0, -1.0, 1.0) if day > 0.01 else -0.4
+	return {"hour": hour, "day": day, "warm": warm, "side": side}
+
+func _collect_daynight() -> void:
+	# 收集夜市+安全屋两处的真实光源与自发光材质(基底值), 昼夜只缩放不改资产;
+	# 办公楼/地下/隧道等其他区域不收, 保持原样。战斗光源 bt_light 不收(冻结)。
+	if dn_collected:
+		return
+	dn_collected = true
+	var seen_mat := {}
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if (n is OmniLight3D or n is SpotLight3D) and n != bt_light \
+				and n != muzzle_light and n != tv_light:
+			var li := n as Light3D
+			var gp := li.global_position
+			var kind := ""
+			if gp.x >= 99.0 and gp.x < 112.8:
+				kind = "indoor"
+			elif gp.x >= 112.8 and gp.x < 118.0:
+				kind = "window" if li.light_color.b > li.light_color.r + 0.2 else "terrace"
+			elif gp.x >= -42.0 and gp.x <= 33.0 and gp.y >= -0.5:
+				kind = "street"
+			if kind != "" and li.light_energy > 0.01:
+				dn_lights.append([li, li.light_energy, kind, li.light_color])
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for si in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(si)
+				if not (m is StandardMaterial3D):
+					continue
+				var sm := m as StandardMaterial3D
+				if not sm.emission_enabled or sm.emission_energy_multiplier <= 0.35:
+					continue
+				if sm == neon_mat or sm == tv_screen_mat or tv_mats.has(sm):
+					continue
+				if seen_mat.has(sm.get_instance_id()):
+					continue
+				var gp2 := mi.global_position
+				var kind2 := ""
+				if gp2.x >= 99.0:
+					if gp2.z < -8.0:
+						kind2 = "city"  # 窗外城市灯火: 白天熄
+					elif gp2.x >= 112.8:
+						kind2 = "terrace"
+					else:
+						kind2 = "indoor"
+				elif gp2.x >= -42.0 and gp2.x <= 33.0 and gp2.y >= -0.5:
+					kind2 = "sign"
+				if kind2 != "":
+					seen_mat[sm.get_instance_id()] = true
+					dn_emissives.append([sm, sm.emission_energy_multiplier, kind2])
+
 func _apply_indoor_transition() -> void:
-	# 光线/声场/空间过渡：indoor_factor 0=街道 1=安全屋室内，渐变插值
+	# 光线/声场/空间过渡 + 昼夜光照(夜市+安全屋): indoor_factor 0=街道 1=室内,
+	# 昼夜由真实时钟驱动; 战斗(bc->1)冻结回现行夜战光影, 不被昼夜改坏。
 	var f := indoor_factor
 	var bc := battle_cam
 	if bc > 0.001 and not battle_mats_collected:
 		_collect_battle_mats()
-	for e in battle_emissives:  # 招牌高亮压暗（背景退后，人物不靠白光）
-		(e[0] as StandardMaterial3D).emission_energy_multiplier = \
-			float(e[1]) * lerpf(1.0, 0.58, bc)
+	var dn := _daynight_params()
+	var d := float(dn["day"])
+	var w := float(dn["warm"])
+	dn_day = d
+	dn_warm = w
+	dn_side = float(dn["side"])
+	# 各类光源昼夜系数: 白天招牌/路灯/摊位灯收光不抢, 黄昏逐步接管, 夜晚=现行值1
+	var sign_f := clampf(lerpf(1.0, 0.08, d) + w * 0.14, 0.0, 1.0)
+	var street_f := clampf(lerpf(1.0, 0.20, d) + w * 0.12, 0.0, 1.0)
+	var lamp_f := clampf(lerpf(1.0, 0.25, d) + w * 0.10, 0.0, 1.0)
+	var terrace_f := clampf(lerpf(1.0, 0.15, d) + w * 0.10, 0.0, 1.0)
+	var city_f := clampf(lerpf(1.0, 0.05, d) + w * 0.08, 0.0, 1.0)
+	var window_f := lerpf(1.0, 2.4, d) + w * 0.5
+	# 战斗冻结: 街面光源/招牌系数随 bc 回到夜战口径
+	sign_f = lerpf(sign_f, 1.0, bc)
+	street_f = lerpf(street_f, 1.0, bc)
+	dn_sign_f = sign_f
+	var battle_light_ids := {}
 	for e in battle_lights:
-		(e[0] as OmniLight3D).light_energy = float(e[1]) * lerpf(1.0, 0.68, bc)
+		battle_light_ids[(e[0] as Object).get_instance_id()] = true
+	var battle_em_ids := {}
+	for e in battle_emissives:
+		battle_em_ids[(e[0] as Object).get_instance_id()] = true
+	for e in dn_lights:
+		var li := e[0] as Light3D
+		var kind := String(e[2])
+		var fac := street_f
+		if kind == "indoor":
+			fac = lamp_f
+		elif kind == "terrace":
+			fac = terrace_f
+		elif kind == "window":
+			fac = window_f
+			li.light_color = (e[3] as Color).lerp(Color(0.78, 0.86, 1.0), d) \
+				.lerp(Color(1.0, 0.62, 0.40), w * 0.55)
+		if battle_light_ids.has(li.get_instance_id()):
+			fac *= lerpf(1.0, 0.68, bc)  # 战斗背景光压暗(原口径)
+		li.light_energy = float(e[1]) * fac
+	for e in dn_emissives:
+		var sm := e[0] as StandardMaterial3D
+		var kind2 := String(e[2])
+		var fac2 := sign_f
+		if kind2 == "city":
+			fac2 = city_f
+		elif kind2 == "terrace":
+			fac2 = terrace_f
+		elif kind2 == "indoor":
+			fac2 = lerpf(1.0, 0.55, d)
+		if battle_em_ids.has(sm.get_instance_id()):
+			fac2 *= lerpf(1.0, 0.58, bc)  # 战斗招牌压暗(原口径)
+		sm.emission_energy_multiplier = float(e[1]) * fac2
+	for gm in apt_win_glass_mats:  # 安全屋窗玻璃: 白天透天光, 夜晚冷蓝微光
+		var g := gm as StandardMaterial3D
+		g.albedo_color = Color(0.55, 0.75, 0.95, 0.13).lerp(
+			Color(0.82, 0.90, 0.98, 0.22), d).lerp(
+			Color(1.0, 0.70, 0.48, 0.20), w * 0.5)
+	# 日/月方向光: 夜月光冷弱, 清晨黄昏低角度暖光, 白天高角度中性光; 战斗冻结回月光
+	if sun_ref:
+		var sun_col := Color(0.45, 0.58, 0.85).lerp(Color(1.0, 0.95, 0.88), d) \
+			.lerp(Color(1.0, 0.55, 0.30), w * 0.5)
+		dn_sun_col = sun_col
+		sun_ref.light_color = sun_col.lerp(Color(0.45, 0.58, 0.85), bc)
+		sun_ref.light_energy = lerpf(lerpf(0.38, 1.15, d) + w * 0.20, 0.38, bc)
+		sun_ref.rotation_degrees = Vector3(
+			lerpf(lerpf(-38.0, -58.0, d) + w * 18.0, -38.0, bc),
+			lerpf(dn_side * -35.0, -24.0, bc), 0)
+	if ground_mat:  # 白天积水反射收一档+沥青抬亮(夜压暗系数白天不适用), 战斗回原值
+		ground_mat.set_shader_parameter("refl_strength",
+			lerpf(lerpf(1.1, 0.75, d), 1.1, bc))
+		ground_mat.set_shader_parameter("alb_lift",
+			lerpf(lerpf(1.0, 1.75, d), 1.0, bc))
 	if env_ref:
-		# 战斗背景：降饱和/对比/曝光、雾增厚做轻微景深感；人物精灵靠侧光描边补偿
-		env_ref.adjustment_saturation = lerpf(1.10, 0.78, bc)
-		env_ref.adjustment_contrast = lerpf(1.13, 1.00, bc)
-		env_ref.glow_intensity = lerpf(0.44, 0.20, bc)
-		env_ref.glow_strength = lerpf(0.64, 0.38, bc)
-		env_ref.ambient_light_color = Color(0.30, 0.38, 0.55).lerp(
-			Color(0.42, 0.30, 0.20), f)  # 室内压环境光, 靠灯具光池塑形(重光影)
-		env_ref.ambient_light_energy = lerpf(0.52, 0.46, f)
+		# 环境光: 街道夜冷蓝/白天阴天蓝灰/晨昏暖; 室内夜暖压/白天自然窗光中性
+		var amb_street := Color(0.30, 0.38, 0.55).lerp(Color(0.62, 0.70, 0.82), d) \
+			.lerp(Color(0.85, 0.55, 0.38), w * 0.28)
+		var amb_indoor := Color(0.42, 0.30, 0.20).lerp(Color(0.62, 0.64, 0.62), d) \
+			.lerp(Color(0.88, 0.62, 0.42), w * 0.35)
+		env_ref.ambient_light_color = amb_street.lerp(amb_indoor, f) \
+			.lerp(Color(0.30, 0.38, 0.55), bc)
+		env_ref.ambient_light_energy = lerpf(
+			lerpf(lerpf(0.52, 1.10, d), lerpf(0.46, 0.68, d), f), 0.52, bc)
+		var bg_street := Color(0.012, 0.02, 0.038).lerp(Color(0.34, 0.44, 0.56), d) \
+			.lerp(Color(0.62, 0.38, 0.30), w * 0.35)
+		var bg_indoor := Color(0.05, 0.035, 0.02).lerp(Color(0.36, 0.38, 0.40), d) \
+			.lerp(Color(0.55, 0.36, 0.26), w * 0.45)
+		env_ref.background_color = bg_street.lerp(bg_indoor, f) \
+			.lerp(Color(0.012, 0.02, 0.038), bc)
+		env_ref.fog_light_color = Color(0.045, 0.07, 0.11) \
+			.lerp(Color(0.42, 0.50, 0.60), d).lerp(Color(0.55, 0.36, 0.28), w * 0.5)
 		var rain_w := 1.0 if battle_weather == "rain" else 0.0
-		env_ref.fog_density = lerpf(lerpf(0.011, 0.002, f), lerpf(0.010, 0.020, rain_w), bc)
-		env_ref.tonemap_exposure = lerpf(lerpf(1.12, 0.96, f), lerpf(0.98, 0.90, rain_w), bc)
+		# 雾: 白天散开(雨天仍留湿雾), 室内近无雾, 战斗原口径
+		env_ref.fog_density = lerpf(
+			lerpf(lerpf(0.011, 0.006, d), 0.002, f),
+			lerpf(0.010, 0.020, rain_w), bc)
+		env_ref.tonemap_exposure = lerpf(
+			lerpf(lerpf(1.12, 0.96, d) + w * 0.02, lerpf(0.96, 1.0, d), f),
+			lerpf(0.98, 0.90, rain_w), bc)
+		env_ref.adjustment_saturation = lerpf(lerpf(1.10, 0.94, d) + w * 0.06, 0.78, bc)
+		env_ref.adjustment_contrast = lerpf(lerpf(1.13, 1.04, d), 1.00, bc)
+		env_ref.glow_intensity = lerpf(lerpf(0.44, 0.16, d), 0.20, bc)
+		env_ref.glow_strength = lerpf(lerpf(0.64, 0.30, d), 0.38, bc)
 		if rain_ref:
 			rain_ref.visible = battle_active and battle_weather == "rain" or (not battle_active and f < 0.5)
 			# 发射器按4米量化跟随 + amount只在变化时写: 每帧改amount会重置粒子,
@@ -4114,13 +4317,11 @@ func _apply_indoor_transition() -> void:
 			var want_amt := 900 if (battle_active and battle_weather == "rain") else 420
 			if rain_ref.amount != want_amt:
 				rain_ref.amount = want_amt
-		env_ref.background_color = Color(0.012, 0.02, 0.038).lerp(
-			Color(0.05, 0.035, 0.02), f)
 	if safe_front_mat:
 		safe_front_mat.albedo_color.a = lerpf(1.0, 0.13, f)
 	if safe_win_mat:
 		safe_win_mat.albedo_color.a = lerpf(0.92, 0.07, f)
-		safe_win_mat.emission_energy_multiplier = lerpf(0.55, 0.05, f)
+		safe_win_mat.emission_energy_multiplier = lerpf(0.55, 0.05, f) * city_f
 	if rain_filter:
 		rain_filter.cutoff_hz = lerpf(9000.0, 420.0, f)
 	if rain_player:
@@ -4642,6 +4843,7 @@ func _build_apartment() -> void:
 	win_glass.albedo_color = Color(0.55, 0.75, 0.95, 0.13)
 	win_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	win_glass.roughness = 0.08
+	apt_win_glass_mats.append(win_glass)
 	quad(apt_root, Vector3(APT_X + 8.05, 1.47, 1.80), Vector2(2.7, 2.2), win_glass)
 	quad(apt_root, Vector3(APT_X + 10.95, 1.47, 1.80), Vector2(2.7, 2.2), win_glass)
 	# 窗外冷色霓虹城市背景（起居/卧室窗 + 阳台远望共用）
@@ -7304,6 +7506,11 @@ func _update_p14_hud() -> void:
 		may_spr.visible = may_show and hero_level == 0
 		may_blob.visible = may_spr.visible
 
+func _damage_floor(hp: float, dmg: float, floor_hp: float) -> float:
+	# 带保命下限的扣血: 下限只阻止继续掉, 绝不把已低于下限的血量补回去
+	# (12血流血曾被 maxf(12-1,35) 补到35; 结算后必须 <= 结算前)
+	return minf(hp, maxf(hp - dmg, floor_hp))
+
 func _p14_tick(delta: float) -> void:
 	# P2-FIX 世界时钟独立: p14_done 只代表阶段任务完成, 不停时间/饥饿/疲劳/伤势
 	if not story_dead:
@@ -7317,7 +7524,7 @@ func _p14_tick(delta: float) -> void:
 		if p14_clock % 8 == 0:
 			p14_fatigue = minf(p14_fatigue + 1.0, 100.0)
 		if hero_wounded and not p14_bandaged and p14_clock % 10 == 0:
-			p14_hp = maxf(p14_hp - 1.0, 35.0)  # 流血掉血，下限保命
+			p14_hp = _damage_floor(p14_hp, 1.0, 35.0)  # 流血掉血, 下限保命不回血
 		_update_p14_hud()
 
 func _p14_say(lines: Array, choice := "") -> void:
@@ -7448,7 +7655,7 @@ func _corpse_self() -> void:
 		corpse_method = "self"
 		p14_clock += 80
 		p14_fatigue = minf(p14_fatigue + 24.0, 100.0)
-		p14_hp = maxf(p14_hp - 6.0, 20.0)
+		p14_hp = _damage_floor(p14_hp, 6.0, 20.0)  # 拖尸耗血同理不回血
 		p14_hunger = maxf(p14_hunger - 8.0, 0.0)
 		_apply_corpse_state()
 		_p14_say([["Hao", "床单裹紧，拖进露台储物柜，锁上。肋骨疼得眼前发黑。"],
@@ -9874,6 +10081,51 @@ func _run_p2fixtest() -> void:
 		and p14_fatigue > 50.0 and p14_hp < 50.0,
 		"clock=%d hunger=%.0f fatigue=%.0f hp=%.0f" % [
 			p14_clock, p14_hunger, p14_fatigue, p14_hp])
+	# 11 流血不回血: 12血未包扎流血更新只能<=12(曾补到35); 正常扣血; 包扎停流血
+	story_dead = true; hero_wounded = true; p14_bandaged = false
+	p14_hp = 12.0; p14_clock = 1009; p14_clock_acc = 0.0
+	_p14_tick(2.0)  # clock->1010, 流血结算点
+	var bleed_low := p14_hp
+	p14_hp = 50.0; p14_clock = 1009; p14_clock_acc = 0.0
+	_p14_tick(2.0)
+	var bleed_mid := p14_hp
+	p14_bandaged = true; p14_hp = 50.0; p14_clock = 1009; p14_clock_acc = 0.0
+	_p14_tick(2.0)
+	check.call("11-bleed-no-heal", bleed_low <= 12.0 and bleed_mid == 49.0
+		and p14_hp == 50.0 and _damage_floor(12.0, 6.0, 20.0) == 12.0,
+		"low12->%.0f mid50->%.0f bandaged50->%.0f" % [bleed_low, bleed_mid, p14_hp])
+	# 12 昼夜: 四阶段参数/招牌与室内灯白天收光/窗光白天强/睡觉推进/存读档时钟
+	var dn_at := func(clock_min: int) -> Dictionary:
+		p14_clock = clock_min
+		_apply_indoor_transition()
+		var lamp_e := -1.0
+		var win_e := -1.0
+		for e in dn_lights:
+			if String(e[2]) == "indoor" and lamp_e < 0.0:
+				lamp_e = (e[0] as Light3D).light_energy / float(e[1])
+			if String(e[2]) == "window" and win_e < 0.0:
+				win_e = (e[0] as Light3D).light_energy / float(e[1])
+		return {"day": dn_day, "warm": dn_warm, "sign": dn_sign_f,
+			"lamp": lamp_e, "win": win_e}
+	var dawn: Dictionary = dn_at.call(390)   # 06:30 清晨
+	var noon: Dictionary = dn_at.call(720)   # 12:00 白天
+	var dusk: Dictionary = dn_at.call(1110)  # 18:30 黄昏
+	var night: Dictionary = dn_at.call(1410) # 23:30 夜晚
+	p14_clock = 1410 + 180  # 睡觉推进3小时 -> 02:30 仍夜
+	_apply_indoor_transition()
+	var after_sleep_day := dn_day
+	check.call("12-daynight", float(noon["day"]) > 0.95 and float(night["day"]) < 0.01
+		and float(dawn["warm"]) > 0.9 and float(dusk["warm"]) > 0.9
+		and float(noon["sign"]) < float(night["sign"]) * 0.3
+		and float(noon["lamp"]) < float(night["lamp"]) * 0.4
+		and float(noon["win"]) > float(night["win"]) * 1.8
+		and after_sleep_day < 0.01 and dn_lights.size() > 10
+		and dn_emissives.size() > 10,
+		"dawn d=%.2f w=%.2f noon d=%.2f sign=%.2f lamp=%.2f win=%.2f dusk w=%.2f night sign=%.2f lights=%d emis=%d" % [
+			float(dawn["day"]), float(dawn["warm"]), float(noon["day"]),
+			float(noon["sign"]), float(noon["lamp"]), float(noon["win"]),
+			float(dusk["warm"]), float(night["sign"]),
+			dn_lights.size(), dn_emissives.size()])
 	# 10 存读档: 战败结算已存档, 读回一致
 	p14_hp = 12.0; p14_money = 80; p14_clock = 2025; p14_done = true
 	_p14_save()
@@ -9883,7 +10135,7 @@ func _run_p2fixtest() -> void:
 		and p14_money == 80 and p14_clock == 2025 and p14_done,
 		"hp=%.0f money=%d clock=%d done=%s" % [p14_hp, p14_money, p14_clock, p14_done])
 	DirAccess.remove_absolute("user://nightingale_p14.cfg")
-	print("P2FIXTEST ", "PASS 10/10" if fails == 0 else "FAIL %d" % fails)
+	print("P2FIXTEST ", "PASS 13 checks" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
 
 func _run_grouptest() -> void:
@@ -10009,8 +10261,92 @@ func _run_grouptest() -> void:
 		fails += 1; print("FAIL slip")
 	if int(group_battle.stats["cards"]) <= 0: fails += 1; print("FAIL situation-card")
 	_leave_battle()
-	print("GROUPTEST ", "PASS 1v1-1v2-1v3-pixel4actions-7cards-4slots-approach-escape-weather" if fails == 0 else "FAIL %d" % fails)
+	# 车轮战: 画面仅1V1, 后续画外等待零攻击, 暂时倒地不换人, 死亡后下一位进场,
+	# 全部死亡才胜利, 换人玩家血量不回
+	_start_group_battle("1v3", "clear")
+	var gb2 = group_battle
+	gb2.tick(0.016)
+	var wait_hidden: bool = gb2.units[2]["waiting"] and gb2.units[3]["waiting"] \
+		and not (gb2.units[2]["char"] as Sprite3D).visible \
+		and not (gb2.units[3]["char"] as Sprite3D).visible \
+		and gb2.player_target == 1 and int(gb2.bounds()["n"]) == 2
+	var php0 := float(gb2.player()["hp"])
+	gb2.units[2]["act"] = "slash"; gb2.units[2]["target"] = 0
+	gb2._strike(gb2.units[2])  # 等待敌人零伤害
+	var wait_no_dmg: bool = absf(float(gb2.player()["hp"]) - php0) < 0.01 \
+		and not gb2._begin_action(gb2.units[2], "slash", 0) \
+		and gb2.units[2]["queue"].is_empty()
+	gb2.units[1]["down"] = true; gb2.units[1]["hp"] = 50.0
+	gb2.units[1]["state"] = "downfall"
+	gb2._check_end()  # 暂时倒地不换人
+	var temp_no_swap: bool = gb2.gauntlet_current == 1 and gb2.units[2]["waiting"] \
+		and gb2.result == ""
+	gb2.player()["hp"] = 37.0
+	gb2.units[1]["dead"] = true; gb2.units[1]["hp"] = 0.0
+	gb2._check_end()  # 真正死亡 -> 下一位画外进场
+	var entered2: bool = gb2.gauntlet_current == 2 and gb2.gauntlet_entering \
+		and gb2.units[3]["waiting"] and gb2.result == "" \
+		and absf(float(gb2.player()["hp"]) - 37.0) < 0.01
+	var guard2 := 0
+	while gb2.gauntlet_entering and guard2 < 300:
+		gb2.tick(0.05); guard2 += 1
+	var arrived2: bool = not gb2.gauntlet_entering and gb2.window_open \
+		and absf(float(gb2.player()["hp"]) - 37.0) < 0.01 \
+		and float(gb2.units[2]["hp"]) == 80.0
+	gb2.units[2]["dead"] = true; gb2.units[2]["hp"] = 0.0; gb2.units[2]["down"] = true
+	gb2._check_end()
+	guard2 = 0
+	while gb2.gauntlet_entering and guard2 < 300:
+		gb2.tick(0.05); guard2 += 1
+	var arrived3: bool = gb2.gauntlet_current == 3 and not gb2.gauntlet_entering \
+		and gb2.result == ""
+	gb2.units[3]["dead"] = true; gb2.units[3]["hp"] = 0.0; gb2.units[3]["down"] = true
+	gb2._check_end()
+	print("GAUNTLET hidden=", wait_hidden, " no_dmg=", wait_no_dmg,
+		" temp_no_swap=", temp_no_swap, " enter2=", entered2,
+		" arrive2=", arrived2, " arrive3=", arrived3, " result=", gb2.result,
+		" player_hp=", gb2.player()["hp"])
+	if not (wait_hidden and wait_no_dmg and temp_no_swap and entered2
+			and arrived2 and arrived3 and gb2.result == "win"):
+		fails += 1; print("FAIL gauntlet")
+	_leave_battle()
+	print("GROUPTEST ", "PASS gauntlet1v1-1v2-1v3-pixel4actions-7cards-4slots-approach-escape-weather" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
+
+func _run_gauntletdemo(delta: float) -> void:
+	# 车轮战演示: 1V2画面仅1V1 -> 重斩击杀 -> 下一位从街上进场 -> 新对峙
+	gauntletdemo_t += delta
+	if gauntletdemo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		p14_hp = 90.0
+		_start_group_battle("1v2", "clear")
+		group_battle.units[1]["hp"] = 12.0  # 演示用残血, 一记重斩倒下
+		group_battle.units[1]["queue"] = []
+		gauntletdemo_stage = 1
+		gauntletdemo_t = 0.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		return
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	if gauntletdemo_stage == 1 and gauntletdemo_t > 1.4 and group_battle.window_open:
+		group_battle.units[1]["queue"] = [{"act": "guard", "target": 0}]
+		group_battle.queue_player("heavy")
+		group_battle.execute_window()
+		gauntletdemo_stage = 2
+	if int(gauntletdemo_t * 12.0) != int((gauntletdemo_t - delta) * 12.0):
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/gauntlet_%03d.png" % int(gauntletdemo_t * 12.0))
+	for shot in [[1.2, "1v1"], [3.4, "enter"], [5.6, "arrive"]]:
+		if absf(gauntletdemo_t - float(shot[0])) < delta * 0.6:
+			get_viewport().get_texture().get_image().save_png(
+				"res://gauntlet-%s.png" % String(shot[1]))
+	if gauntletdemo_t > 6.2:
+		print("GAUNTLETDEMO DONE current=", group_battle.gauntlet_current,
+			" entering=", group_battle.gauntlet_entering,
+			" result=", group_battle.result)
+		get_tree().quit()
 
 func _run_groupdemo(delta: float) -> void:
 	# 三场景依次演示并截图：1V1→1V2→1V3，帧存 capture/group_*.png

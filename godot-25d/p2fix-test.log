@@ -1,4 +1,3 @@
-=== p2fixtest ===
 P2FIX 01-zero-stamina PASS queue=1 stam=20 log=体力不足：「斩击」需11，预估已排11/剩余20——撤牌或调息
 P2FIX 02-reserve-slots PASS full=0 reserved=3 after=2 stam=96
 P2FIX 03-stun-no-override PASS reserve=3
@@ -9,18 +8,21 @@ P2FIX 07a-escape-wounded PASS hp=7 money=100 clock=1010
 P2FIX 07b-escape-consistency PASS boss_blocked=true exec_blocked=true formal_left=true dev=true
 P2FIX 08-lose-settlement PASS hp=12 money=80 clock=2025
 P2FIX 09-clock-after-done PASS clock=1060 hunger=40 fatigue=57 hp=44
+P2FIX 11-bleed-no-heal PASS low12->12 mid50->49 bandaged50->50
+P2FIX 12-daynight PASS dawn d=0.45 w=1.00 noon d=1.00 sign=0.10 lamp=0.26 win=2.46 dusk w=1.00 night sign=1.00 lights=58 emis=828
 P2FIX 10-save-load PASS hp=12 money=80 clock=2025 done=true
-P2FIXTEST PASS 10/10
-=== grouptest ===
+P2FIXTEST PASS 13 checks
 BATTLE-DOTS hidden=true
 BATTLE-DOTS restored=2
 GROUP 1v1 { "result": "win", "t": 18.0500000000001, "dmg": 95.0, "units": 2, "guard": true, "player_hp": 45.36 }
-GROUP 1v2 { "result": "lose", "t": 13.2500000000001, "dmg": 30.0, "units": 3, "guard": true, "player_hp": 0.0 }
-GROUP 1v3 { "result": "lose", "t": 15.7000000000001, "dmg": 45.0, "units": 4, "guard": true, "player_hp": 0.0 } stats={ "hits": 19, "parries": 0, "rolls": 4, "downs": 3, "getups": 2, "contacts": 3, "guards": 3, "breaks": 0, "slips": 2, "gusts": 1, "lightning": 1, "cards": 8, "sparks": 470 }
-SIMPLIFY approach_t=0.85 saw=true dist=1.27668919711209
+GROUP 1v2 { "result": "lose", "t": 26.1000000000002, "dmg": 85.0, "units": 3, "guard": true, "player_hp": 0.0 }
+GROUP 1v3 { "result": "lose", "t": 40.4999999999998, "dmg": 132.2, "units": 4, "guard": true, "player_hp": 0.0 } stats={ "hits": 18, "parries": 0, "rolls": 7, "downs": 2, "getups": 0, "contacts": 11, "guards": 11, "breaks": 1, "slips": 1, "gusts": 4, "lightning": 3, "cards": 11, "sparks": 1105 }
+SIMPLIFY approach_t=0.85 saw=true dist=1.41821042314186
 WEATHER clear_move=1.0 rain_move=0.84 puddle_move=0.6552 sight=1.0->0.9 parry=0.58
-GROUPTEST PASS 1v1-1v2-1v3-pixel4actions-7cards-4slots-approach-escape-weather
-=== clicktest ===
+GAUNTLET hidden=true no_dmg=true temp_no_swap=true enter2=true arrive2=true arrive3=true result=win player_hp=37.0
+GROUPTEST PASS gauntlet1v1-1v2-1v3-pixel4actions-7cards-4slots-approach-escape-weather
 CLICKTEST PASS click-move + two-stage dots + proximity/zoom/clue
-=== openingtest ===
 OPENINGTEST PASS single(eat12->terrace7->smoke8->hug9->shooting->drag->death8, no deleted phases)
+P14TEST PASS search-bandage-cook-eat-call-meet-trade-corpse-blood-sleep-save
+APTTEST PASS 16/16 dots + walkthrough + doors
+LOOPTEST PASS

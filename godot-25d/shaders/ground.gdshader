@@ -11,6 +11,7 @@ uniform sampler2D refl_tex : filter_linear, repeat_disable;
 uniform mat4 refl_vp;
 uniform vec3 cam_pos;
 uniform float refl_strength : hint_range(0.0, 2.0) = 1.1;
+uniform float alb_lift : hint_range(0.5, 3.0) = 1.0; // 昼夜: 白天抬沥青, 夜晚1.0原样
 
 varying vec3 wp;
 
@@ -25,7 +26,7 @@ void fragment() {
 	vec3 nrm = texture(normal_tex, uv).rgb;
 	float puddle = smoothstep(0.60, 0.78, texture(puddle_tex, wp.xz / 11.0).r);
 	// 湿润压暗，积水处更暗
-	alb *= mix(0.30, 0.20, puddle);
+	alb *= mix(0.30, 0.20, puddle) * alb_lift;
 	ALBEDO = alb;
 	NORMAL_MAP = nrm;
 	NORMAL_MAP_DEPTH = mix(0.35, 0.12, puddle);

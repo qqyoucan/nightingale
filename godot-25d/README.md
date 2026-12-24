@@ -812,3 +812,14 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
   结束停指令伤害、血量真实继承/撤退带伤/战败濒死12点结算一次、
   剧情撤退走正式流程、p14_done 不停世界时钟。--p2fixtest 10/10 PASS，
   日志 p2fix-test.log；细节见 docs/09。真机帧率/触屏/听感未测；未托管。
+
+## 流血修复 + 昼夜光照 + 车轮战（2026-12-24，本地未托管）
+- 流血最低血量逻辑修回血漏洞（12->35）：`_damage_floor` 保证扣血不回血，
+  拖尸耗血同修；回归 11-bleed-no-heal PASS。
+- 昼夜光照只做夜市+安全屋：真实时钟驱动清晨/白天/黄昏/夜晚平滑过渡，
+  招牌路灯摊位灯白天收光、室内暖灯白天收/窗光接管、人物轮廓光跟太阳/窗光、
+  战斗冻结回夜战口径。截图 daynight-street/apt 四阶段 + 对照 sheet。
+- 车轮战：1V2/1V3 画面仅 1V1，后续画外，死亡后下一位进场，暂时倒地不换人，
+  玩家状态跨轮继承。gauntlet.gif / gauntlet-{1v1,enter,arrive}.png。
+- 测试 p2fixtest/grouptest/clicktest/openingtest/p14test/apttest/looptest 全 PASS，
+  日志 daynight-test.log；真机未测，未托管（仍 v30）。
