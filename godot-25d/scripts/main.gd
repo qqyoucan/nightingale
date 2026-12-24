@@ -177,6 +177,7 @@ var p14_met_may := false
 var p14_attitude := 0  # 阿May态度：选择影响信息与价格
 var p14_weapon_tier := 0  # 武器三档: 0廉价直刀 1像样太刀 2公司制式刃 (docs/12 成长曲线)
 var p14_armor_tier := 0  # 防具三档: 0无 1防刺夹克 2公司防暴甲
+var p14_weapon_dur := 100.0  # 当前武器耐久0-100: 低了攻击降, 修理店按磨损维修(docs/12)
 var p14_jobs_done := {}  # 打工/跑腿每日各一次: key=job_id@天数
 var p14_purchases := 0
 var p14_bought := {}
@@ -306,6 +307,7 @@ var bossdemo := false
 var scavdemo := false
 var carddemo := false
 var flowdemo := false
+var battlecamdemo := false  # --battlecamdemo 入战推近/背景压暗/右轮廓/环境音消掉验收
 var geardemo := false
 var cardtest := false
 var carddemo_t := 0.0
@@ -686,6 +688,7 @@ func _ready() -> void:
 	scavdemo = "--scavdemo" in args
 	carddemo = "--carddemo" in args
 	flowdemo = "--flowdemo" in args
+	battlecamdemo = "--battlecamdemo" in args
 	geardemo = "--geardemo" in args
 	cardtest = "--cardtest" in args
 	p21ddemo = "--p21ddemo" in args
@@ -3081,6 +3084,9 @@ func _process(delta: float) -> void:
 	elif shot_name != "":
 		shot_frame += 1
 		_set_state(fixed_t)
+		if shot_name == "bag-durability" and shot_frame == 8:
+			story_dead = true; p14_weapon_dur = 38.0; p14_money = 86
+			_update_p14_hud(); bag_panel.visible = true; _refresh_bag()
 		if shot_frame == 16:
 			get_viewport().get_texture().get_image().save_png("res://" + shot_name + ".png")
 			DirAccess.make_dir_recursive_absolute("res://capture")
@@ -3226,6 +3232,8 @@ func _process(delta: float) -> void:
 		_run_cardtest()
 	elif geardemo:
 		_run_geardemo(delta)
+	elif battlecamdemo:
+		_run_battlecamdemo(delta)
 	elif flowdemo:
 		_run_flowdemo(delta)
 	elif carddemo:
@@ -4994,7 +5002,7 @@ func _apply_indoor_transition() -> void:
 			fac = maxf(gradual, shop_subset if ph < 0.45 else 0.0)
 			fac = lerpf(fac, 1.0, bc)
 		if battle_light_ids.has(li.get_instance_id()):
-			fac *= lerpf(1.0, 0.50, bc)  # 战斗背景光压暗一档突出人物(Hao 22:51)
+			fac *= lerpf(1.0, 0.42, bc)  # 战斗背景光压暗一档突出人物(Hao 22:51)
 		li.light_energy = float(e[1]) * fac
 	for e in dn_emissives:
 		var sm := e[0] as StandardMaterial3D
@@ -5013,7 +5021,7 @@ func _apply_indoor_transition() -> void:
 			fac2 = maxf(fac2, 0.03 * d)  # 白天招牌留自身颜色可读不发光
 			fac2 = lerpf(fac2, 1.0, bc)
 		if battle_em_ids.has(sm.get_instance_id()):
-			fac2 *= lerpf(1.0, 0.40, bc)  # 战斗招牌压暗降饱和感(Hao 22:51)
+			fac2 *= lerpf(1.0, 0.32, bc)  # 战斗招牌压暗降饱和感(Hao 22:51)
 		sm.emission_energy_multiplier = float(e[1]) * fac2
 		if kind2 == "sign" and e.size() > 4:
 			var ba: Color = e[4]
@@ -5112,10 +5120,10 @@ func _apply_indoor_transition() -> void:
 		env_ref.tonemap_exposure = lerpf(
 			lerpf(lerpf(1.12, 0.96, d) + w * 0.02 - rainf * d * 0.06,
 				lerpf(0.96, 1.0, d), f),
-			lerpf(0.90, 0.84, rain_w), bc)  # 战斗整体暗一档,人物调制补偿
+			lerpf(0.86, 0.80, rain_w), bc)  # 战斗整体暗一档,人物调制补偿
 		env_ref.adjustment_saturation = lerpf(
 			lerpf(1.10, 0.94, d) + w * 0.06 * (1.0 - cloud)
-			- cloud * d * 0.16 - rainf * d * 0.08, 0.70, bc)  # 战斗背景降饱和
+			- cloud * d * 0.16 - rainf * d * 0.08, 0.62, bc)  # 战斗背景降饱和
 		env_ref.adjustment_contrast = lerpf(
 			lerpf(1.13, 1.04, d) - cloud * d * 0.05, 1.00, bc)
 		env_ref.glow_intensity = lerpf(
@@ -8471,11 +8479,11 @@ func _unlock_audio() -> void:
 		caption_label.text = "NIGHTINGALE · 点击移动 · 靠近物件白点涟漪，点物件互动 · 双指放大"
 	print("AUDIO UNLOCKED")
 
-func _fade_db(pl: Node, target: float, delta: float) -> void:
+func _fade_db(pl: Node, target: float, delta: float, speed := 1.6) -> void:
 	if pl == null:
 		return
 	var cur: float = pl.get("volume_db")
-	pl.set("volume_db", lerpf(cur, target, clampf(delta * 1.6, 0.0, 1.0)))
+	pl.set("volume_db", lerpf(cur, target, clampf(delta * speed, 0.0, 1.0)))
 
 func _update_audio_mix(delta: float) -> void:
 	if audio_listener:
@@ -8489,18 +8497,18 @@ func _update_audio_mix(delta: float) -> void:
 	# 3D定位环境声按 base_db 恢复。
 	if battle_active:
 		for k in amb_players:
-			_fade_db(amb_players[k], -60.0, delta)
-		_fade_db(rain_player, -60.0, delta)
-		_fade_db(bird_player, -60.0, delta)
-		_fade_db(room_player, -60.0, delta)
-		_fade_db(veh_l2r, -60.0, delta)
-		_fade_db(veh_r2l, -60.0, delta)
-		_fade_db(music_street, -60.0, delta)
-		_fade_db(music_restricted, -60.0, delta)
-		_fade_db(music_apt, -60.0, delta)
+			_fade_db(amb_players[k], -60.0, delta, 3.2)
+		_fade_db(rain_player, -60.0, delta, 3.2)
+		_fade_db(bird_player, -60.0, delta, 3.2)
+		_fade_db(room_player, -60.0, delta, 3.2)
+		_fade_db(veh_l2r, -60.0, delta, 3.2)
+		_fade_db(veh_r2l, -60.0, delta, 3.2)
+		_fade_db(music_street, -60.0, delta, 3.2)
+		_fade_db(music_restricted, -60.0, delta, 3.2)
+		_fade_db(music_apt, -60.0, delta, 3.2)
 		if bt_music and audio_unlocked and not bt_music.playing:
 			bt_music.play()
-		_fade_db(bt_music, -13.0, delta)
+		_fade_db(bt_music, -13.0, delta, 3.2)
 		return
 	_fade_db(bt_music, -60.0, delta)
 	for k in amb_players:  # 非战斗: 定位环境声恢复基底(2D托管项下方逻辑再覆盖)
@@ -8644,9 +8652,10 @@ func _update_p14_hud() -> void:
 	var wound := "肩伤已包扎" if p14_bandaged else "肩伤流血"
 	if hero_wounded:
 		wound += "·肋骨挫伤"
-	status_label.text = "%s  生命%d  饱腹%d  疲倦%d  战斗体力%d  €%d%s  %s" % [
+	status_label.text = "%s  生命%d  饱腹%d  疲倦%d  战斗体力%d  刀耐久%d  €%d%s  %s" % [
 		_p14_clock_text(), int(p14_hp), int(p14_hunger), int(p14_fatigue),
-		int(_explore_stam_cap()), p14_money, ("  欠阿May€%d" % may_debt) if may_debt > 0 else "", wound]
+		int(_explore_stam_cap()), int(round(p14_weapon_dur)), p14_money,
+		("  欠阿May€%d" % may_debt) if may_debt > 0 else "", wound]
 	objective_label.text = _p14_objective()
 	_update_may_placement()  # 阿May只在BAR室内一处(B01首遇/B04柜台)
 
@@ -9063,6 +9072,17 @@ func _refresh_bag() -> void:
 	title.text = "背包  €%d  %s / %s" % [p14_money, GEAR_NAMES[0][p14_weapon_tier], GEAR_NAMES[1][p14_armor_tier]]
 	title.add_theme_font_size_override("font_size", 14)
 	bag_box.add_child(title)
+	var dur_lab := Label.new()
+	var dur_i := int(round(p14_weapon_dur))
+	var bar := ""
+	for i in 10:
+		bar += "#" if i < dur_i / 10 else "-"
+	dur_lab.text = "武器耐久 [%s] %d/100%s" % [bar, dur_i,
+		"  钝了,去维修" if dur_i < 50 else ""]
+	dur_lab.add_theme_font_size_override("font_size", 12)
+	dur_lab.add_theme_color_override("font_color",
+		Color(1.0, 0.35, 0.3) if dur_i < 20 else (Color(1.0, 0.75, 0.35) if dur_i < 50 else Color(0.75, 0.85, 0.75)))
+	bag_box.add_child(dur_lab)
 	var names := {"bandage": "绷带", "painkiller": "止痛药", "raw_food": "生食材",
 		"meal": "热饭", "drink": "饮料", "snack": "零食", "knife": "廉价短刀",
 		"tool": "多用工具", "token": "黑色信物牌", "shells": "弹壳",
@@ -9210,6 +9230,22 @@ func _open_shop(shop_id: String) -> void:
 				if not p14_met_may:
 					_p14_say([["阿May", "坐我对面。先喝点热的，眼睛别乱飘，看着我说话。"]])
 
+const REPAIR_RATE := [0.35, 0.55, 0.85]  # 每点磨损维修价(€): 好刀修起来更贵
+func _repair_cost() -> int:
+	var wear := 100.0 - p14_weapon_dur
+	if wear < 1.0:
+		return 0
+	return maxi(5, int(ceil(wear * REPAIR_RATE[p14_weapon_tier])))
+
+func _repair_weapon() -> void:
+	var cost := _repair_cost()
+	if cost <= 0 or p14_money < cost:
+		return
+	p14_money -= cost
+	p14_weapon_dur = 100.0
+	_p14_say([["修理店老陈", "磨好了。刃口重新开过——下次别拿它劈盾，费刀。"]])
+	_refresh_shop(); _update_p14_hud(); _p14_save()
+
 func _refresh_shop() -> void:
 	for c in shop_box.get_children():
 		if c != shop_title:
@@ -9230,6 +9266,15 @@ func _refresh_shop() -> void:
 		b.add_theme_font_size_override("font_size", 13)
 		b.pressed.connect(func() -> void: _buy(key, price))
 		shop_box.add_child(b)
+	if cur_shop == "-23.8":
+		var rc := _repair_cost()
+		var rb := Button.new()
+		rb.text = "维修武器（耐久%d/100）  €%d" % [int(round(p14_weapon_dur)), rc] if rc > 0 else "武器耐久完好，无需维修"
+		rb.custom_minimum_size = Vector2(316, 26)
+		rb.add_theme_font_size_override("font_size", 13)
+		rb.disabled = rc <= 0 or p14_money < rc
+		rb.pressed.connect(func() -> void: _repair_weapon())
+		shop_box.add_child(rb)
 	for job in JOB_DEFS.get(cur_shop, []):
 		var jb := Button.new()
 		var done_today: bool = p14_jobs_done.has("%s@%d" % [String(job[0]), int(p14_clock / 1440)])
@@ -9253,8 +9298,12 @@ func _buy(key: String, price: int) -> void:
 	p14_money -= price
 	if key in ["weapon1", "weapon2", "armor1", "armor2"]:
 		match key:
-			"weapon1": p14_weapon_tier = maxi(p14_weapon_tier, 1)
-			"weapon2": p14_weapon_tier = 2
+			"weapon1":
+				p14_weapon_tier = maxi(p14_weapon_tier, 1)
+				p14_weapon_dur = 100.0  # 新刀耐久满
+			"weapon2":
+				p14_weapon_tier = 2
+				p14_weapon_dur = 100.0
 			"armor1": p14_armor_tier = maxi(p14_armor_tier, 1)
 			"armor2": p14_armor_tier = 2
 		_p14_say([["Hao", "换上了。%s / %s——这回打架心里有底一点。" % [
@@ -9308,6 +9357,7 @@ func _p14_save() -> void:
 	cfg.set_value("p14", "battle_done", battle_done)
 	cfg.set_value("p14", "weapon_tier", p14_weapon_tier)
 	cfg.set_value("p14", "armor_tier", p14_armor_tier)
+	cfg.set_value("p14", "weapon_dur", p14_weapon_dur)
 	cfg.set_value("p14", "jobs_done", p14_jobs_done)
 	cfg.set_value("p14", "wx_state", wx_state)
 	cfg.set_value("p14", "wx_until", wx_until)
@@ -9351,6 +9401,7 @@ func _p14_load() -> bool:
 	battle_done = bool(cfg.get_value("p14", "battle_done", false))
 	p14_weapon_tier = clampi(int(cfg.get_value("p14", "weapon_tier", 0)), 0, 2)
 	p14_armor_tier = clampi(int(cfg.get_value("p14", "armor_tier", 0)), 0, 2)
+	p14_weapon_dur = clampf(float(cfg.get_value("p14", "weapon_dur", 100.0)), 0.0, 100.0)
 	p14_jobs_done = cfg.get_value("p14", "jobs_done", {})
 	wx_state = String(cfg.get_value("p14", "wx_state", "rain"))
 	if wx_state not in ["clear", "cloudy", "rain"]:
@@ -10409,6 +10460,7 @@ func _start_group_battle(sc: String, w := "", boss := false,
 	# 成长曲线: 当前武器/防具档位真实注入战斗(docs/12)
 	group_battle.player()["weapon"] = GEAR_WEAPON_KEYS[p14_weapon_tier]
 	group_battle.player()["armor_mult"] = GEAR_ARMOR_MULT[p14_armor_tier]
+	group_battle.player()["weapon_dur"] = p14_weapon_dur  # 耐久带入战斗, 磨损真实结算
 	if not battle_test_mode:
 		p14_stam_boost = 0.0  # 临时上限加成已用于本场
 	# 伤势接口: 肩伤/肋骨挫伤=臂伤(快攻/重攻变慢耗体力增), 包扎后减轻; 腿伤暂无来源留0
@@ -10433,6 +10485,7 @@ func _settle_battle(res: String) -> void:
 	# 战后剩余体力带回探索: 体力越低疲倦越高(打太狠回家走不动)
 	if not pu.is_empty():
 		p14_fatigue = clampf(108.0 - minf(float(pu["stam"]), 100.0), 0.0, 100.0)
+		p14_weapon_dur = clampf(float(pu.get("weapon_dur", p14_weapon_dur)), 0.0, 100.0)  # 战后磨损带回
 	if res == "lose":
 		p14_fatigue = maxf(p14_fatigue, 85.0)
 		p14_hp = 12.0  # 濒死恢复: 12%上限, 与战前血量无关
@@ -11951,7 +12004,8 @@ func _run_cardtest() -> void:
 	if gb.hand.size() != 5: fails += 1; print("FAIL hand5")
 	if gb.get("enemy_intent") != null: fails += 1; print("FAIL intent-hidden")
 	gb._refresh_ui()
-	if not String(gb.info_ui.title).contains("距离"): fails += 1; print("FAIL info-dist")
+	if not String(gb.info_ui.title).contains("x") or String(gb.info_ui.sub) != "": fails += 1; print("FAIL info-dist-clean")
+	if gb.subtitle_ui.visible: fails += 1; print("FAIL subtitle-hidden")
 	# 四牌型判定+优先级
 	var cases := [
 		[[["quick", 7], ["defend", 7], ["heavy", 8]], "对子"],
@@ -12224,7 +12278,7 @@ func _run_cardtest() -> void:
 			saw_enemy_act = true
 	if not has_atk or not saw_enemy_act:
 		fails += 1; print("FAIL both-zero-enemy-attack has=", has_atk, " saw=", saw_enemy_act)
-	# 战斗日志: 一行最新/点击展开/滚轮回滚/再点收起
+	# 战斗记录: 圆形感叹号/点击展开回滚+说明/再点收起(Hao 2026-12-24 22:55)
 	if gb.battle_log.size() < 3:
 		fails += 1; print("FAIL battle-log-lines ", gb.battle_log.size())
 	gb._toggle_battle_log()
@@ -12235,7 +12289,7 @@ func _run_cardtest() -> void:
 	if gb.log_scroll < 1 or String(gb.battle_log_ui.cells.back()) == last_cell:  # 高难AI队列短日志行数随之变
 		fails += 1; print("FAIL battle-log-scroll ", gb.log_scroll)
 	gb._toggle_battle_log()
-	if gb.log_expanded or gb.battle_log_ui.title != String(gb.battle_log.back()):
+	if gb.log_expanded or gb.battle_log_ui.title != "!" or gb.battle_log_ui.size != Vector2(30, 30):
 		fails += 1; print("FAIL battle-log-collapse")
 	# 打断不清空剩余队列(硬直后继续, 不空转)
 	pl["queue"] = [{"act": "quick", "target": 1}, {"act": "defend", "target": 1}]
@@ -12307,6 +12361,49 @@ func _run_cardtest() -> void:
 	if p14_weapon_tier != 1 or p14_money != 20:
 		fails += 1; print("FAIL buy-katana tier=", p14_weapon_tier, " money=", p14_money)
 	p14_weapon_tier = 0; p14_armor_tier = 0
+	# ---- 武器耐久(Hao 2026-12-24 22:57): 磨损/阶梯衰减/维修/存档 ----
+	p14_weapon_dur = 100.0
+	_start_group_battle("1v1", "clear", true)
+	pl = gb.player(); en = gb.units[1]
+	gb.debug_set_env(""); gb.dist_band = 0
+	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
+	pl["stam"] = 100.0; pl["maxstam"] = 100.0
+	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
+	pl["cur_entry"] = {"ht_kind": "none"}
+	en["state"] = "stance"; en["act"] = ""; en["dodge_until"] = -1.0
+	en["hp"] = 500.0; en["maxhp"] = 500.0
+	gb._strike(pl)
+	var dmg_sharp := 500.0 - float(en["hp"])
+	if float(pl["weapon_dur"]) >= 99.0:
+		fails += 1; print("FAIL dur-wear-on-hit ", pl["weapon_dur"])  # 廉价刀命中磨损1.92
+	pl["weapon_dur"] = 10.0  # 钝刀: 攻击阶梯降到0.58
+	en["hp"] = 500.0; en["state"] = "stance"; en["act"] = ""; en["down"] = false
+	pl["x"] = -0.7; en["x"] = 0.7; pl["stam"] = 100.0; pl["state"] = "act"; pl["act"] = "quick"
+	gb._strike(pl)
+	var dmg_dull := 500.0 - float(en["hp"])
+	if dmg_dull > dmg_sharp * 0.65 or dmg_dull <= 0.0:
+		fails += 1; print("FAIL dur-dull-dmg sharp=", dmg_sharp, " dull=", dmg_dull)
+	if gb.dur_mult({"weapon_dur": 0.0}) != 0.40 or gb.dur_mult({"weapon_dur": 60.0}) != 1.0:
+		fails += 1; print("FAIL dur-tiers")
+	# 被格挡磨损更狠 + 格挡方也磨
+	pl["weapon_dur"] = 100.0; en["weapon_dur"] = 100.0
+	en["hp"] = 500.0; en["down"] = false; en["state"] = "act"; en["act"] = "defend"
+	en["defend_start"] = gb.time; en["immune_until"] = -1.0
+	pl["x"] = -0.7; en["x"] = 0.7; pl["stam"] = 100.0; pl["state"] = "act"; pl["act"] = "heavy"
+	gb._strike(pl)
+	if float(pl["weapon_dur"]) > 100.0 - 2.5 * 1.6 * 1.6 + 0.01 or float(en["weapon_dur"]) >= 100.0:
+		fails += 1; print("FAIL dur-block-wear pl=", pl["weapon_dur"], " en=", en["weapon_dur"])
+	# 维修按磨损计价 + 存档保留
+	p14_weapon_tier = 0; p14_weapon_dur = 40.0; p14_money = 100
+	if _repair_cost() != 21:  # 60磨损*0.35
+		fails += 1; print("FAIL repair-cost ", _repair_cost())
+	cur_shop = "-23.8"; _repair_weapon()
+	if p14_weapon_dur != 100.0 or p14_money != 79:
+		fails += 1; print("FAIL repair-apply dur=", p14_weapon_dur, " money=", p14_money)
+	p14_weapon_dur = 33.0; story_dead = true; _p14_save(); p14_weapon_dur = 100.0; _p14_load()
+	if absf(p14_weapon_dur - 33.0) > 0.01:
+		fails += 1; print("FAIL dur-save-load ", p14_weapon_dur)
+	p14_weapon_tier = 0; p14_armor_tier = 0; p14_weapon_dur = 100.0
 	print("CARDTEST ", "PASS" if fails == 0 else "FAIL %d" % fails,
 		" deck/hand/no-intent/4types/swap/discard/reshuffle/stam/interrupt/example",
 		" +V1.1 atk-mult/regen/bands/counter-ring/env-cards/explore-cap/preview",
@@ -12373,6 +12470,57 @@ func _run_carddemo(delta: float) -> void:
 		get_viewport().get_texture().get_image().save_png("res://capture/card_%03d.png" % int(t * 12.0))
 	if t >= 20.0:
 		print("CARDDEMO DONE")
+		get_tree().quit()
+
+func _run_battlecamdemo(delta: float) -> void:
+	# Hao 2026-12-24 22:51 验收: 街道->入战推近(人物约1/3高)->背景降饱和压暗
+	# +右上角轮廓光->环境音消掉只留BGM/音效; 截帧拼 battle-cam.gif/mp4
+	if carddemo_stage == 0:
+		story_dead = true; p14_stage = 5; p14_hp = 100.0
+		hero_level = 0; hero_x = BT_ARENA_X - 1.6; indoor_factor = 0.0
+		_wx_set("rain", true); p14_clock = 21 * 60 + 30
+		_unlock_audio(); _apply_level_visibility()
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		carddemo_stage = 1; carddemo_t = 0.0
+		return
+	carddemo_t += delta
+	var t := carddemo_t
+	if carddemo_stage == 1 and t >= 0.8:
+		_start_group_battle("1v1", "rain", true)
+		group_battle.set_weather("rain", false, 0.50)
+		group_battle.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
+		for i in [0, 1, 2]:
+			group_battle.toggle_card(i)
+		group_battle.card_root.visible = false  # 演示不让环境卡遮敌人
+		group_battle._refresh_ui()
+		carddemo_stage = 2
+	if carddemo_stage == 2 and t >= 2.6:
+		get_viewport().get_texture().get_image().save_png("res://battle-cam.png")
+		print("BATTLECAM decision cam_z=", battle_cam_z, " battle_cam=", battle_cam,
+			" sat=", env_ref.adjustment_saturation if env_ref else -1,
+			" traffic_db=", (amb_players["traffic_bed"] as Node).get("volume_db"),
+			" rain_db=", rain_player.volume_db, " bgm_db=", bt_music.volume_db)
+		carddemo_stage = 3
+	if carddemo_stage == 3 and t >= 3.2:
+		group_battle.execute_window()
+		carddemo_stage = 4
+	if carddemo_stage == 4 and t >= 6.4:
+		get_viewport().get_texture().get_image().save_png("res://battle-cam-clash.png")
+		print("BATTLECAM clash cam_z=", battle_cam_z,
+			" traffic_db=", (amb_players["traffic_bed"] as Node).get("volume_db"),
+			" rain_db=", rain_player.volume_db, " bgm_db=", bt_music.volume_db,
+			" rim_r=", group_battle.units[0].get("rim_wr"), "/", group_battle.units[1].get("rim_wr"),
+			" rim_l=", group_battle.units[0].get("rim_wl"), "/", group_battle.units[1].get("rim_wl"))
+		carddemo_stage = 5
+	if battle_active:
+		_update_battle(delta)
+		group_battle.card_root.visible = false
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	if int(t * 15.0) != int((t - delta) * 15.0) and t <= 7.2:
+		get_viewport().get_texture().get_image().save_png("res://capture/bcam_%03d.png" % int(t * 15.0))
+	if t >= 7.2:
+		print("BATTLECAMDEMO DONE")
 		get_tree().quit()
 
 func _run_flowdemo(delta: float) -> void:
