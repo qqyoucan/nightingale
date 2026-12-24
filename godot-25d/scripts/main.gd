@@ -297,6 +297,9 @@ var dodgedemo := false
 var dodgedemo_t := 0.0
 var dodgedemo_stage := 0
 var bossdemo := false
+var scavdemo := false
+var scavdemo_t := 0.0
+var scavdemo_stage := 0
 var bossdemo_t := 0.0
 var bossdemo_stage := 0
 var p21ddemo := false
@@ -440,7 +443,8 @@ var safe_door_pivot: Node3D
 var safe_front_mat: StandardMaterial3D
 var safe_win_mat: StandardMaterial3D
 var env_ref: Environment
-var sun_ref: DirectionalLight3D  # 月光/日光同一方向光, 昼夜切换色温能量角度
+var sun_ref: DirectionalLight3D
+var char_fill: OmniLight3D  # 跟随主角前侧补光: shaded人物吃场景光  # 月光/日光同一方向光, 昼夜切换色温能量角度
 var dn_lights: Array = []  # [light, base_energy, kind, base_color] kind=street/indoor/window/terrace
 var dn_emissives: Array = []  # [mat, base_energy, kind] kind=sign/city/terrace/indoor
 var dn_collected := false
@@ -614,7 +618,7 @@ func blob(parent: Node, pos: Vector3, sx := 0.85) -> MeshInstance3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load_tex("blob")
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	m.no_depth_test = false
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -659,6 +663,7 @@ func _ready() -> void:
 	fourcmdemo = "--fourcmdemo" in args
 	dodgedemo = "--dodgedemo" in args
 	bossdemo = "--bossdemo" in args
+	scavdemo = "--scavdemo" in args
 	p21ddemo = "--p21ddemo" in args
 	officedemo = "--officedemo" in args
 	officetest = "--officetest" in args
@@ -781,7 +786,7 @@ func _build_environment() -> void:
 	moon.light_color = Color(0.45, 0.58, 0.85)
 	moon.light_energy = 0.38
 	moon.rotation_degrees = Vector3(-38, -24, 0)
-	moon.shadow_enabled = true  # 晴天方向光阴影; 阴/雨由 shadow_opacity 收掉(漫射)
+	moon.shadow_enabled = false  # 阴影罩室内人物全黑, 关方向光阴影(接触影+blob承担)
 	moon.shadow_opacity = 0.28
 	moon.shadow_bias = 0.06
 	moon.shadow_normal_bias = 0.08
@@ -790,6 +795,21 @@ func _build_environment() -> void:
 	moon.directional_shadow_max_distance = 90.0
 	sun_ref = moon
 	add_child(moon)
+	# 镜头侧柔和补光(场景光源): shaded人物正面吃环境光, 不直接贴图;
+	# 强度克制, 人物仍偏暗融入环境, 轮廓由身后店铺光单边形成
+	var fill := DirectionalLight3D.new()
+	fill.light_color = Color(0.82, 0.84, 0.90)
+	fill.light_energy = 0.85
+	fill.rotation_degrees = Vector3(-12, 8, 0)
+	fill.shadow_enabled = false
+	add_child(fill)
+	char_fill = OmniLight3D.new()
+	char_fill.light_color = Color(0.85, 0.82, 0.88)
+	char_fill.light_energy = 1.6
+	char_fill.omni_range = 7.5
+	char_fill.omni_attenuation = 1.4
+	char_fill.shadow_enabled = false
+	add_child(char_fill)
 
 func _build_ground() -> void:
 	ground_mat = ShaderMaterial.new()
@@ -1253,7 +1273,7 @@ func _steam(parent: Node, pos: Vector3) -> void:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load_tex("puff")
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
 	q.material = m
@@ -1420,7 +1440,7 @@ func _light_pool(parent: Node, pos: Vector3, size: Vector2, color: Color) -> Sta
 	m.albedo_color = color
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	m.no_depth_test = false
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -1469,7 +1489,7 @@ func _build_traffic() -> void:
 			spm.albedo_color = Color(0.75, 0.85, 0.95, 0.0)
 			spm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			spm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			spm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			spm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 			var spmi := MeshInstance3D.new()
 			var sppm := PlaneMesh.new()
 			sppm.size = Vector2(1.5, 0.85)
@@ -1590,7 +1610,7 @@ func _build_characters() -> void:
 	hero_eye_spr.pixel_size = 0.024
 	hero_eye_spr.offset = Vector2(-2, 0)
 	hero_eye_spr.position = hero.position + Vector3(0, 0, 0.03)
-	hero_eye_spr.shaded = false
+	hero_eye_spr.shaded = false  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	hero_eye_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	hero_eye_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	hero_eye_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1623,14 +1643,14 @@ func _build_characters() -> void:
 	# 前景失焦行人剪影（独立实体，自己走）
 	fg_walker = sprite(self, _frames("amb_man"), Vector3(6, 0.45, 10.6), 0.05,
 		Color(0.34, 0.36, 0.42), L_FG)
-	fg_walker.shaded = false
+	fg_walker.shaded = true  # 常驻规矩: 模型必须经场景光照渲染
 	_ghost_of(fg_walker)
 	_register_char_lighting(fg_walker, Color(0.34, 0.36, 0.42), 0.3)  # 前景剪影弱轮廓
 	# 映月（开场）：独立帧，默认坐沙发
 	woman = sprite(self, _frames("woman-sitface"), Vector3(woman_x, 1.00, woman_z),
 		0.012, Color(0.80, 0.68, 0.60))  # 室内暖压收高光(Hao 2026-12-24), 肤色层次靠帧内三阶
 	woman.offset = Vector2(0, 0)  # 人物帧大包: 锚点已居中, 旧-4补偿取消
-	woman.shaded = false  # 同主角: 暖压调制+轮廓光
+	woman.shaded = true  # 常驻规矩: shaded+环境光, 暖压调制+单边轮廓
 	woman_blob = blob(self, Vector3(woman_x, 0.02, woman_z + 0.06), 0.85)
 	_register_char_lighting(woman, Color(0.80, 0.68, 0.60), 1.0, woman_blob)  # 映月同主角光影(室内暖压基底)
 	woman_outlines = _sprite_outlines(Color(1, 1, 1))  # v25 白涟漪点代白点
@@ -1646,7 +1666,7 @@ func _build_characters() -> void:
 	may_spr = sprite(self, _frames("may-idle"), Vector3(-12.15, 1.00, -2.55),
 		0.012, Color(0.92, 0.88, 0.84))
 	may_spr.offset = Vector2(-4, 0)
-	may_spr.shaded = false
+	may_spr.shaded = true
 	may_spr.flip_h = true
 	may_spr.visible = false
 	may_blob = blob(self, Vector3(-12.15, 0.02, -2.49), 0.85)
@@ -1870,7 +1890,7 @@ func _build_citylife() -> void:
 		var dm := StandardMaterial3D.new()
 		dm.albedo_color = Color(0.72, 0.82, 0.92, 0.75)
 		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 		var dmi := MeshInstance3D.new()
 		var dbm := BoxMesh.new()
 		dbm.size = Vector3(0.018, 0.16, 0.018)
@@ -1938,7 +1958,7 @@ func _build_particles() -> void:
 	var rm := StandardMaterial3D.new()
 	rm.albedo_texture = load_tex("rain")
 	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	rm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	rm.vertex_color_use_as_albedo = true
 	rq.material = rm
@@ -1967,7 +1987,7 @@ func _build_particles() -> void:
 	var dm := StandardMaterial3D.new()
 	dm.albedo_texture = load_tex("glowdot")
 	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	dm.vertex_color_use_as_albedo = true
 	dq.material = dm
@@ -2220,6 +2240,19 @@ func _build_cameras_and_viewports() -> void:
 	boss_btn.pressed.connect(_toggle_battle_test.bind("boss"))
 	test_layer.add_child(boss_btn)
 	battle_test_btns.append(boss_btn)
+	var scav_btn := Button.new()
+	scav_btn.text = "三型战"
+	scav_btn.position = Vector2(312, 8)
+	scav_btn.size = Vector2(64, 34)
+	scav_btn.add_theme_font_size_override("font_size", 14)
+	scav_btn.add_theme_color_override("font_color", Color(1.0, 0.80, 0.72))
+	scav_btn.add_theme_stylebox_override("normal", test_style)
+	scav_btn.add_theme_stylebox_override("hover", test_style)
+	scav_btn.add_theme_stylebox_override("pressed", test_style)
+	scav_btn.visible = not pano
+	scav_btn.pressed.connect(_toggle_battle_test.bind("scav3"))
+	test_layer.add_child(scav_btn)
+	battle_test_btns.append(scav_btn)
 	for i in 2:
 		var sb := Button.new()
 		sb.text = "1V%d" % (i + 2)
@@ -2304,9 +2337,11 @@ func _flicker(t: float) -> float:
 
 func _register_char_lighting(spr: Sprite3D, base: Color, strength := 1.0,
 		blob_mi: MeshInstance3D = null, capture_base := false) -> void:
-	# 全角色统一光影注册（主角为基准类型）：shaded 精灵正面背光必黑/纸片，
-	# 统一改 unshaded + 环境明暗色温调制 + 单边轮廓光掩模 + 接触阴影。
-	spr.shaded = false
+	# 全角色统一光影注册（Hao 2026-12-24 19:23 常驻规矩）：所有模型禁止
+	# unshaded 直接贴图，必须 shaded 经场景光照渲染(ambient+场景光源)，
+	# 再叠环境明暗色温调制 + 单边轮廓光掩模 + 接触阴影。
+	spr.shaded = true
+	spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 自阴影会把shaded精灵打全黑, 接触影由blob承担
 	var entry := {"spr": spr, "base": base, "strength": strength,
 		"blob": blob_mi, "capture_base": capture_base,
 		"col": Color(0.35, 0.45, 0.65), "wl": 0.0, "wr": 0.0, "frame": ""}
@@ -2315,7 +2350,7 @@ func _register_char_lighting(spr: Sprite3D, base: Color, strength := 1.0,
 		rs.pixel_size = spr.pixel_size
 		rs.offset = spr.offset
 		rs.position = spr.position + Vector3(0, 0, 0.02)
-		rs.shaded = false
+		rs.shaded = true  # 轮廓层同经场景光照
 		rs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		rs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		rs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2459,7 +2494,7 @@ func _apply_char_lighting(entry: Dictionary, k: float) -> void:
 	# 幅度克制不洗白; 基底含各角色固有调制(室内暖压等)
 	var base: Color = spr.modulate if bool(entry["capture_base"]) else entry["base"]
 	var tint := Color.WHITE.lerp(sample[4], 0.48 * env_w)
-	var bright := 0.60 + 0.34 * env_w  # 整体偏暗融入环境, 近光才抬, 不自带高亮
+	var bright := 2.60 + 0.55 * env_w  # shaded后ambient约减半, 调制补偿; 仍整体偏暗融入环境, 近光抬远光沉
 	spr.modulate = Color(base.r * tint.r * bright, base.g * tint.g * bright,
 		base.b * tint.b * bright, base.a)
 	# 单边轮廓光掩模: 跟随当前帧/位置/翻转, flip 时左右互换
@@ -2497,6 +2532,9 @@ func _apply_char_lighting(entry: Dictionary, k: float) -> void:
 			blob_mi.rotation.y = -dn_side * sun_k * (0.25 + dn_warm * 0.55)
 
 func _apply_all_char_lighting(t: float) -> void:
+	if char_fill and hero:
+		char_fill.position = hero.position + Vector3(0.4, 0.7, 3.4)
+		char_fill.light_color = Color(0.72, 0.80, 0.95).lerp(Color(1.0, 0.82, 0.66), indoor_factor)
 	var k := 1.0
 	if shot_name == "":
 		var dt := 0.016 if _char_light_last_t < 0.0 \
@@ -3117,6 +3155,8 @@ func _process(delta: float) -> void:
 		_run_officedemo(delta)
 	elif statusdemo:
 		_run_statusdemo(delta)
+	elif scavdemo:
+		_run_scavdemo(delta)
 	elif bossdemo:
 		_run_bossdemo(delta)
 	elif dodgedemo:
@@ -3249,7 +3289,7 @@ func _process(delta: float) -> void:
 				hero_custom = ""
 				hero_custom_z = -999.0
 				hero_custom_y = 0.0
-				hero.shaded = false  # 统一光影: 环境调制+单边轮廓光, 不吃 shaded
+				hero.shaded = true  # 常驻规矩: shaded+环境光+单边轮廓
 		elif move != 0.0:
 			_cancel_nav()
 			hero_running = Input.is_key_pressed(KEY_SHIFT)
@@ -4960,7 +5000,7 @@ func _apply_indoor_transition() -> void:
 			.lerp(Color(0.30, 0.38, 0.55), bc)
 		env_ref.ambient_light_energy = lerpf(
 			lerpf(lerpf(0.52, 0.88 - 0.10 * cloud - 0.16 * rainf, d),
-				lerpf(0.46, 0.68 - 0.10 * cloud, d), f), 0.52, bc)
+				lerpf(1.35, 1.10 - 0.10 * cloud, d), f), 0.52, bc)  # 室内ambient抬高: shaded人物吃暖环境光不全黑
 		var bg_street := Color(0.012, 0.02, 0.038).lerp(Color(0.34, 0.44, 0.56), d_eff) \
 			.lerp(Color(0.62, 0.38, 0.30), w * 0.35 * (1.0 - cloud)) \
 			.lerp(Color(0.42, 0.46, 0.52), cloud * d * 0.6) \
@@ -5255,7 +5295,7 @@ func _outline_std_mat(col: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	m.render_priority = 10
 	return m
 
@@ -5438,7 +5478,7 @@ func _sprite_outlines(col: Color) -> Array:
 		var sp := Sprite3D.new()
 		sp.pixel_size = 0.012
 		sp.offset = Vector2(-4, 0)
-		sp.shaded = false
+		sp.shaded = true  # 店员同经场景光照
 		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -5642,7 +5682,7 @@ func _build_apartment() -> void:
 	# 电视开着：屏幕自发光（节目画面色块随时间切换，见 _set_state），
 	# 冷光溢到沙发/地面，与电视闷声对应
 	tv_screen_mat = StandardMaterial3D.new()
-	tv_screen_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tv_screen_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	tv_screen_mat.albedo_color = Color(0.55, 0.68, 0.92)
 	tv_screen_mat.emission_enabled = true
 	tv_screen_mat.emission = Color(0.55, 0.68, 0.92)
@@ -5848,7 +5888,7 @@ func _build_apartment() -> void:
 		var fogm := StandardMaterial3D.new()
 		fogm.albedo_color = Color(0.55, 0.65, 0.82, fspec[1])
 		fogm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		fogm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fogm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 		box(apt_root, Vector3(APT_X + 16.0, fspec[0], -12.0),
 			Vector3(72.0, 0.06, 34.0), fogm)
 	# 低层屋顶剪影（远低于露台、退到后方）
@@ -5990,7 +6030,7 @@ func _build_apartment() -> void:
 	var sm2 := StandardMaterial3D.new()
 	sm2.albedo_texture = load_tex("blob")
 	sm2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	sm2.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	sm2.vertex_color_use_as_albedo = true
 	sq.material = sm2
@@ -6080,7 +6120,7 @@ func _decal_mat(n: String, alpha := 1.0) -> StandardMaterial3D:
 	m.albedo_texture = load_tex(n)
 	m.albedo_color = Color(1, 1, 1, alpha)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	m.no_depth_test = false
 	return m
@@ -6153,7 +6193,7 @@ func _build_p13() -> void:
 	tracer_mat.emission_enabled = true
 	tracer_mat.emission = Color(1.0, 0.55, 0.16)
 	tracer_mat.emission_energy_multiplier = 4.5
-	tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	var targets := [Vector3(APT_X + 15.55, 1.15, 1.85), Vector3(APT_X + 15.35, 1.42, 1.9),
 		Vector3(APT_X + 14.15, 1.72, -1.7), Vector3(APT_X + 16.75, 1.18, -1.7),
 		Vector3(APT_X + 15.9, 0.75, 2.5), Vector3(APT_X + 13.55, 2.14, -1.7),
@@ -6199,7 +6239,7 @@ func _build_p13() -> void:
 	hero_blood_spr.texture = load_tex("blood-splash")
 	hero_blood_spr.pixel_size = 0.011
 	hero_blood_spr.offset = Vector2(9, 26)
-	hero_blood_spr.shaded = false
+	hero_blood_spr.shaded = false  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	hero_blood_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	hero_blood_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	hero_blood_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -6252,7 +6292,7 @@ func _make_fx(pos: Vector3, col: Color, amount: int, life: float) -> GPUParticle
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
 	q.material = m
@@ -6394,7 +6434,7 @@ func _dot_mat() -> StandardMaterial3D:
 	m.render_priority = 20
 	m.albedo_color = Color(1, 1, 1, 0.92)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.no_depth_test = true
 	return m
@@ -7269,7 +7309,7 @@ func _build_shower_fx() -> void:
 	var wmat := StandardMaterial3D.new()
 	wmat.albedo_color = Color(0.80, 0.92, 1.0, 0.38)
 	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	wmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	wmat.vertex_color_use_as_albedo = true
 	wq.material = wmat
@@ -7298,7 +7338,7 @@ func _build_shower_fx() -> void:
 	var smat := StandardMaterial3D.new()
 	smat.albedo_texture = load_tex("steam")
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	smat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	smat.vertex_color_use_as_albedo = true
 	sq2.material = smat
@@ -7342,7 +7382,7 @@ func _restart_opening() -> void:
 	cam_floor = 0.0
 	indoor_factor = 1.0
 	hero_custom_y = 0.0
-	hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形
+	hero.shaded = true  # 常驻规矩: shaded+室内环境光, 暖压调制补偿
 	if apt_chair_e:
 		apt_chair_e.position.x = APT_X + 6.33
 		apt_chair_e.rotation.y = PI
@@ -7441,7 +7481,7 @@ func _init_opening() -> void:
 	hero_floor = 0.0
 	cam_floor = 0.0
 	indoor_factor = 1.0
-	hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形
+	hero.shaded = true  # 常驻规矩: shaded+室内环境光, 暖压调制补偿
 	shower_water.emitting = false
 	shower_steam.emitting = false
 	_apply_level_visibility()
@@ -7858,7 +7898,7 @@ func _run_v15demo() -> void:
 		hero_level = 3; hero_x = APT_X + 7.45; hero_dir = 1
 		woman_x = APT_X + OPEN_SOFA_W; woman_z = -1.02
 		woman_frame = "woman-sitface-0"; woman_flip = true
-		hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形
+		hero.shaded = true  # 常驻规矩: shaded+室内环境光, 暖压调制补偿
 		_apply_level_visibility()
 	if f == 20:
 		zoom_target = 2.0  # 模拟双指放大（松手保持）
@@ -9565,7 +9605,7 @@ func _build_battle() -> void:
 	bt_arc = Sprite3D.new()
 	bt_arc.texture = load_tex("bt-arc-0")
 	bt_arc.pixel_size = 0.012
-	bt_arc.shaded = false
+	bt_arc.shaded = false  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	bt_arc.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	bt_arc.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bt_arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -9620,7 +9660,7 @@ func _build_battle() -> void:
 	for i in 16:
 		var g := Sprite3D.new()
 		g.pixel_size = 0.0145
-		g.shaded = false
+		g.shaded = false  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 		g.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -9635,7 +9675,7 @@ func _build_battle() -> void:
 		var a := Sprite3D.new()
 		a.texture = load_tex("bt-arc-%d" % (i % 3))
 		a.pixel_size = 0.012
-		a.shaded = false
+		a.shaded = false  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 		a.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		a.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -9648,7 +9688,7 @@ func _build_battle() -> void:
 		var st := Sprite3D.new()
 		st.texture = load_tex("bt-streak")
 		st.pixel_size = 0.011
-		st.shaded = false
+		st.shaded = false  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 		st.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 		st.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -9666,7 +9706,7 @@ func _build_battle() -> void:
 		gm.albedo_texture = load_tex("bt-glow")
 		gm.albedo_color = Color(0.15, 0.75, 1.0, 0.24) if i == 0 else Color(1.0, 0.25, 0.55, 0.22)
 		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 		gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		pm2.material = gm
 		var mi2 := MeshInstance3D.new()
@@ -9687,7 +9727,7 @@ func _build_battle() -> void:
 	for i in 4:
 		var o := Sprite3D.new()
 		o.pixel_size = 0.0145
-		o.shaded = false
+		o.shaded = false  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 		o.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		o.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -10428,7 +10468,7 @@ func _bt_fx_update(delta: float) -> void:
 	if bt_flash_rect:
 		bt_flash_rect.color.a = bt_flash * 0.30
 	if bt_light and battle_active:
-		bt_light.light_energy = lerpf(bt_light.light_energy, 2.6, clampf(delta * 7.0, 0, 1))
+		bt_light.light_energy = lerpf(bt_light.light_energy, 1.15, clampf(delta * 7.0, 0, 1))  # 降强度防shaded人物被青光打成纯色
 		bt_light.light_color = bt_light.light_color.lerp(
 			Color(0.55, 0.80, 1.0), clampf(delta * 5.0, 0, 1))
 	for i in bt_pools.size():
@@ -10504,8 +10544,8 @@ func _bt_apply_fx(ev: Dictionary) -> void:
 		bt_hitstop = 0.065
 		bt_flash = 0.55
 	if bt_light:
-		bt_light.light_energy = 3.2 + bt_flash * 4.5
-		bt_light.light_color = Color(0.45, 0.95, 1.0) if float(ev["dmg_e"]) >= float(ev["dmg_p"]) \
+		bt_light.light_energy = 1.35 + bt_flash * 1.15  # 挥砍光封顶, 不整人纯色
+		bt_light.light_color = Color(0.62, 0.85, 0.95) if float(ev["dmg_e"]) >= float(ev["dmg_p"]) \
 			else Color(1.0, 0.40, 0.65)
 		bt_light.position = Vector3(BT_ARENA_X, 2.4, 2.6)
 	# 光条: 命中方向飞散的霓虹光带
@@ -10811,7 +10851,7 @@ func _run_p2fixtest() -> void:
 	gb.stop()
 	# 2 排满四槽无应急 + 预留槽换次数/扣体力/不自动恢复
 	gb.start("1v1", 80.0, 100.0, "clear")
-	gb.queue_player("heavy"); gb.queue_player("quick"); gb.queue_player("defend")
+	gb.queue_player("heavy"); gb.queue_player("quick"); gb.queue_player("defend"); gb.queue_player("dodge")
 	gb.execute_window()
 	var full_reserve := int(gb.player()["reserve"])
 	gb._reaction(gb.player(), "defend")
@@ -11047,13 +11087,13 @@ func _run_p2fixtest() -> void:
 		"cards=%d acts=%s status_x=%.0f/%.0f" % [gb.cards.size(),
 			str(gb.CARD_ACTS), gb.status_ui.position.x, gb.enemy_status_ui.position.x])
 	gb.stop()
-	# 19 防御时机两分支 + 重攻破防: 精准窗内招架反击/窗外普通格挡/重攻砸开
+	# 19 读招招架: 防御挡快攻招架/应急挡重攻必招架/普通防御挡重攻破防
 	gb.start("1v1", 80.0, 100.0, "clear", false, 0.0)
 	gb.units[0]["x"] = -0.55; gb.units[1]["x"] = 0.55
 	gb.units[1]["queue"] = []
 	gb._begin_action(gb.units[0], "defend", 1)
 	gb._begin_action(gb.units[1], "quick", 0)
-	gb.units[0]["defend_start"] = gb.time - 0.20  # 命中落在精准窗
+	gb.units[0]["defend_start"] = gb.time - 0.20  # 防御挡快攻=招架反击
 	gb._strike(gb.units[1])
 	var precise_ok: bool = int(gb.stats["parries"]) == 1 \
 		and not gb.units[0]["queue"].is_empty() \
@@ -11062,14 +11102,12 @@ func _run_p2fixtest() -> void:
 	gb.start("1v1", 80.0, 100.0, "clear", false, 0.0)
 	gb.units[0]["x"] = -0.55; gb.units[1]["x"] = 0.55
 	gb.units[1]["queue"] = []
-	gb._begin_action(gb.units[0], "defend", 1)
-	gb._begin_action(gb.units[1], "quick", 0)
-	gb.units[0]["defend_start"] = gb.time - 0.65  # 防御期但精准窗外=普通格挡
+	gb._begin_action(gb.units[0], "defend", 1, true)  # 应急防御必招架(挡重攻也招架)
+	gb._begin_action(gb.units[1], "heavy", 0)
 	var hp_before_guard := float(gb.units[0]["hp"])
 	gb._strike(gb.units[1])
-	var guard_ok: bool = int(gb.stats["guards"]) == 1 \
-		and float(gb.units[0]["hp"]) > hp_before_guard - 3.0 \
-		and String(gb.units[0]["state"]) == "clash"
+	var guard_ok: bool = int(gb.stats["parries"]) == 1 \
+		and float(gb.units[0]["hp"]) >= hp_before_guard - 0.01
 	gb.stop()
 	gb.start("1v1", 80.0, 100.0, "clear", false, 0.0)
 	gb.units[0]["x"] = -0.55; gb.units[1]["x"] = 0.55
@@ -11098,7 +11136,7 @@ func _run_p2fixtest() -> void:
 	gb.stop()
 	gb.start("1v1", 80.0, 100.0, "clear", false, 0.0)
 	gb.units[1]["queue"] = []
-	gb.queue_player("heavy"); gb.queue_player("quick"); gb.queue_player("defend")
+	gb.queue_player("heavy"); gb.queue_player("quick"); gb.queue_player("defend"); gb.queue_player("dodge")
 	gb.execute_window()
 	guard20 = 0
 	while not gb.window_open and guard20 < 200:
@@ -11259,10 +11297,8 @@ func _run_grouptest() -> void:
 	if group_battle.cards.size() != 4: fails += 1; print("FAIL card-count ", group_battle.cards.size())
 	for bad in ["advance", "retreat", "lane_up", "lane_dn", "slash", "thrust", "guard", "parry", "rest"]:
 		if group_battle.ACT.has(bad): fails += 1; print("FAIL removed-act ", bad)
-	group_battle.queue_player("heavy")
-	group_battle.queue_player("heavy")
-	group_battle.queue_player("quick")  # 2+2+1>4 应被拒
-	if group_battle.slots_used(group_battle.player()) != 4 or group_battle.player()["queue"].size() != 2:
+	for i in 5: group_battle.queue_player("quick")  # 四槽手牌, 第5张应被拒
+	if group_battle.slots_used(group_battle.player()) != 4 or group_battle.player()["queue"].size() != 4:
 		fails += 1; print("FAIL slots ", group_battle.player()["queue"])
 	group_battle.undo_queue(); group_battle.undo_queue()
 	# 远距选攻击自动接近占时
@@ -11301,17 +11337,16 @@ func _run_grouptest() -> void:
 	group_battle.set_weather("rain")
 	var rain_move: float = group_battle.move_speed_mult(group_battle.units[0])
 	var rain_sight: float = group_battle.sight_mult()
-	var win_clear: Array = group_battle.defend_precise_window(group_battle.units[0])
 	group_battle.set_weather("clear", false, 0.0)
-	win_clear = group_battle.defend_precise_window(group_battle.units[0])
+	var emerg_clear: float = group_battle.act_cost(group_battle.units[0], "defend", true)
 	group_battle.set_weather("rain", false, 1.0)
-	var win_rain: Array = group_battle.defend_precise_window(group_battle.units[0])
-	var rain_parry: float = float(win_rain[1]) - float(win_rain[0])
+	var emerg_rain: float = group_battle.act_cost(group_battle.units[0], "defend", true)
+	var rain_parry: float = emerg_rain - emerg_clear
 	group_battle.units[0]["x"] = -1.15; group_battle.units[0]["z"] = 0.0
 	var puddle_move: float = group_battle.move_speed_mult(group_battle.units[0])
 	print("WEATHER clear_move=", clear_move, " rain_move=", rain_move, " puddle_move=", puddle_move,
-		" sight=", clear_sight, "->", rain_sight, " parry=", rain_parry)
-	if not (rain_move < clear_move and puddle_move < rain_move and rain_sight < clear_sight and rain_parry < float(win_clear[1]) - float(win_clear[0])):
+		" sight=", clear_sight, "->", rain_sight, " emerg_extra=", rain_parry)
+	if not (rain_move < clear_move and puddle_move < rain_move and rain_sight < clear_sight and rain_parry > 0.0):
 		fails += 1; print("FAIL weather-rules")
 	# 干路面: 无积水湿滑(湿润度联动)
 	group_battle.set_weather("clear", false, 0.0)
@@ -11534,6 +11569,52 @@ func _run_statusdemo(delta: float) -> void:
 	if statusdemo_t >= 2.8:  # 等战斗镜头推近到位再拍(1.4s时人物虚小)
 		get_viewport().get_texture().get_image().save_png("res://battle-status-bars.png")
 		print("STATUSDEMO DONE")
+		get_tree().quit()
+
+func _run_scavdemo(delta: float) -> void:
+	# 清道夫三型验收演示: 白甲盾/脉冲/电弧各一场脚本交锋, 截帧拼 GIF
+	var scs := ["scavshield", "scavpulse", "scavarc"]
+	if scavdemo_stage == 0:
+		story_dead = true; p14_stage = 5; p14_hp = 100.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		scavdemo_stage = 1; scavdemo_t = 0.0
+		return
+	scavdemo_t += delta
+	var seg := int(scavdemo_t / 6.0)
+	if seg < 3 and scavdemo_stage == seg + 1:
+		_start_group_battle(scs[seg], "rain", true)
+		group_battle.set_weather("rain", false, 0.50)
+		for u in group_battle.units:
+			u["hp"] = 900.0; u["maxhp"] = 900.0; u["stam"] = 200.0
+		# 扑克牌型演示: 玩家顺子 vs 敌人对子双快攻
+		group_battle.units[0]["queue"] = [{"act": "quick", "target": 1},
+			{"act": "defend", "target": 1}, {"act": "heavy", "target": 1},
+			{"act": "dodge", "target": 1}]
+		group_battle.units[1]["queue"] = [{"act": "quick", "target": 0},
+			{"act": "quick", "target": 0}]
+		group_battle._refresh_ui()
+		scavdemo_stage += 1
+	if seg < 3 and scavdemo_stage == seg + 2 and fmod(scavdemo_t, 6.0) >= 2.0 \
+			and fmod(scavdemo_t, 6.0) < 2.0 + delta * 1.5:
+		var pl2: Dictionary = group_battle.units[0]
+		var en2: Dictionary = group_battle.units[1]
+		en2["delay"] = 0.35
+		group_battle.window_open = true
+		group_battle.execute_window()
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	var t := scavdemo_t
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 18.0:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/scav_%03d.png" % int(t * 12.0))
+	for shot in [[0.6, "scav-shield-decision"], [6.6, "scav-pulse-decision"],
+			[12.6, "scav-arc-decision"]]:
+		if absf(t - float(shot[0])) < delta * 0.6:
+			get_viewport().get_texture().get_image().save_png(
+				"res://%s.png" % String(shot[1]))
+	if t >= 18.0:
+		print("SCAVDEMO DONE")
 		get_tree().quit()
 
 func _run_bossdemo(delta: float) -> void:
@@ -12001,7 +12082,7 @@ func _run_weatherdemo(delta: float) -> void:
 		# 阵风局势牌（交锋触发）+ 敌人积水区失衡演示
 		group_battle.gust_t = 2.6
 		group_battle.stats["gusts"] = int(group_battle.stats.get("gusts", 0)) + 1
-		group_battle.show_card("視線受阻", "陣風捲起雨幕：攻擊距離與防御精准窗再縮短，敵我同規。",
+		group_battle.show_card("視線受阻", "陣風捲起雨幕：看不清來勢，應急防御更費體力，敵我同規。",
 			"局勢牌 · 交鋒觸發", Color(0.72, 0.16, 0.12))
 		var en: Dictionary = group_battle.units[1]
 		en["x"] = 0.85; en["z"] = -0.42; en["home_z"] = -0.42
@@ -12010,7 +12091,7 @@ func _run_weatherdemo(delta: float) -> void:
 	elif weatherdemo_stage == 4 and t >= 12.4:
 		group_battle.lightning_t = 0.9  # 与真实触发一致, 平滑渐入
 		group_battle.stats["lightning"] = int(group_battle.stats.get("lightning", 0)) + 1
-		group_battle.show_card("雷電照亮", "閃電照亮街道一瞬：視線短暫恢復，防御精准窗回到正常。",
+		group_battle.show_card("雷電照亮", "閃電照亮街道一瞬：看得清了，應急防御體力回到正常。",
 			"局勢牌 · 交鋒觸發", Color(0.92, 0.92, 0.88))
 		weatherdemo_stage = 5
 	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 15.05:
