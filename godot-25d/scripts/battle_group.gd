@@ -395,21 +395,26 @@ const DIST_SPACING := [1.35, 1.90, 3.20]
 # 武器数据(只太刀+清道夫单手刀两套, 留结构扩展): 快攻动画变体轮换,
 # 玩家只下"快攻"指令, 具体挥斩由武器/熟练度决定, 不逐招点牌
 const WEAPONS := {
-	"katana": {"name": "太刀", "quick_variants": ["slash", "slash", "thrust"],
+	# 玩家武器三档(成长曲线 docs/12): 廉价直刀开局 -> 像样太刀 -> 公司制式刃
+	"cheapblade": {"name": "廉价直刀", "quick_variants": ["slash", "slash", "thrust"],
+		"cost_mult": 1.12, "dmg_mult": 0.62, "dur_mult": 1.08},
+	"katana": {"name": "像样太刀", "quick_variants": ["slash", "slash", "thrust"],
 		"cost_mult": 1.0, "dmg_mult": 1.0, "dur_mult": 1.0},
+	"companyblade": {"name": "公司制式刃", "quick_variants": ["slash", "thrust", "slash"],
+		"cost_mult": 0.92, "dmg_mult": 1.28, "dur_mult": 0.94},
 	"tanto": {"name": "单手刀", "quick_variants": ["slash", "thrust", "slash"],
-		"cost_mult": 0.92, "dmg_mult": 0.62, "dur_mult": 0.88},
+		"cost_mult": 0.92, "dmg_mult": 0.85, "dur_mult": 0.88},
 	# 办公楼BOSS六臂六刃(Hao 2026-12-24): 快攻六臂连斩/三刃突刺轮换,
 	# 伤害高于清道夫单手刀, 动作更沉; 初版数值待 Hao 实玩裁决
 	"sixblades": {"name": "六刃", "quick_variants": ["slash", "slash", "thrust"],
-		"cost_mult": 1.05, "dmg_mult": 1.30, "dur_mult": 1.12},
+		"cost_mult": 1.05, "dmg_mult": 1.42, "dur_mult": 1.12},
 	# 清道夫三型(Hao 2026-12-24 直接接入, 公司势力, 数值初版待实玩裁决)
 	"shieldbaton": {"name": "盾+警棍", "quick_variants": ["slash", "slash", "thrust"],
-		"cost_mult": 1.10, "dmg_mult": 0.78, "dur_mult": 1.18, "guard_mult": 0.42},
+		"cost_mult": 1.10, "dmg_mult": 0.90, "dur_mult": 1.18, "guard_mult": 0.42},
 	"pulsegun": {"name": "脉冲步枪", "quick_variants": ["slash", "slash", "slash"],
-		"cost_mult": 0.85, "dmg_mult": 0.58, "dur_mult": 0.92, "ranged": true},
+		"cost_mult": 0.85, "dmg_mult": 0.72, "dur_mult": 0.92, "ranged": true},
 	"arcspear": {"name": "电弧长枪", "quick_variants": ["thrust", "slash", "thrust"],
-		"cost_mult": 0.95, "dmg_mult": 0.95, "dur_mult": 0.95, "reach_bonus": 0.60},
+		"cost_mult": 0.95, "dmg_mult": 1.05, "dur_mult": 0.95, "reach_bonus": 0.60},
 }
 const MAX_SLOTS := 3  # 生死牌局: 3行动槽
 var main: Node3D
@@ -522,7 +527,7 @@ func setup(m: Node3D) -> void:
 	# 入战侧逆光: 位于参战者侧后方(店铺招牌一侧, z 为建筑侧), 入战渐亮,
 	# 轮廓光由此光单面形成(朝光一侧亮/背光一侧不亮), 来源可读非描边
 	battle_rim_light = OmniLight3D.new()
-	battle_rim_light.position = Vector3(arena_x - 2.6, arena_y + 2.5, -2.4)
+	battle_rim_light.position = Vector3(arena_x + 2.6, arena_y + 3.1, -2.4)  # 右上角侧逆光(Hao 22:51)
 	battle_rim_light.light_color = Color(1.0, 0.62, 0.34)
 	battle_rim_light.light_energy = 0.0
 	battle_rim_light.omni_range = 7.0
@@ -669,7 +674,8 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 		"id": id, "name": name, "side": side, "is_player": is_player,
 		"x": x, "z": zoff, "home_z": zoff, "facing": 1 if side == 0 else -1,
 		"hp": hp, "maxhp": 100.0 if is_player else hp, "stam": stam, "maxstam": stam, "reserve": 0,  # maxstam=体力上限(玩家=探索体力); reserve已废弃恒0
-		"weapon": "katana" if side == 0 else "tanto", "prof": 35.0 if is_player else 30.0,
+		"weapon": "cheapblade" if side == 0 else "tanto", "prof": 28.0 if is_player else 42.0,
+		"armor_mult": 1.0,  # 防具减伤: 无1.0/防刺夹克0.82/公司防暴甲0.66 (main 按装备档注入)
 		"frame_who": "hero" if side == 0 else "enemy",  # btp-<who>-<act>-<i>; BOSS=boss
 		"canvas_cx": 80.0, "canvas_cy": 56.0, "ground_px": 104.0, "marker_y": 2.22,
 		"inj_leg": 0.0, "inj_arm": 0.0, "variant_i": 0, "anim": "slash",
@@ -713,9 +719,9 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	match sc:
 		"boss":  # 办公楼BOSS: 常服变身开场->六臂战斗, 不可撤退
 			no_escape = true
-			var bu := _mk_unit(1, "六臂职员", 1, false, 1.75, 0.0, 260.0, 130.0, Color(2.58, 2.48, 2.38))
+			var bu := _mk_unit(1, "六臂职员", 1, false, 1.75, 0.0, 320.0, 145.0, Color(2.58, 2.48, 2.38))
 			bu["weapon"] = "sixblades"
-			bu["prof"] = 45.0
+			bu["prof"] = 55.0
 			bu["frame_who"] = "boss"
 			bu["canvas_cx"] = 96.0
 			bu["canvas_cy"] = 64.0
@@ -724,12 +730,12 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 			units.append(bu)
 			intro_t = INTRO_DUR
 		"1v1":
-			units.append(_mk_unit(1, "清道夫", 1, false, 1.55, 0.0, 95.0, 100.0, Color(2.58, 2.48, 2.38)))
+			units.append(_mk_unit(1, "清道夫", 1, false, 1.55, 0.0, 130.0, 115.0, Color(2.58, 2.48, 2.38)))
 		"scavshield", "scavpulse", "scavarc", "scav3":
 			# 三型单场或车轮战依次(白甲盾->脉冲步枪->电弧长枪)
-			var specs := [["公司白甲盾", "scavshield", "shieldbaton", 150.0, 110.0, 32.0, 1.55],
-				["公司脉冲手", "scavpulse", "pulsegun", 85.0, 100.0, 34.0, 2.35],
-				["公司电弧枪", "scavarc", "arcspear", 78.0, 115.0, 38.0, 1.95]]
+			var specs := [["公司白甲盾", "scavshield", "shieldbaton", 185.0, 125.0, 44.0, 1.55],
+				["公司脉冲手", "scavpulse", "pulsegun", 105.0, 110.0, 46.0, 2.35],
+				["公司电弧枪", "scavarc", "arcspear", 100.0, 125.0, 50.0, 1.95]]
 			var idxs := [0, 1, 2] if sc == "scav3" else [["scavshield", "scavpulse", "scavarc"].find(sc)]
 			for n in idxs.size():
 				var sp: Array = specs[idxs[n]]
@@ -740,12 +746,12 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 				su["frame_who"] = String(sp[1])
 				units.append(su)
 		"1v2":  # 车轮战: 画面仅1V1, 后续画外等待, 前敌死亡后下一位进场
-			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.55, 0.0, 85.0, 100.0, Color(2.58, 2.48, 2.38)))
-			units.append(_mk_unit(2, "清道夫乙", 1, false, 9.5, 0.0, 85.0, 100.0, Color(2.42, 2.36, 2.50)))
+			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.55, 0.0, 115.0, 110.0, Color(2.58, 2.48, 2.38)))
+			units.append(_mk_unit(2, "清道夫乙", 1, false, 9.5, 0.0, 115.0, 110.0, Color(2.42, 2.36, 2.50)))
 		"1v3":
-			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.55, 0.0, 80.0, 100.0, Color(2.58, 2.48, 2.38)))
-			units.append(_mk_unit(2, "清道夫乙", 1, false, 9.5, 0.0, 80.0, 100.0, Color(2.42, 2.36, 2.50)))
-			units.append(_mk_unit(3, "清道夫丙", 1, false, 11.0, 0.0, 80.0, 100.0, Color(2.50, 2.42, 2.30)))
+			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.55, 0.0, 110.0, 110.0, Color(2.58, 2.48, 2.38)))
+			units.append(_mk_unit(2, "清道夫乙", 1, false, 9.5, 0.0, 110.0, 110.0, Color(2.42, 2.36, 2.50)))
+			units.append(_mk_unit(3, "清道夫丙", 1, false, 11.0, 0.0, 110.0, 110.0, Color(2.50, 2.42, 2.30)))
 	gauntlet_current = 1
 	gauntlet_entering = false
 	dist_band = 2 if sc == "scavpulse" else 1  # 脉冲手开局远距, 其余中距
@@ -782,7 +788,7 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 		pd["base"] = (pd["node"] as MeshInstance3D).position
 		(pd["ripple"] as MeshInstance3D).position = (pd["node"] as MeshInstance3D).position + Vector3(0, 0.012, 0)
 	set_weather(w, true)
-	main._combat_sfx("weapon_handling", -16.0)  # 入战拔刀/握刀
+	main._combat_sfx("weapon_handling", -10.0)  # 入战拔刀/握刀
 	ui.visible = true
 	_refresh_ui()
 	_sync_units(0.0)
@@ -1149,7 +1155,7 @@ func toggle_card(i: int) -> void:
 			log_line = "体力不足——换低消耗牌或只选2张基础防御"
 			_refresh_ui(); return
 		prep_act = String(hand[i]["act"]); prep_t = 0.85
-		main._combat_sfx("weapon_handling", -19.0)
+		main._combat_sfx("weapon_handling", -13.0)
 	var ht := hand_type(selected_cards())
 	if ht["name"] != "散牌":
 		hand_flash_name = String(ht["name"]); hand_flash_t = 1.1
@@ -1176,7 +1182,7 @@ func toggle_swap() -> void:
 			swap_used = true
 			log_line = "换牌完成(%d张进弃牌堆)" % swap_marks.size()
 			swap_marks.clear()
-		main._combat_sfx("weapon_handling", -17.0)
+		main._combat_sfx("weapon_handling", -11.0)
 	_refresh_ui()
 
 const ENV_CARDS := {
@@ -1225,7 +1231,7 @@ func _slip(u: Dictionary, why: String) -> bool:
 	u["defend_start"] = -9.0
 	_spawn_burst_at(Vector3(arena_x + float(u["x"]), arena_y + 0.12, float(u["z"]) + 0.15),
 		Color(0.55, 0.68, 0.85), 12, 1.3, Vector3(-float(u["facing"]) * 0.7, 0.8, 0.2))
-	main._combat_sfx("cloth", -18.0)
+	main._combat_sfx("cloth", -12.0)
 	main._combat_sfx("footstep_wet" if _in_puddle(u) else "footstep_stone", -16.0)
 	show_card("濕滑路面", "%s 在積水上滑倒踉跄（%s）。避開積水區再閃避/重攻。" % [u["name"], why],
 		"环境 · 交锋", Color(0.95, 0.72, 0.12))
@@ -1487,7 +1493,7 @@ func try_escape() -> void:
 		log_line = "交锋中无法脱离——等下个决策窗口撤退"
 		_refresh_ui()
 		return
-	main._combat_sfx("cloth", -16.0)
+	main._combat_sfx("cloth", -10.0)
 	_set_result("escape")
 
 func queue_player(act: String) -> void:
@@ -1506,7 +1512,7 @@ func undo_queue() -> void:
 	if not window_open or selected.is_empty():
 		return
 	selected.pop_back()
-	main._combat_sfx("weapon_handling", -21.0)
+	main._combat_sfx("weapon_handling", -15.0)
 	log_line = "收回一张牌 · 已选%d/3" % selected.size()
 	_refresh_ui()
 
@@ -1559,12 +1565,20 @@ func _ai_decide(u: Dictionary) -> void:
 		q = [{"act": "defend", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]  # 盾墙推进
 	elif wpn_ai == "arcspear" and r < 0.40:
 		q = [{"act": "quick", "target": tgt["id"]}, {"act": "dodge", "target": tgt["id"]}]  # 长枪突刺拉开
-	elif stam < 18.0:
-		# 留力: 防御1槽+留3空槽(未用回18体力)或闪避拉开+留空
-		q = [{"act": "defend" if r < 0.6 else "dodge", "target": tgt["id"]}]
-	elif p_heavy and r < 0.55:
+	elif stam < 30.0:
+		# 保体力: 低体力不贪攻, 防御/闪避回气为主, 偶尔一刀试探
+		q = [{"act": "defend" if r < 0.55 else "dodge", "target": tgt["id"]}]
+		if r > 0.85:
+			q.append({"act": "quick", "target": tgt["id"]})
+	elif float(tgt["stam"]) < 35.0 and r < 0.75:
+		# 趁虚而入: 玩家体力低=攻击力低, 压上重攻+快攻不给回气机会
+		q = [{"act": "heavy", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}] \
+			if stam >= 40.0 else [{"act": "quick", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]
+	elif float(tgt["hp"]) < 30.0 and stam >= 34.0 and r < 0.65:
+		q = [{"act": "heavy", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]  # 残血收尾
+	elif p_heavy and r < 0.75:
 		q = [{"act": "dodge", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]
-	elif p_quick >= 2 and r < 0.5:
+	elif p_quick >= 2 and r < 0.7:
 		q = [{"act": "defend", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]
 	elif dist > ENGAGE_DIST + 0.9:
 		q = [{"act": "quick", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}] \
@@ -1573,7 +1587,7 @@ func _ai_decide(u: Dictionary) -> void:
 		q.append({"act": "quick", "target": tgt["id"]})
 		if rng.randf() < 0.55:
 			q.append({"act": "quick", "target": tgt["id"]})
-	elif r < 0.58 and stam >= 34.0 and not (wetness > 0.55 and _in_puddle(u)):
+	elif r < 0.66 and stam >= 34.0 and not (wetness > 0.55 and _in_puddle(u)):
 		q = [{"act": "heavy", "target": tgt["id"]}, {"act": "defend", "target": tgt["id"]}]
 	elif r < 0.74:
 		q = [{"act": "defend", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]
@@ -1693,8 +1707,8 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 			# 闪避拉开距离: 腿伤/湿滑距离变短
 			var dist := 1.30 * (1.30 if float(entry.get("dmg_mult", 1.0)) > 1.4 else 1.0) * (1.0 - 0.30 * float(u.get("inj_leg", 0.0))) * move_speed_mult(u)
 			u["move_tx"] = clampf(u["x"] - u["facing"] * dist, -3.3, 3.3)
-			main._combat_sfx("dodge_whoosh", -14.0)
-			main._combat_sfx("cloth", -20.0)
+			main._combat_sfx("dodge_whoosh", -8.0)
+			main._combat_sfx("cloth", -14.0)
 			# 蹬地起闪: 脚下雨水/尘土飞溅(湿地水花/干地尘土)
 			_spawn_burst_at(Vector3(arena_x + u["x"], arena_y + 0.08, u["z"] + 0.15),
 				Color(0.55, 0.66, 0.80) if wetness > 0.3 else Color(0.58, 0.50, 0.40),
@@ -1703,10 +1717,10 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 	u["swing_sfx_done"] = float(u["approach_t"]) <= 0.0
 	if act in ["quick", "heavy", "counter"] and float(u["approach_t"]) <= 0.0:
 		if act == "heavy":
-			main._combat_sfx("blade_heavy", -9.0)
-			main._combat_sfx("heavy_whoosh", -17.0)
+			main._combat_sfx("blade_heavy", -3.0)
+			main._combat_sfx("heavy_whoosh", -11.0)
 		else:
-			main._combat_sfx("blade_light", -11.0)
+			main._combat_sfx("blade_light", -5.0)
 	return true
 
 func _contact(u: Dictionary, tgt: Dictionary) -> Vector3:
@@ -1754,7 +1768,7 @@ func _strike(u: Dictionary) -> void:
 			if String((u.get("cur_entry", {}) as Dictionary).get("ht_kind", "")) == "triple":
 				chip_mult = clampf(float(u.get("maxstam", 100.0)) / 100.0, 0.0, 1.25)
 			var chip := float(def["dmg"]) * float(wpn3["dmg_mult"]) * chip_mult \
-				* band_mult(u, act) * 0.25
+				* band_mult(u, act) * 0.25 * float(tgt.get("armor_mult", 1.0))
 			tgt["hp"] = maxf(0.0, float(tgt["hp"]) - chip)
 			tgt["hit_flash"] = 0.16
 			_gain_stam(u, 3.0)  # 蹭中回气减半
@@ -1778,7 +1792,7 @@ func _strike(u: Dictionary) -> void:
 		_spawn_burst_at(Vector3(arena_x + tgt["x"] + u["facing"] * 0.35,
 			arena_y + 1.25, tgt["z"] + 0.18), Color(0.82, 0.90, 1.0), 7, 3.2,
 			Vector3(u["facing"], -0.12, 0), "wind")
-		main._combat_sfx("dodge_whoosh", -11.0)
+		main._combat_sfx("dodge_whoosh", -5.0)
 		u["anim_outcome"] = "miss"
 		if act == "heavy" and wetness > 0.55 and _in_puddle(u):
 			u["pending_slip"] = true
@@ -1798,7 +1812,7 @@ func _strike(u: Dictionary) -> void:
 		_spawn_burst_at(cp, Color(1.0, 0.55, 0.18), 38, 2.7, Vector3(-u["facing"] * 1.5, 1.7, 0.3))
 		_spawn_burst_at(cp, Color(1.0, 0.92, 0.72), 16, 1.3, Vector3(-u["facing"] * 0.5, 1.0, 0.2))
 		_flash_light(cp, Color(1.0, 0.62, 0.28), 2.3, 3.6)
-		main._combat_sfx("parry", -6.0)
+		main._combat_sfx("parry", -2.0)
 		hitstop = maxf(hitstop, 0.040 if act == "heavy" else 0.030)
 		if act == "heavy":
 			main.cam_shake = maxf(main.cam_shake, 0.14)
@@ -1821,7 +1835,8 @@ func _strike(u: Dictionary) -> void:
 	var eff_mult := atk_mult(u)
 	if String((u.get("cur_entry", {}) as Dictionary).get("ht_kind", "")) == "triple":
 		eff_mult = clampf(float(u.get("maxstam", 100.0)) / 100.0, 0.0, 1.25)  # 三条满体力倍率
-	var dmg := float(def["dmg"]) * float(wpn["dmg_mult"]) * eff_mult * band_mult(u, act)
+	var dmg := float(def["dmg"]) * float(wpn["dmg_mult"]) * eff_mult * band_mult(u, act) \
+		* float(tgt.get("armor_mult", 1.0))  # 防具减伤
 	var uhand: Dictionary = u.get("poker", {})
 	dmg *= float((u.get("cur_entry", {}) as Dictionary).get("dmg_mult", 1.0))
 	if act == "counter" and float(u["stam"]) < 1.0:
@@ -1851,8 +1866,8 @@ func _strike(u: Dictionary) -> void:
 		will_break = act == "heavy"
 		_spawn_burst_at(cp, Color(1.0, 0.78, 0.40), 22, 1.9, Vector3(-u["facing"] * 0.9, 1.0, 0.3))
 		_flash_light(cp, Color(1.0, 0.72, 0.40), 1.0, 2.8)
-		main._combat_sfx("block", -8.0)
-		main._combat_sfx("cloth", -19.0)
+		main._combat_sfx("block", -2.0)
+		main._combat_sfx("cloth", -13.0)
 		hitstop = maxf(hitstop, 0.025)
 	else:
 		stats["hits"] += 1
@@ -1865,12 +1880,12 @@ func _strike(u: Dictionary) -> void:
 				Vector3(-u["facing"] * 1.1, 1.4, 0.3))
 			_flash_light(cp, Color(1.0, 0.74, 0.42), 0.9, 2.8)
 		if act == "heavy":
-			main._combat_sfx("hit_heavy", -7.0)
+			main._combat_sfx("hit_heavy", -2.0)
 		elif int(tgt["side"]) == 1:
-			main._combat_sfx("hit_armor", -9.0)
-			main._combat_sfx("hit_flesh", -13.0)
+			main._combat_sfx("hit_armor", -3.0)
+			main._combat_sfx("hit_flesh", -7.0)
 		else:
-			main._combat_sfx("hit_flesh", -9.0)
+			main._combat_sfx("hit_flesh", -3.0)
 		hitstop = maxf(hitstop, 0.09 if act == "heavy" else 0.035)
 		if act == "heavy":
 			main.cam_shake = maxf(main.cam_shake, 0.20)
@@ -1917,8 +1932,8 @@ func _strike(u: Dictionary) -> void:
 		_clash_attacker_stop(u)
 		_spawn_burst_at(cp, Color(1.0, 0.66, 0.26), 30, 2.6, Vector3(u["facing"] * 0.8, 1.5, 0.3))
 		_flash_light(cp, Color(1.0, 0.66, 0.30), 1.3, 3.2)
-		main._combat_sfx("guard_break", -7.0)
-		main._combat_sfx("block", -13.0)
+		main._combat_sfx("guard_break", -2.0)
+		main._combat_sfx("block", -7.0)
 		hitstop = maxf(hitstop, 0.05)
 		log_line = "%s 防御被重攻砸开，破防踉跄！" % tgt["name"]
 	elif defending:
@@ -1941,7 +1956,7 @@ func _strike(u: Dictionary) -> void:
 		tgt["queue"].clear()
 		tgt["immune_until"] = time + 2.2
 		stats["downs"] += 1
-		main._combat_sfx("guard_break", -9.0)
+		main._combat_sfx("guard_break", -3.0)
 		log_line = "%s 重伤倒地" % tgt["name"]
 	elif dmg >= 8.0:
 		# 打断: 命中正在出招(前摇未命中)者打断其动作; 重攻硬直更长
@@ -2003,9 +2018,26 @@ func tick(delta: float) -> void:
 	# 入战侧逆光渐亮(约0.8秒), 位置跟随参战者中心偏店铺侧后方
 	rim_light_t = minf(1.0, rim_light_t + delta / 0.8)
 	if battle_rim_light:
-		battle_rim_light.light_energy = 2.6 * rim_light_t * (0.5 if String(situation.get("id", "")) == "lights" else 1.0)
+		battle_rim_light.light_energy = 3.0 * rim_light_t * (0.5 if String(situation.get("id", "")) == "lights" else 1.0)
 		var bb := bounds()
-		battle_rim_light.position = Vector3(arena_x + bb["cx"] - 2.6, arena_y + 2.5, -2.4)
+		# 右上角轮廓光: 光源在参战者右上后方,主角敌人统一右缘单边轮廓;
+		# 光色随场景真实光源加权(招牌/店铺色),不打白光不整圈描边
+		battle_rim_light.position = Vector3(arena_x + bb["cx"] + 2.6, arena_y + 3.1, -2.4)
+		if main and "light_registry" in main:
+			var acc := Color(0, 0, 0); var wsum := 0.0
+			for l in main.light_registry:
+				var li := l as Light3D
+				if not li or not li.visible or li.light_energy < 0.05:
+					continue
+				var d := li.global_position.distance_to(Vector3(arena_x + bb["cx"], arena_y + 1.2, 0))
+				if d > 12.0:
+					continue
+				var lc := li.light_color
+				var sat := maxf(lc.r, maxf(lc.g, lc.b)) - minf(lc.r, minf(lc.g, lc.b))
+				var w := li.light_energy / (1.0 + d * d * 0.08) * (1.0 + sat * 2.0)
+				acc += lc * w; wsum += w
+			if wsum > 0.01:
+				battle_rim_light.light_color = battle_rim_light.light_color.lerp(acc / wsum, 0.08)
 	if intro_t >= 0.0 and result == "":
 		intro_t -= delta
 		if intro_t < 0.0:
@@ -2098,9 +2130,9 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 	u["move_phase"] = phase_before + moved / 0.66
 	# 脚步着地: 步态相位跨整数触发, 雨夜湿地少量叠加; 永远弱于碰撞
 	if int(u["move_phase"]) != int(phase_before) and moved > 0.001 and not u["down"]:
-		main._combat_sfx("footstep_stone", -21.0)
+		main._combat_sfx("footstep_stone", -15.0)
 		if _in_puddle(u) and rng.randf() < 0.45:
-			main._combat_sfx("footstep_wet", -24.0)
+			main._combat_sfx("footstep_wet", -18.0)
 	u["prev_x"] = u["x"]
 	u["prev_z"] = u["z"]
 	if u["state"] in ["clash", "guardbreak"]:
@@ -2114,7 +2146,7 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 		u["act_t"] += dt
 		if u["act_t"] >= u["act_dur"]:
 			if u["state"] == "downfall" and not u["dead"]:
-				main._combat_sfx("fall", -12.0)  # 触地才响
+				main._combat_sfx("fall", -6.0)  # 触地才响
 				u["state"] = "getup"
 				u["act_t"] = 0.0
 				u["act_dur"] = 0.85
@@ -2169,10 +2201,10 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 					if not u.get("swing_sfx_done", true):
 						u["swing_sfx_done"] = true
 						if act == "heavy":
-							main._combat_sfx("blade_heavy", -9.0)
-							main._combat_sfx("heavy_whoosh", -17.0)
+							main._combat_sfx("blade_heavy", -3.0)
+							main._combat_sfx("heavy_whoosh", -11.0)
 						else:
-							main._combat_sfx("blade_light", -11.0)
+							main._combat_sfx("blade_light", -5.0)
 					var stand := 1.18 if u["side"] == 0 else 1.04  # 出招突进才贴近到刀刃及体
 					var want := clampf(tgt2["x"] - signf(tgt2["x"] - u["x"]) * stand, -3.3, 3.3)
 					var local_t := float(u["act_t"]) - float(u.get("approach_t", 0.0))
@@ -2421,10 +2453,11 @@ func _rim_sample(pos: Vector3) -> Array:
 		# 单面轮廓光: 只亮朝向环境光源的一侧边缘, 另一侧完全不亮(非整圈描边)
 	var wl := clampf(w_l * 0.42, 0.0, 0.62)
 	var wr := clampf(w_r * 0.42, 0.0, 0.62)
-	if wl >= wr:
-		wr = 0.0
-	else:
-		wl = 0.0
+	# 战斗统一右上角轮廓光(Hao 22:51): 只亮右缘,左缘不亮(非整圈描边);
+	# 保底强度保证主角敌人都有右轮廓,颜色仍取场景光源色
+	wl = 0.0
+	if battle_rim_light and battle_rim_light.light_energy > 0.01:
+		wr = clampf(maxf(wr, 0.40 * rim_light_t), 0.0, 0.68)
 	return [col, wl, wr, clampf(w_sum * 0.30, 0.0, 1.0), env_col]  # +环境权重/环境色
 
 
@@ -2649,7 +2682,7 @@ func _sync_units(delta: float) -> void:
 		# Hao 2026-12-24 19:59: 战斗人物再暗一档融入环境, 环境色温影响更强
 		var env_w := float(sample[3])
 		var tint := Color.WHITE.lerp(sample[4], 0.62 * env_w)
-		var bright := 1.42 + 0.55 * env_w  # shaded ambient补偿, 净偏暗融入环境, 近光抬/远光沉
+		var bright := 1.56 + 0.55 * env_w  # 背景压暗后人物保持,突出主体  # shaded ambient补偿, 净偏暗融入环境, 近光抬/远光沉
 		base = Color(base.r * tint.r * bright, base.g * tint.g * bright,
 			base.b * tint.b * bright)
 		var f := clampf(u["hit_flash"] / 0.16, 0.0, 1.0)

@@ -306,6 +306,7 @@ var bossdemo := false
 var scavdemo := false
 var carddemo := false
 var flowdemo := false
+var geardemo := false
 var cardtest := false
 var carddemo_t := 0.0
 var carddemo_stage := 0
@@ -685,6 +686,7 @@ func _ready() -> void:
 	scavdemo = "--scavdemo" in args
 	carddemo = "--carddemo" in args
 	flowdemo = "--flowdemo" in args
+	geardemo = "--geardemo" in args
 	cardtest = "--cardtest" in args
 	p21ddemo = "--p21ddemo" in args
 	officedemo = "--officedemo" in args
@@ -1573,7 +1575,7 @@ func _update_traffic(t: float, dt: float) -> void:
 		root.visible = street_vis
 		root.position = Vector3(x, 0.0, a["z"])
 		root.rotation.y = 0.0 if int(a["dir"]) > 0 else PI
-		if audio_unlocked and hero_level == 0:
+		if audio_unlocked and hero_level == 0 and not battle_active:  # 战斗期环境音消掉
 			var px := float(a["prev_x"])
 			if (px - hero_x) * (x - hero_x) < 0.0 and absf(x - hero_x) < 14.0:
 				var vp := veh_l2r if int(a["dir"]) > 0 else veh_r2l
@@ -2861,15 +2863,15 @@ func _set_state(t: float) -> void:
 	_anim_smooth(fg_walker, t * 1.25 / 0.117)
 	# 霓虹闪烁（光源与发光面同步，地面反射随之同步——真实反射）
 	var fl := _flicker(t)
-	neon_light.light_energy = 2.0 * fl * dn_sign_f * lerpf(1.0, 0.45, battle_cam)
-	neon_mat.emission_energy_multiplier = 2.4 * fl * dn_sign_f * lerpf(1.0, 0.38, battle_cam)
+	neon_light.light_energy = 2.0 * fl * dn_sign_f * lerpf(1.0, 0.34, battle_cam)  # 战斗背景压暗突出人物
+	neon_mat.emission_energy_multiplier = 2.4 * fl * dn_sign_f * lerpf(1.0, 0.30, battle_cam)
 	for i in tv_mats.size():
 		(tv_mats[i] as StandardMaterial3D).emission_energy_multiplier = \
 			(0.97 + 0.05 * sin(t * 1.3 + float(i) * 2.1)) * dn_sign_f * lerpf(1.0, 0.42, battle_cam)
 	# 摄影机固定高度/角度/焦距，仅横移平滑跟随（软钳制，街端减速）
 	# 战斗专用摄影机：按参战者包围盒推近/拉远，中心平滑跟随四人
 	battle_cam = lerpf(battle_cam, 1.0 if battle_active else 0.0,
-		1.0 - exp(-dt_state * 3.4))  # 与帧率无关，约1秒推近到位
+		1.0 - exp(-dt_state * 3.8))  # 与帧率无关，约0.9秒推近到位(Hao 22:51 入战放大)
 	if battle_cam < 0.001:
 		battle_cam = 0.0
 	var bc := battle_cam * battle_cam * (3.0 - 2.0 * battle_cam)  # smoothstep
@@ -2880,16 +2882,16 @@ func _set_state(t: float) -> void:
 		want_x = bt_arena_x + clampf(float(bb["cx"]), -1.3, 1.3)
 		# 人物高约1.78m(新帧74px*0.024, 旧帧97px): 单挑占画面高约1/3,
 		# 决策期也不拉太远(Hao 2026-12-24 判人物缩小一半), 多人拉远全员可见
-		var frac := 0.36 if int(bb["n"]) <= 2 else (0.35 if int(bb["n"]) == 3 else 0.34)
+		var frac := 0.38 if int(bb["n"]) <= 2 else (0.36 if int(bb["n"]) == 3 else 0.35)  # 单挑人物约占画面高1/3+
 		want_z = 1.78 / frac / (2.0 * tan(deg_to_rad(15.0)))
 		# 横向包围盒兜底：所有人完整可见留边
-		want_z = maxf(want_z, (float(bb["span"]) + 2.6) / (2.0 * tan(deg_to_rad(15.0)) * 2.335))
+		want_z = maxf(want_z, (float(bb["span"]) + 2.2) / (2.0 * tan(deg_to_rad(15.0)) * 2.335))
 		# P2-1D 电影运镜: 决策略拉开看清牌面, 交锋推近人物(平滑由 battle_cam_z 插值)
-		want_z *= 1.03 if group_battle.window_open else 0.94
+		want_z *= 1.02 if group_battle.window_open else 0.94
 	if absf(want_x - battle_cam_x) < 0.06:
 		want_x = battle_cam_x  # 中心死区: 小步进退/击退不拽镜头
 	battle_cam_x = lerpf(battle_cam_x, want_x, 1.0 - exp(-dt_state * 2.4))
-	battle_cam_z = lerpf(battle_cam_z, want_z, 1.0 - exp(-dt_state * 1.6))
+	battle_cam_z = lerpf(battle_cam_z, want_z, 1.0 - exp(-dt_state * 2.6))  # 推近真到位,不拖
 	var cam_x := lerpf(hero_x, battle_cam_x, bc)
 	if hero_level == 5:  # BAR 10m宽: 镜头轻跟随不跑出店面
 		cam_x = clampf(hero_x, BAR_X + 3.9, BAR_X + 6.1)
@@ -3222,6 +3224,8 @@ func _process(delta: float) -> void:
 		_run_statusdemo(delta)
 	elif cardtest:
 		_run_cardtest()
+	elif geardemo:
+		_run_geardemo(delta)
 	elif flowdemo:
 		_run_flowdemo(delta)
 	elif carddemo:
@@ -4990,7 +4994,7 @@ func _apply_indoor_transition() -> void:
 			fac = maxf(gradual, shop_subset if ph < 0.45 else 0.0)
 			fac = lerpf(fac, 1.0, bc)
 		if battle_light_ids.has(li.get_instance_id()):
-			fac *= lerpf(1.0, 0.68, bc)  # 战斗背景光压暗(原口径)
+			fac *= lerpf(1.0, 0.50, bc)  # 战斗背景光压暗一档突出人物(Hao 22:51)
 		li.light_energy = float(e[1]) * fac
 	for e in dn_emissives:
 		var sm := e[0] as StandardMaterial3D
@@ -5009,7 +5013,7 @@ func _apply_indoor_transition() -> void:
 			fac2 = maxf(fac2, 0.03 * d)  # 白天招牌留自身颜色可读不发光
 			fac2 = lerpf(fac2, 1.0, bc)
 		if battle_em_ids.has(sm.get_instance_id()):
-			fac2 *= lerpf(1.0, 0.58, bc)  # 战斗招牌压暗(原口径)
+			fac2 *= lerpf(1.0, 0.40, bc)  # 战斗招牌压暗降饱和感(Hao 22:51)
 		sm.emission_energy_multiplier = float(e[1]) * fac2
 		if kind2 == "sign" and e.size() > 4:
 			var ba: Color = e[4]
@@ -5108,10 +5112,10 @@ func _apply_indoor_transition() -> void:
 		env_ref.tonemap_exposure = lerpf(
 			lerpf(lerpf(1.12, 0.96, d) + w * 0.02 - rainf * d * 0.06,
 				lerpf(0.96, 1.0, d), f),
-			lerpf(0.98, 0.90, rain_w), bc)
+			lerpf(0.90, 0.84, rain_w), bc)  # 战斗整体暗一档,人物调制补偿
 		env_ref.adjustment_saturation = lerpf(
 			lerpf(1.10, 0.94, d) + w * 0.06 * (1.0 - cloud)
-			- cloud * d * 0.16 - rainf * d * 0.08, 0.78, bc)
+			- cloud * d * 0.16 - rainf * d * 0.08, 0.70, bc)  # 战斗背景降饱和
 		env_ref.adjustment_contrast = lerpf(
 			lerpf(1.13, 1.04, d) - cloud * d * 0.05, 1.00, bc)
 		env_ref.glow_intensity = lerpf(
@@ -8326,6 +8330,7 @@ func _amb3d(key: String, file: String, pos: Vector3, vol: float,
 	pl.bus = "Ambience"
 	pl.position = pos
 	pl.volume_db = vol
+	pl.set_meta("base_db", vol)
 	pl.unit_size = unit
 	pl.max_distance = maxd
 	pl.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -8337,6 +8342,7 @@ func _amb2d(key: String, file: String, vol: float, bus := "Ambience") -> AudioSt
 	pl.stream = _ogg("res://assets/audio/ambience/" + file, true)
 	pl.bus = bus
 	pl.volume_db = vol
+	pl.set_meta("base_db", vol)
 	add_child(pl)
 	amb_players[key] = pl
 	return pl
@@ -8478,6 +8484,29 @@ func _update_audio_mix(delta: float) -> void:
 	if not audio_unlocked or amb_players.is_empty():
 		return
 	var duck := 1.0 if (opening or (dlg_panel and dlg_panel.visible)) else 0.0
+	# 战斗期环境音消掉(Hao 2026-12-24 22:51): 街声/雨声/市声/车辆/探索音乐
+	# 全部淡出,只留战斗BGM+战斗音效(SFX总线不在此列);战后下方逻辑自然恢复,
+	# 3D定位环境声按 base_db 恢复。
+	if battle_active:
+		for k in amb_players:
+			_fade_db(amb_players[k], -60.0, delta)
+		_fade_db(rain_player, -60.0, delta)
+		_fade_db(bird_player, -60.0, delta)
+		_fade_db(room_player, -60.0, delta)
+		_fade_db(veh_l2r, -60.0, delta)
+		_fade_db(veh_r2l, -60.0, delta)
+		_fade_db(music_street, -60.0, delta)
+		_fade_db(music_restricted, -60.0, delta)
+		_fade_db(music_apt, -60.0, delta)
+		if bt_music and audio_unlocked and not bt_music.playing:
+			bt_music.play()
+		_fade_db(bt_music, -13.0, delta)
+		return
+	_fade_db(bt_music, -60.0, delta)
+	for k in amb_players:  # 非战斗: 定位环境声恢复基底(2D托管项下方逻辑再覆盖)
+		var pl0: Node = amb_players[k]
+		if pl0.has_meta("base_db"):
+			_fade_db(pl0, float(pl0.get_meta("base_db")), delta)
 	var in_apt := hero_level == 3
 	var lx := hero_x - APT_X
 	var terrace_k := clampf((lx - 12.2) / 2.6, 0.0, 1.0) if in_apt else 0.0
@@ -10386,7 +10415,7 @@ func _start_group_battle(sc: String, w := "", boss := false,
 	if hero_wounded:
 		group_battle.player()["inj_arm"] = 0.25 if p14_bandaged else 0.5
 	if audio_unlocked and bt_music:
-		bt_music.volume_db = -13.0
+		bt_music.volume_db = -60.0  # 由 _update_audio_mix 淡入
 		bt_music.play()
 	_update_p14_hud()
 
@@ -11193,9 +11222,9 @@ func _run_p2fixtest() -> void:
 	gb.queue_player("heavy")
 	var q_empty: bool = gb.player()["queue"].is_empty()
 	var began: bool = gb._begin_action(gb.player(), "heavy", 1)
-	gb.player()["stam"] = 15.0
+	gb.player()["stam"] = 12.0
 	gb.queue_player("quick")
-	gb.queue_player("quick")  # 预估两张快攻>15 应拒绝第二张
+	gb.queue_player("quick")  # 预估两张快攻(廉价直刀约12.9)>12 应拒绝第二张
 	check.call("01-zero-stamina", q_empty and not began
 		and gb.selected.size() == 1
 		and float(gb.player()["stam"]) == 15.0,
@@ -11734,7 +11763,7 @@ func _run_grouptest() -> void:
 		gb2.tick(0.05); guard2 += 1
 	var arrived2: bool = not gb2.gauntlet_entering and gb2.window_open \
 		and absf(float(gb2.player()["hp"]) - 37.0) < 0.01 \
-		and float(gb2.units[2]["hp"]) == 80.0
+		and float(gb2.units[2]["hp"]) == 110.0  # 高难车轮战血量
 	gb2.units[2]["dead"] = true; gb2.units[2]["hp"] = 0.0; gb2.units[2]["down"] = true
 	gb2._check_end()
 	guard2 = 0
@@ -12170,7 +12199,7 @@ func _run_cardtest() -> void:
 		fails += 1; print("FAIL empty-clash-enemy-idle actions=", gb.stats.get("enemy_actions"))
 	if float(pl["hp"]) >= php0 and int(gb.stats.get("guards", 0)) + int(gb.stats.get("parries", 0)) <= guards0:
 		fails += 1; print("FAIL empty-clash-no-settlement hp=", pl["hp"], " guards=", gb.stats.get("guards"))
-	if steps >= 72:  # 动态回合: 打完即开新决策, 不等满3.6秒空转
+	if steps >= 84:  # 动态回合: 打完即开新决策(高难AI重攻队列略长, 上限4.8秒)
 		fails += 1; print("FAIL idle-tail steps=", steps)
 	# 双方0体力: 敌人保底攻击+玩家基础防御仍真实演出结算
 	_start_group_battle("1v1", "clear", true)
@@ -12203,7 +12232,7 @@ func _run_cardtest() -> void:
 		fails += 1; print("FAIL battle-log-expand")
 	var last_cell: String = String(gb.battle_log_ui.cells.back())
 	gb.battle_log_ui.on_wheel.call(2)
-	if gb.log_scroll != 2 or String(gb.battle_log_ui.cells.back()) == last_cell:
+	if gb.log_scroll < 1 or String(gb.battle_log_ui.cells.back()) == last_cell:  # 高难AI队列短日志行数随之变
 		fails += 1; print("FAIL battle-log-scroll ", gb.log_scroll)
 	gb._toggle_battle_log()
 	if gb.log_expanded or gb.battle_log_ui.title != String(gb.battle_log.back()):
@@ -12257,7 +12286,7 @@ func _run_cardtest() -> void:
 	gb.dist_band = 1
 	gb._strike(en)
 	var taken_armored := 100.0 - float(pl["hp"])
-	pl["armor_mult"] = 1.0; pl["hp"] = 100.0; pl["state"] = "stance"; pl["down"] = false
+	pl["armor_mult"] = 1.0; pl["hp"] = 100.0; pl["state"] = "stance"; pl["down"] = false; pl["act"] = ""; pl["dodge_until"] = -1.0; pl["immune_until"] = -1.0; en["stam"] = 100.0; pl["x"] = -0.6; en["x"] = 0.6  # 击退后复位
 	gb._strike(en)
 	var taken_bare := 100.0 - float(pl["hp"])
 	if taken_bare < 24.0 or taken_armored > taken_bare * 0.75:
@@ -12404,6 +12433,52 @@ func _run_flowdemo(delta: float) -> void:
 		print("FLOWDEMO DONE log_lines=", group_battle.battle_log.size(),
 			" enemy_actions=", group_battle.stats.get("enemy_actions"),
 			" player_hp=", group_battle.player()["hp"])
+		get_tree().quit()
+
+func _run_geardemo(delta: float) -> void:
+	# 高难成长演示(Hao 2026-12-24): 同手牌同敌人队列, 开局弱装 vs 换装后
+	# 真实血量(玩家100/清道夫130), 截帧拼 gear-demo.mp4
+	if carddemo_stage == 0:
+		story_dead = true; p14_stage = 5; p14_hp = 100.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		carddemo_stage = 1; carddemo_t = 0.0
+		return
+	carddemo_t += delta
+	var t := carddemo_t
+	var seg := int(t / 6.0)
+	if seg < 2 and carddemo_stage == seg + 1:
+		if seg == 1:
+			print("GEARDEMO WEAK player_hp=", group_battle.player()["hp"],
+				" enemy_hp=", group_battle.units[1]["hp"])
+		p14_weapon_tier = 0 if seg == 0 else 2
+		p14_armor_tier = 0 if seg == 0 else 2
+		p14_hp = 100.0
+		_start_group_battle("1v1", "rain", true)
+		group_battle.set_weather("rain", false, 0.50)
+		group_battle.dist_band = 1
+		group_battle.player()["stam"] = 90.0; group_battle.player()["maxstam"] = 100.0
+		group_battle.units[1]["stam"] = 90.0
+		group_battle.units[1]["queue"] = [{"act": "quick", "target": 0},
+			{"act": "heavy", "target": 0}, {"act": "quick", "target": 0}]
+		group_battle.debug_set_env("")
+		group_battle.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
+		for i in [0, 1, 2]:
+			group_battle.toggle_card(i)
+		group_battle.log_line = "开局: 廉价直刀+无防具, 打清道夫吃力" if seg == 0 \
+			else "换装后: 公司制式刃+防暴甲, 同一轮明显变强"
+		group_battle._refresh_ui()
+		carddemo_stage = 50 + seg
+	if seg < 2 and carddemo_stage == 50 + seg and fmod(t, 6.0) >= 1.2:
+		group_battle.execute_window()
+		carddemo_stage = seg + 2
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 12.0:
+		get_viewport().get_texture().get_image().save_png("res://capture/gear_%03d.png" % int(t * 12.0))
+	if t >= 12.0:
+		print("GEARDEMO DONE player_hp=", group_battle.player()["hp"],
+			" enemy_hp=", group_battle.units[1]["hp"])
 		get_tree().quit()
 
 func _run_scavdemo(delta: float) -> void:
