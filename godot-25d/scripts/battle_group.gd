@@ -66,106 +66,73 @@ class Poster:
 				draw_line(c + Vector2(r * 0.10, -r * 0.20), c + Vector2(r * 0.80, r * 0.10), col, r * 0.26)
 				for i in 3:  # 移动残线
 					draw_line(c + Vector2(-r * (0.55 + i * 0.28), -r * 0.35 + i * r * 0.3), c + Vector2(-r * (0.95 + i * 0.28), -r * 0.35 + i * r * 0.3), Color(col.r, col.g, col.b, 0.45), r * 0.14)
-	# 生死牌局牌面美术(Hao 2026-12-24 21:51 批准V2标杆): cel卡通平涂大色块撞色,
-	# 每牌深底+一主色+白(剑霓虹红/盾电蓝/锤橙黄/人形青绿), 粗黑描边斜切,
-	# 左上角大数字, 牌面无任何文字, 中央插画; 行动槽为缩小版完整卡面
+	# 生死牌局牌面极简版(Hao 2026-12-24 22:17「卡太丑了,哪怕不要那么复杂」):
+	# 深底+一条斜切主色带+中央一个大而清晰的cel平涂图形(粗黑描边/少细节/多留白),
+	# 左上角大数字, 无碎片无杂纹无小装饰; 四色霓虹红/电蓝/橙黄/青绿撞色
 	func _cp(o: Vector2, u: float, pts: Array) -> PackedVector2Array:
 		var out := PackedVector2Array()
 		for q in pts:
 			out.append(o + (q as Vector2) * u)
 		return out
+	func _outline(o: Vector2, u: float, pts: Array, col: Color, wd: float) -> void:
+		var pp := _cp(o, u, pts); pp.append(pp[0])
+		draw_polyline(pp, col, wd * u)
 	func _card_face(o: Vector2, w: float, act: String, num: int, hot2: bool, a: float) -> void:
 		var u := w / 72.0
-		var main := Color(0.92, 0.08, 0.16)
-		var lite := Color(1.0, 0.45, 0.42)
-		var dark := Color(0.45, 0.02, 0.08)
+		var main := Color(0.95, 0.10, 0.18)
 		match act:
-			"defend": main = Color(0.08, 0.38, 0.98); lite = Color(0.35, 0.68, 1.0); dark = Color(0.02, 0.10, 0.45)
-			"heavy": main = Color(0.98, 0.60, 0.04); lite = Color(1.0, 0.82, 0.25); dark = Color(0.55, 0.28, 0.02)
-			"dodge": main = Color(0.04, 0.82, 0.60); lite = Color(0.45, 1.0, 0.85); dark = Color(0.01, 0.35, 0.28)
-		var frame := [Vector2(5, 0), Vector2(72, 3), Vector2(67, 96), Vector2(0, 93)]
-		if hot2:  # 选中发光: 主色光晕多层描边
-			for gi in 3:
-				var gp := _cp(o - Vector2(3 - gi, 3 - gi) * u, u * (1.0 + (3 - gi) * 0.045), frame)
-				gp.append(gp[0])
-				draw_polyline(gp, Color(main.r, main.g, main.b, (0.20 + gi * 0.22) * a), (7.0 - gi * 2.0) * u)
-		_poly(_cp(o, u, frame), Color(0.01, 0.01, 0.03, a))  # 深底
-		# 对角大色块斜带(cel平涂撞色)
-		_poly(_cp(o, u, [Vector2(38, 1), Vector2(72, 3), Vector2(60, 34), Vector2(28, 30)]),
-			Color(dark.r, dark.g, dark.b, a))
-		_poly(_cp(o, u, [Vector2(2, 76), Vector2(44, 62), Vector2(66, 96), Vector2(2, 93)]),
-			Color(main.r, main.g, main.b, 0.92 * a))
-		_poly(_cp(o, u, [Vector2(2, 86), Vector2(32, 78), Vector2(48, 96), Vector2(2, 93)]),
-			Color(dark.r, dark.g, dark.b, 0.85 * a))
+			"defend": main = Color(0.10, 0.42, 1.0)
+			"heavy": main = Color(1.0, 0.62, 0.05)
+			"dodge": main = Color(0.05, 0.85, 0.62)
+		var ink := Color(0.02, 0.02, 0.04, a)
+		var mc := Color(main.r, main.g, main.b, a)
+		var frame := [Vector2(3, 0), Vector2(72, 0), Vector2(69, 96), Vector2(0, 96)]
+		if hot2:  # 选中: 一圈主色光晕即可, 不叠多层
+			_outline(o - Vector2(2.5, 2.5) * u, u * 1.07, frame,
+				Color(main.r, main.g, main.b, 0.55 * a), 5.0)
+		_poly(_cp(o, u, frame), Color(0.035, 0.045, 0.07, a))  # 深底
+		# 一条斜切主色带(下半部), 其余留白
+		_poly(_cp(o, u, [Vector2(1, 74), Vector2(71, 52), Vector2(70, 72), Vector2(0, 94)]), mc)
 		match act:
-			"quick":  # 刀刃斩击: 红色斩弧+斜太刀
-				for i in 3:
-					var off := float(i) * 7.0
-					draw_polyline(_cp(o, u, [Vector2(8 + off, 88), Vector2(16 + off, 52),
-						Vector2(34 + off, 26), Vector2(52 + off, 12)]),
-						Color(main.r, main.g, main.b, (0.95 - i * 0.25) * a), (5.0 - i) * u)
-				_poly(_cp(o, u, [Vector2(58, 10), Vector2(62, 14), Vector2(30, 64), Vector2(25, 60)]),
-					Color(0.96, 0.97, 1.0, a))  # 刃身白
-				_poly(_cp(o, u, [Vector2(58, 10), Vector2(60, 12), Vector2(28, 62), Vector2(25, 60)]),
-					Color(main.r, main.g, main.b, a))  # 刃口红
-				draw_line(o + Vector2(22, 62) * u, o + Vector2(31, 67) * u, Color(0.05, 0.05, 0.08, a), 4.0 * u)  # 护手
-				_poly(_cp(o, u, [Vector2(24, 64), Vector2(28, 67), Vector2(16, 86), Vector2(12, 83)]),
-					Color(0.06, 0.06, 0.10, a))  # 柄
-				for i in 3:  # 柄红菱
-					var c := o + Vector2(22 - i * 3.4, 69 + i * 5.2) * u
-					_poly(PackedVector2Array([c + Vector2(0, -2.4) * u, c + Vector2(2.0, 0) * u,
-						c + Vector2(0, 2.4) * u, c + Vector2(-2.0, 0) * u]), Color(main.r, main.g, main.b, a))
-				_poly(_cp(o, u, [Vector2(12, 52), Vector2(20, 46), Vector2(17, 56)]), Color(1, 1, 1, a))  # 白斩屑
-			"defend":  # 盾徽+闪电+火花
-				_poly(_cp(o, u, [Vector2(14, 20), Vector2(58, 20), Vector2(58, 54), Vector2(36, 84), Vector2(14, 54)]),
-					Color(main.r, main.g, main.b, a))
-				_poly(_cp(o, u, [Vector2(14, 20), Vector2(36, 20), Vector2(36, 84), Vector2(14, 54)]),
-					Color(lite.r, lite.g, lite.b, a))
-				_poly(_cp(o, u, [Vector2(21, 27), Vector2(51, 27), Vector2(51, 52), Vector2(36, 74), Vector2(21, 52)]),
-					Color(dark.r, dark.g, dark.b, a))
-				_poly(_cp(o, u, [Vector2(40, 32), Vector2(30, 50), Vector2(36, 50), Vector2(31, 64), Vector2(45, 45), Vector2(38, 45)]),
-					Color(1, 1, 1, a))  # 白闪电
-				for sp in [Vector2(58, 20), Vector2(13, 66), Vector2(60, 58)]:  # 白火花星
-					var c2: Vector2 = o + sp * u
-					_poly(PackedVector2Array([c2 + Vector2(0, -7) * u, c2 + Vector2(1.8, -1.8) * u,
-						c2 + Vector2(7, 0) * u, c2 + Vector2(1.8, 1.8) * u, c2 + Vector2(0, 7) * u,
-						c2 + Vector2(-1.8, 1.8) * u, c2 + Vector2(-7, 0) * u, c2 + Vector2(-1.8, -1.8) * u]),
-						Color(1, 1, 1, a))
-			"heavy":  # 机械重锤
-				_poly(_cp(o, u, [Vector2(26, 14), Vector2(60, 7), Vector2(67, 36), Vector2(33, 45)]),
-					Color(main.r, main.g, main.b, a))  # 锤头
-				_poly(_cp(o, u, [Vector2(26, 14), Vector2(60, 7), Vector2(62, 18), Vector2(28, 25)]),
-					Color(lite.r, lite.g, lite.b, a))  # 锤头亮面
-				_poly(_cp(o, u, [Vector2(52, 12), Vector2(64, 16), Vector2(64, 34), Vector2(54, 36)]),
-					Color(dark.r, dark.g, dark.b, a))  # 锤头暗面
-				_poly(_cp(o, u, [Vector2(38, 40), Vector2(46, 38), Vector2(26, 82), Vector2(18, 84)]),
-					Color(0.08, 0.10, 0.16, a))  # 柄
-				for i in 2:  # 柄橙箍
-					draw_line(o + Vector2(35 - i * 6, 50 + i * 13) * u,
-						o + Vector2(43 - i * 6, 48 + i * 13) * u, Color(main.r, main.g, main.b, a), 4.0 * u)
-				for sp2 in [Vector2(16, 30), Vector2(60, 62), Vector2(12, 58)]:  # 橙碎屑
-					var c3: Vector2 = o + sp2 * u
-					draw_rect(Rect2(c3, Vector2(3.4, 3.4) * u), Color(lite.r, lite.g, lite.b, a))
-			"dodge":  # 侧身剪影+残影
-				for i in range(2, -1, -1):
-					var sh := Vector2(i * 11.0, -i * 4.0)
-					var col := Color(0.02, 0.03, 0.04, a) if i == 0 else Color(main.r, main.g, main.b, (0.55 - i * 0.18) * a)
-					var b := o + sh * u
-					draw_circle(b + Vector2(34, 30) * u, 6.0 * u, col)  # 头
-					_poly(_cp(b, u, [Vector2(30, 34), Vector2(40, 36), Vector2(52, 58), Vector2(30, 62), Vector2(14, 52)]), col)  # 长外套躯干
-					draw_line(b + Vector2(28, 58) * u, b + Vector2(46, 80) * u, col, 6.0 * u)  # 前腿
-					draw_line(b + Vector2(24, 58) * u, b + Vector2(8, 76) * u, col, 6.0 * u)  # 后腿
-					draw_line(b + Vector2(36, 40) * u, b + Vector2(52, 48) * u, col, 5.0 * u)  # 臂
-				for i in 3:  # 白速度线
-					draw_line(o + Vector2(6, 40 + i * 12) * u, o + Vector2(24, 36 + i * 12) * u,
-						Color(1, 1, 1, 0.85 * a), 2.6 * u)
-		# 粗黑描边+主色边框(选中白边)
-		var fp := _cp(o, u, frame); fp.append(fp[0])
-		draw_polyline(fp, Color(0, 0, 0, a), 5.0 * u)
-		draw_polyline(fp, Color(1, 1, 1, a) if hot2 else Color(main.r, main.g, main.b, a), 2.6 * u)
-		if num > 0:  # 左上角大数字(白+黑影), 牌面无其他文字
-			_txt_latin(str(num), o + Vector2(7, 31) * u, int(30.0 * u), Color(0, 0, 0, a))
-			_txt_latin(str(num), o + Vector2(5, 29) * u, int(30.0 * u), Color(1, 1, 1, a))
+			"quick":  # 大太刀: 白刃+红刃口+黑柄, 一道斩弧
+				draw_arc(o + Vector2(36, 52) * u, 30.0 * u, deg_to_rad(105), deg_to_rad(255), 24, mc, 5.0 * u)
+				var blade := [Vector2(58, 10), Vector2(36, 60), Vector2(25, 53), Vector2(46, 14)]
+				_poly(_cp(o, u, blade), Color(0.97, 0.98, 1.0, a))
+				_outline(o, u, blade, ink, 3.0)
+				draw_line(o + Vector2(58, 10) * u, o + Vector2(36, 60) * u, mc, 3.0 * u)
+				draw_line(o + Vector2(24, 56) * u, o + Vector2(35, 62) * u, ink, 5.0 * u)  # 护手
+				draw_line(o + Vector2(29, 60) * u, o + Vector2(17, 82) * u, ink, 7.0 * u)  # 柄
+			"defend":  # 大盾徽: 蓝盾+白内芯
+				var shield := [Vector2(16, 18), Vector2(56, 18), Vector2(56, 50), Vector2(36, 80), Vector2(16, 50)]
+				_poly(_cp(o, u, shield), mc)
+				_outline(o, u, shield, ink, 4.0)
+				_poly(_cp(o, u, [Vector2(25, 27), Vector2(47, 27), Vector2(47, 48), Vector2(36, 67), Vector2(25, 48)]),
+					Color(0.97, 0.98, 1.0, a))
+			"heavy":  # 大重锤: 橙锤头+深柄
+				draw_line(o + Vector2(40, 42) * u, o + Vector2(22, 84) * u, ink, 11.0 * u)  # 柄描边
+				draw_line(o + Vector2(40, 42) * u, o + Vector2(22, 84) * u,
+					Color(0.16, 0.18, 0.24, a), 7.0 * u)  # 柄
+				var head := [Vector2(24, 16), Vector2(58, 10), Vector2(63, 38), Vector2(29, 45)]
+				_poly(_cp(o, u, head), mc)
+				_outline(o, u, head, ink, 4.0)
+				draw_line(o + Vector2(27, 30) * u, o + Vector2(60, 24) * u, ink, 3.0 * u)  # 锤面一线
+			"dodge":  # 侧身剪影: 青绿大形+一道残影弧
+				draw_arc(o + Vector2(38, 50) * u, 29.0 * u, deg_to_rad(100), deg_to_rad(260), 24,
+					Color(main.r, main.g, main.b, 0.45 * a), 6.0 * u)
+				draw_circle(o + Vector2(47, 21) * u, 7.0 * u, mc)  # 头
+				var coat := [Vector2(38, 30), Vector2(50, 34), Vector2(58, 62), Vector2(34, 66), Vector2(16, 54)]
+				_poly(_cp(o, u, coat), mc)  # 长外套躯干
+				_outline(o, u, coat, ink, 3.5)
+				draw_line(o + Vector2(36, 62) * u, o + Vector2(52, 84) * u, ink, 9.0 * u)
+				draw_line(o + Vector2(36, 62) * u, o + Vector2(52, 84) * u, mc, 6.0 * u)  # 前腿
+				draw_line(o + Vector2(30, 62) * u, o + Vector2(12, 80) * u, ink, 9.0 * u)
+				draw_line(o + Vector2(30, 62) * u, o + Vector2(12, 80) * u, mc, 6.0 * u)  # 后腿
+		# 粗黑边+主色内边(选中白边)
+		_outline(o, u, frame, ink, 4.5)
+		_outline(o, u, frame, Color(1, 1, 1, a) if hot2 else mc, 2.0)
+		if num > 0:  # 左上角大数字, 牌面无其他文字
+			_txt_latin(str(num), o + Vector2(8, 32) * u, int(32.0 * u), ink)
+			_txt_latin(str(num), o + Vector2(6, 30) * u, int(32.0 * u), Color(1, 1, 1, a))
 	func _draw() -> void:
 		var bone := Color(0.94, 0.91, 0.83)
 		var acid := Color(0.42, 0.98, 0.72)
@@ -251,12 +218,12 @@ class Poster:
 				for c in cells:
 					# 行动槽: 缩小版完整卡面(标杆V2右下三槽)
 					var cx := 8.0 + slot * cw
-					_card_face(Vector2(cx + cw * 0.5 - 15.0, 28), 30.0,
+					_card_face(Vector2(cx + cw * 0.5 - 16.5, 26), 33.0,
 						String(c.get("act", "quick")), int(c.get("num", 0)), false, 1.0)
 					slot += 1
 				while slot < 3:
 					var cx2 := 8.0 + slot * cw
-					_card_face(Vector2(cx2 + cw * 0.5 - 15.0, 28), 30.0, "defend", 0, false, 0.38)
+					_card_face(Vector2(cx2 + cw * 0.5 - 16.5, 26), 33.0, "defend", 0, false, 0.38)
 					_txt("基础防御", Vector2(cx2, size.y - 3), 8, Color(0.55, 0.57, 0.55),
 						HORIZONTAL_ALIGNMENT_CENTER, cw)
 					slot += 1

@@ -16,7 +16,7 @@ from fontTools.ttLib import TTFont
 
 ROOT = pathlib.Path(__file__).resolve().parent
 OUT_DIR = ROOT / "assets/fonts"
-BATTLE = "快攻重防御闪避交锋撤退局势应急留力生命体力天气晴阴雨清道夫HaoEXECUTE0123456789/%·："
+BATTLE = "快攻重防御闪避交锋撤退局势应急留力生命体力天气晴阴雨清道夫HaoEXECUTEPAIRSTGHMLNCL0123456789/%·："
 sys.path.insert(0, str(ROOT))
 from gen_font_subset import collect_chars  # noqa: E402
 
