@@ -8654,6 +8654,50 @@ func _user_icon_tex() -> ImageTexture:
 				img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
 
+var _char_tab_icon_cache := {}
+
+# 页签图标(Hao 2026-12-24): 人=上圆下方实心小人 装=T恤 任=书本 增=上箭头, 纯绘制无文字
+func _char_tab_icon(idx: int, selected: bool) -> ImageTexture:
+	var key := "%d_%d" % [idx, 1 if selected else 0]
+	if _char_tab_icon_cache.has(key):
+		return _char_tab_icon_cache[key]
+	var img := Image.create(36, 36, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var col := Color(0.85, 0.97, 1.0) if selected else Color(0.52, 0.62, 0.78)
+	var dark := Color(0.05, 0.35, 0.42) if selected else Color(0.06, 0.08, 0.13)
+	for y in 36:
+		for x in 36:
+			var on := false
+			var cut := false
+			match idx:
+				0:  # 小人: 圆头 + 方身
+					var dx := x - 17.5
+					on = dx * dx + (y - 10.5) * (y - 10.5) <= 30.0 \
+						or (x >= 9 and x <= 26 and y >= 19 and y <= 30)
+				1:  # T恤: 躯干 + 两袖, 领口挖空
+					var torso := x >= 13 and x <= 22 and y >= 11 and y <= 29
+					var sleeve_l := x >= 6 and x <= 13 \
+						and y >= 11 + int((13 - x) * 0.55) and y <= 18 + int((13 - x) * 0.3)
+					var sleeve_r := x >= 22 and x <= 29 \
+						and y >= 11 + int((x - 22) * 0.55) and y <= 18 + int((x - 22) * 0.3)
+					on = torso or sleeve_l or sleeve_r
+					var ndx := x - 17.5
+					cut = ndx * ndx / 16.0 + pow(y - 10.0, 2.0) / 12.0 <= 1.0 and y >= 10
+				2:  # 书本: 展开双页 + 中缝 + 字行挖空
+					var page_l := x >= 6 and x <= 16 and y >= 10 + int((16 - x) * 0.25) and y <= 28
+					var page_r := x >= 19 and x <= 29 and y >= 10 + int((x - 19) * 0.25) and y <= 28
+					on = page_l or page_r
+					cut = (y == 16 or y == 20 or y == 24) and ((x >= 9 and x <= 14) or (x >= 21 and x <= 26))
+				_:  # 上箭头: 三角头 + 粗杆
+					var head := y >= 6 and y <= 18 and absf(x - 17.5) <= (y - 6) * 0.95
+					var shaft := x >= 14 and x <= 21 and y >= 17 and y <= 30
+					on = head or shaft
+			if on:
+				img.set_pixel(x, y, dark if cut else col)
+	var tex := ImageTexture.create_from_image(img)
+	_char_tab_icon_cache[key] = tex
+	return tex
+
 func _build_char_card(layer: CanvasLayer, ab_style: StyleBoxFlat) -> void:
 	user_btn = Button.new()
 	user_btn.icon = _user_icon_tex()
@@ -8722,13 +8766,16 @@ func _refresh_char_card() -> void:
 		c.queue_free()
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
-	var tabs := ["人", "装", "任", "增"]
+	var tab_tips := ["状态", "装备", "任务", "增益"]
 	for i in 4:
 		var tb := Button.new()
-		tb.text = tabs[i]
-		tb.custom_minimum_size = Vector2(40, 28)
-		tb.add_theme_font_size_override("font_size", 15)
+		tb.icon = _char_tab_icon(i, i == char_page)
+		tb.expand_icon = true
+		tb.tooltip_text = tab_tips[i]
+		tb.custom_minimum_size = Vector2(38, 34)
 		var ts := StyleBoxFlat.new()
+		ts.content_margin_left = 4; ts.content_margin_right = 4
+		ts.content_margin_top = 2; ts.content_margin_bottom = 2
 		ts.bg_color = Color(0.05, 0.35, 0.42, 0.95) if i == char_page else Color(0.06, 0.08, 0.13, 0.9)
 		ts.set_corner_radius_all(2)
 		ts.border_color = Color(0.35, 0.85, 0.90, 0.8 if i == char_page else 0.35)
@@ -8828,6 +8875,11 @@ func _run_chartest() -> void:
 		char_panel.visible = true
 		_refresh_char_card()
 		if char_box.get_child_count() < 3: fails += 1; print("FAIL char-page-", i)
+		var head := char_box.get_child(0)
+		for t in 4:
+			var tb := head.get_child(t) as Button
+			if tb == null or tb.text != "" or tb.icon == null:
+				fails += 1; print("FAIL char-tab-icon-", i, "-", t)
 	print("CHARTEST ", "PASS" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
 
