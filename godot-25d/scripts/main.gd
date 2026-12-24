@@ -783,6 +783,9 @@ func _build_ground() -> void:
 	mi.mesh = pm
 	mi.position = Vector3(0, 0, 4)
 	mi.layers = L_GROUND
+	# 地面不投阴影: 平面自投射在正午方向光下产生整片波纹状 shadow acne
+	# (Hao 2026-12-24 判摩尔纹太夸张, 纯色诊断图证实非贴图混叠)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	# 人行道台阶（真实高差，摊位立于其上）
 	var curb_mat := mat_color(Color(0.17, 0.18, 0.21), 0.6)
@@ -2754,13 +2757,14 @@ func _set_state(t: float) -> void:
 	if group_battle and group_battle.active and not group_battle.units.is_empty():
 		var bb: Dictionary = group_battle.bounds()
 		want_x = bt_arena_x + clampf(float(bb["cx"]), -1.3, 1.3)
-		# 3D人物高约1.80m：单挑占画面高约1/3(z≈9.8，同P3样片)，多人拉远全员可见
-		var frac := 0.34 if int(bb["n"]) <= 2 else (0.33 if int(bb["n"]) == 3 else 0.32)
-		want_z = 1.80 / frac / (2.0 * tan(deg_to_rad(15.0)))
+		# 人物高约1.78m(新帧74px*0.024, 旧帧97px): 单挑占画面高约1/3,
+		# 决策期也不拉太远(Hao 2026-12-24 判人物缩小一半), 多人拉远全员可见
+		var frac := 0.36 if int(bb["n"]) <= 2 else (0.35 if int(bb["n"]) == 3 else 0.34)
+		want_z = 1.78 / frac / (2.0 * tan(deg_to_rad(15.0)))
 		# 横向包围盒兜底：所有人完整可见留边
 		want_z = maxf(want_z, (float(bb["span"]) + 2.6) / (2.0 * tan(deg_to_rad(15.0)) * 2.335))
 		# P2-1D 电影运镜: 决策略拉开看清牌面, 交锋推近人物(平滑由 battle_cam_z 插值)
-		want_z *= 1.07 if group_battle.window_open else 0.96
+		want_z *= 1.03 if group_battle.window_open else 0.94
 	if absf(want_x - battle_cam_x) < 0.06:
 		want_x = battle_cam_x  # 中心死区: 小步进退/击退不拽镜头
 	battle_cam_x = lerpf(battle_cam_x, want_x, 1.0 - exp(-dt_state * 2.4))
@@ -2797,7 +2801,7 @@ func _set_state(t: float) -> void:
 		# 战斗机位：略低、看向人物腰胸，商铺退到上沿背景
 		ch = lerpf(ch, 1.62, bc)
 		cz = lerpf(cz, battle_cam_z, bc)
-		ly = lerpf(ly, 1.16, bc)
+		ly = lerpf(ly, 0.92, bc)  # 人物抬进画面中带, 脚不被决策栏吃掉
 		# 事件推近：拥抱/扫射段镜头缓推，人物读形（游戏内镜头，非视频）
 		ch = lerpf(ch, 2.72, cam_event)
 		cz = lerpf(cz, 11.6, cam_event)
@@ -11487,7 +11491,7 @@ func _run_statusdemo(delta: float) -> void:
 	_update_battle(delta)
 	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
 	_set_state(t_now + delta)
-	if statusdemo_t >= 1.4:
+	if statusdemo_t >= 2.8:  # 等战斗镜头推近到位再拍(1.4s时人物虚小)
 		get_viewport().get_texture().get_image().save_png("res://battle-status-bars.png")
 		print("STATUSDEMO DONE")
 		get_tree().quit()

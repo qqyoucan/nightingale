@@ -408,7 +408,7 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 	ch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	ch.layers = 1
 	ch.flip_h = side == 1
-	ch.modulate = Color(1.58, 1.50, 1.42) if side == 0 else Color(1.46, 1.42, 1.38)  # 降过曝, 保留像素明暗层次
+	ch.modulate = Color(2.35, 2.22, 2.05) if side == 0 else Color(2.15, 2.08, 1.98)  # 新帧色板偏暗(Hao判糊成剪影), 提亮保蓝围巾/甲胄可辨
 	add_child(ch)
 	# 侧面轮廓光：左右边缘白色掩模（gen_battle_rim.py 生成），运行时按场景
 	# 真实光源方位/颜色/距离染色（见 _rim_sample），光色随场景走非固定白光
@@ -1636,7 +1636,7 @@ func frame_name(u: Dictionary) -> String:
 					else:
 						act = "heavy" + String(u.get("anim_outcome", "miss"))
 						prog = (prog - 0.62) / 0.38
-				_: act = "stance"; prog = fmod(float(u["stance_t"]) / 2.6, 1.0)
+				_: act = "guard"; prog = 0.5
 		"clash":
 			prog = clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0)
 			match String(u["act"]):
@@ -1659,14 +1659,22 @@ func frame_name(u: Dictionary) -> String:
 		"down":
 			act = "down"; prog = 1.0
 		_:
-			act = "stance"; prog = fmod(float(u["stance_t"]) / 2.6, 1.0)
-			# P2-1D 选牌准备姿态: 决策窗口选攻击/防御牌时同步摆出起手式
+			# 对峙架势(Hao 2026-12-24 判模型错误根修): 素材包 stance 帧与
+			# idle 同图(垂手站立/刀垂身侧), 决策对峙读成日常待机。改用
+			# guard 架势帧 1-2-3-2 呼吸循环: 屈膝沉身/太刀上提双手握持
+			# 可见, 仍是素材包原帧不改图。idle/stance 帧只留街道站桩。
+			var cyc := fmod(float(u["stance_t"]) / 2.6, 1.0)
+			var seq := [1, 2, 3, 2]
+			var gi: int = seq[clampi(int(cyc * 4.0), 0, 3)]
 			if u.get("is_player", false) and window_open and prep_t > 0.0:
+				# P2-1D 选牌准备姿态: 决策窗口选攻击/防御牌时同步摆出起手式
 				match prep_act:
 					"quick": act = "slash"; prog = 0.16
 					"heavy": act = "heavy"; prog = 0.14
 					"defend": act = "parry"; prog = 0.16
 					"dodge": act = "sidestep"; prog = 0.16
+			if act == "idle":
+				return "btp-%s-guard-%d" % [who, gi]
 	var n: int = FRAME_N[act]
 	var idx := clampi(int(prog * float(n)), 0, n - 1)
 	return "btp-%s-%s-%d" % [who, act, idx]
@@ -1962,11 +1970,11 @@ func _sync_units(delta: float) -> void:
 			rs.flip_h = spr.flip_h
 			rs.modulate = Color(rc.r, rc.g, rc.b, 1.0) * float(pair[2])  # 背光侧 0, 不描边
 		u["hit_flash"] = maxf(0.0, u["hit_flash"] - delta)
-		var base := Color(1.58, 1.50, 1.42) if int(u["side"]) == 0 else Color(1.46, 1.42, 1.38)
+		var base := Color(2.35, 2.22, 2.05) if int(u["side"]) == 0 else Color(2.15, 2.08, 1.98)
 		# 环境明暗/色温调制(同探索全角色): 近光提亮染光色, 远光压暗, 不洗白
 		var env_w := float(sample[3])
 		var tint := Color.WHITE.lerp(sample[4], 0.30 * env_w)
-		var bright := 0.86 + 0.16 * env_w
+		var bright := 1.02 + 0.14 * env_w
 		base = Color(base.r * tint.r * bright, base.g * tint.g * bright,
 			base.b * tint.b * bright)
 		var f := clampf(u["hit_flash"] / 0.16, 0.0, 1.0)

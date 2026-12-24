@@ -32,13 +32,35 @@ float hash21(vec2 q) {
 	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+float vnoise(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
 void fragment() {
-	// 深灰旧沥青(Hao 2026-12-24): 细颗粒(2.4m一铺)+大尺度变化层打散重复,
+	// 深灰旧沥青(Hao 2026-12-24): 细颗粒(3.2m一铺)+大尺度变化层打散重复,
 	// 裂缝降对比变细微, 修补块/柏油填缝/井盖/路缘积尘排水污渍
+	// 摩尔纹根修(Hao 2026-12-24 判太夸张): 根因是沥青贴图导入未生成
+	// mipmap, 各向异性与 LOD bias 全部失效, 掠射角高频颗粒混叠成波纹。
+	// 现贴图已开 mipmap + 项目各向异性 16x; shader 再按相机距离把细
+	// 颗粒/法线淡出到低频层: 近景保留沥青质感, 远景只剩大尺度明暗,
+	// 移动时不闪烁爬行。bias 只留小量, 不再靠大 bias 糊掉近景。
 	vec2 uv = wp.xz / 3.2;
-	vec3 alb = texture(albedo_tex, uv, 1.6 + clamp(sun_gloss, 0.0, 1.0) * 2.4).rgb; // 正午掠射摩尔纹压制 // LOD柔化细颗粒/裂缝
+	float cam_dist = distance(cam_pos, wp);
+	float detail_fade = smoothstep(10.0, 22.0, cam_dist);
+	vec3 alb_detail = texture(albedo_tex, uv,
+		0.0 + clamp(sun_gloss, 0.0, 1.0) * 0.30).rgb;
+	vec3 alb_low = texture(albedo_tex, uv, 3.4).rgb;
+	vec3 alb = mix(alb_detail, alb_low, detail_fade * 0.75);
 	float alb_mean = dot(alb, vec3(0.333));
-	alb = mix(vec3(alb_mean), alb, 0.62); // 裂缝/颗粒对比收细微
+	alb = mix(vec3(alb_mean), alb, 0.85); // 裂缝/颗粒对比收细微
+	// 世界尺度骨料细颗粒: 贴图在掠射角被 mipmap 抹平后靠它保留近景
+	// 沥青质感; 双倍频值噪声, 随距离淡出不产生新的混叠
+	float grain = vnoise(wp.xz * 26.0) * 0.62 + vnoise(wp.xz * 61.0) * 0.38;
+	alb *= 1.0 + (grain - 0.5) * 0.30 * (1.0 - detail_fade * 0.75);
 	float large_var = texture(puddle_tex, wp.xz / 13.0 + vec2(0.13, 0.71)).r;
 	alb *= 0.82 + 0.36 * large_var; // 大尺度明暗变化, 破平铺感
 	// 修补块: 4.5m 网格随机子集, 深色补丁+边缘柏油填缝线
@@ -46,16 +68,19 @@ void fragment() {
 	float cell_h = hash21(cell);
 	vec2 cell_uv = fract(wp.xz / vec2(4.5, 3.2));
 	float patch_on = step(0.72, cell_h);
-	float patch_edge = patch_on * (1.0 - smoothstep(0.0, 0.035,
+	// 解析硬边(填缝线/井盖环)按屏幕像素足迹加宽过渡, 远处自动柔化不爬行
+	float px = length(fwidth(wp.xz));
+	float patch_edge = patch_on * (1.0 - smoothstep(0.0, 0.035 + px * 1.5,
 		min(min(cell_uv.x, 1.0 - cell_uv.x) * 4.5,
 			min(cell_uv.y, 1.0 - cell_uv.y) * 3.2)));
 	alb *= 1.0 - patch_on * 0.16;
-	alb *= 1.0 - patch_edge * 0.35; // 填缝黑线
+	alb *= 1.0 - patch_edge * 0.35 * (1.0 - detail_fade * 0.55); // 填缝黑线
 	// 井盖: 每 13m 一个, 深色圆+边缘环
 	vec2 mh_c = vec2(floor(wp.x / 13.0) * 13.0 + 6.5, 1.4);
 	float mh_d = length(wp.xz - mh_c);
-	alb *= 1.0 - smoothstep(0.42, 0.38, mh_d) * 0.38;
-	alb *= 1.0 - smoothstep(0.05, 0.0, abs(mh_d - 0.40)) * 0.30;
+	alb *= 1.0 - smoothstep(0.42 + px, 0.38 - px, mh_d) * 0.38;
+	alb *= 1.0 - smoothstep(0.05 + px * 1.5, 0.0, abs(mh_d - 0.40)) * 0.30
+		* (1.0 - detail_fade * 0.55);
 	// 路缘积尘(建筑侧 z~-2.6 与前景 z~4.6)+排水沟污渍条
 	float curb = smoothstep(0.55, 0.0, abs(wp.z + 2.65))
 		+ smoothstep(0.7, 0.0, abs(wp.z - 4.7));
@@ -66,8 +91,11 @@ void fragment() {
 	alb *= 1.0 - drain * 0.30;
 	// 深灰基调: 整体压暗去白(夜晚靠 alb_lift=1 保持原夜观感由下式系数平衡)
 	alb *= vec3(0.92, 0.93, 0.97);
-	float rough_t = texture(rough_tex, uv, 1.0).r;
-	vec3 nrm = texture(normal_tex, uv, 1.2 + clamp(sun_gloss, 0.0, 1.0) * 1.0).rgb;
+	float rough_t = mix(texture(rough_tex, uv, 0.4).r,
+		texture(rough_tex, uv, 3.0).r, detail_fade);
+	vec3 nrm = texture(normal_tex, uv,
+		0.3 + clamp(sun_gloss, 0.0, 1.0) * 0.4).rgb;
+	nrm = mix(nrm, vec3(0.5, 0.5, 1.0), detail_fade * 0.72); // 远景法线淡出
 	// 水坑不固定常驻: 低洼 mask 固定, 显隐/面积由湿润度驱动;
 	// 干时阈值抬到 mask 之上=完全消失, 越湿水坑越大; 雨停后随湿润度缩小干涸
 	float mask = texture(puddle_tex, wp.xz / 11.0).r;
@@ -81,7 +109,9 @@ void fragment() {
 	alb = mix(alb, vec3(alb_lum) * vec3(1.04, 0.99, 0.90), fg_soft);
 	ALBEDO = alb;
 	NORMAL_MAP = nrm;
-	NORMAL_MAP_DEPTH = mix(0.16, 0.08, puddle) * (1.0 - clamp(sun_gloss, 0.0, 1.0) * 0.65);
+	NORMAL_MAP_DEPTH = mix(0.22, 0.08, puddle)
+		* (1.0 - clamp(sun_gloss, 0.0, 1.0) * 0.65)
+		* (1.0 - detail_fade * 0.6);
 	// 晴天干地面粗糙度压低一档: 方向光打出宽而柔的镜面泛光(虚化, 非镜面)
 	float dry_gloss = clamp(sun_gloss, 0.0, 1.0) * (1.0 - puddle) * (1.0 - wetness * 0.8);
 	ROUGHNESS = mix(clamp(mix(0.88, 0.72, wetness) + rough_t * 0.25
