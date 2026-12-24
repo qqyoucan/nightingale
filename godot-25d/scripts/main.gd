@@ -286,6 +286,9 @@ var stancedemo := false
 var stancedemo_t := 0.0
 var stancedemo_stage := 0
 var weatherdemo := false
+var statusdemo := false
+var statusdemo_t := 0.0
+var statusdemo_stage := 0
 var p21ddemo := false
 var p21ddemo_t := 0.0
 var p21ddemo_stage := 0
@@ -413,6 +416,17 @@ var dn_warm := 0.0  # 清晨/黄昏暖光权重
 var dn_side := 0.0  # 太阳方位: +东(右) -西(左)
 var dn_sun_col := Color(0.45, 0.58, 0.85)
 var dn_sign_f := 1.0  # 招牌发光系数(白天收, 战斗冻结回1)
+# 天气系统(Hao 2026-12-24): 晴/阴/雨与昼夜正交, 随世界时钟演变;
+# 地面湿润度连续量驱动水坑显隐/倒影/湿滑, 雨停后保留逐渐干涸
+var wx_state := "rain"  # clear/cloudy/rain, 开局雨夜
+var wx_until := 0  # 当前天气持续到(游戏分钟绝对值)
+var wx_rain_f := 1.0  # 雨势平滑量(过渡不跳变不频闪)
+var wx_cloud_f := 0.85  # 云量平滑量
+var ground_wet := 1.0  # 地面湿润度 0干..1湿透
+var wx_last_clock := -1
+var wx_arg := ""  # --weather=clear|cloudy|rain|afterrain 验收指定
+var wx_wet_arg := -1.0  # --wet=0..1
+var life_agents: Array = []  # 白天目的性行人(去摊位/店门驻足再离开)
 var apt_win_glass_mats: Array = []
 var indoor_factor := 1.0
 var terrace_factor := 0.0  # 主角上露台时相机拉远抬高俯看高空下方
@@ -577,6 +591,7 @@ func _ready() -> void:
 	guarddemo = "--guarddemo" in args
 	stancedemo = "--stancedemo" in args
 	weatherdemo = "--weatherdemo" in args
+	statusdemo = "--statusdemo" in args
 	p21ddemo = "--p21ddemo" in args
 	officedemo = "--officedemo" in args
 	officetest = "--officetest" in args
@@ -622,6 +637,10 @@ func _ready() -> void:
 			pitch_override = float(a.trim_prefix("--pitch="))
 		if a.begins_with("--clock="):  # 截图/验收指定游戏时钟(分钟)
 			p14_clock = int(a.trim_prefix("--clock="))
+		if a.begins_with("--weather="):  # 验收指定天气 clear/cloudy/rain/afterrain
+			wx_arg = a.trim_prefix("--weather=")
+		if a.begins_with("--wet="):
+			wx_wet_arg = float(a.trim_prefix("--wet="))
 	_build_environment()
 	_build_ground()
 	_build_skyline()
@@ -650,6 +669,7 @@ func _ready() -> void:
 	add_child(group_battle)
 	group_battle.setup(self)
 	_collect_daynight()
+	_wx_init()
 	_init_opening()
 	_set_state(0.0)
 	if p3demo:
@@ -687,6 +707,13 @@ func _build_environment() -> void:
 	moon.light_color = Color(0.45, 0.58, 0.85)
 	moon.light_energy = 0.38
 	moon.rotation_degrees = Vector3(-38, -24, 0)
+	moon.shadow_enabled = true  # 晴天方向光阴影; 阴/雨由 shadow_opacity 收掉(漫射)
+	moon.shadow_opacity = 0.28
+	moon.shadow_bias = 0.06
+	moon.shadow_normal_bias = 0.08
+	moon.shadow_blur = 1.2
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	moon.directional_shadow_max_distance = 90.0
 	sun_ref = moon
 	add_child(moon)
 
@@ -1306,7 +1333,7 @@ func _build_foreground() -> void:
 	for lx in [-18.0, 2.0, 20.0]:
 		cyl(self, Vector3(lx, 6.25, 10.8), 0.15, 0.28, lamp_m, L_FG, Vector3.ZERO, 0.07)
 
-func _light_pool(parent: Node, pos: Vector3, size: Vector2, color: Color) -> void:
+func _light_pool(parent: Node, pos: Vector3, size: Vector2, color: Color) -> StandardMaterial3D:
 	# 假光池：加色渐变贴片照亮局部路面，零光源成本
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load_tex("glowdot")
@@ -1324,6 +1351,7 @@ func _light_pool(parent: Node, pos: Vector3, size: Vector2, color: Color) -> voi
 	mi.layers = L_WORLD
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
+	return m
 
 func _build_traffic() -> void:
 	# 停泊：建筑侧停车带 z=-2.0。V2 避让店门：delivery -27.5→-31.6（让A公寓门）、
@@ -1336,39 +1364,66 @@ func _build_traffic() -> void:
 	parked_cars.append(_car_glb("sedan", -17.7, -1.9, 0.0, 0.0, L_WORLD))
 	parked_cars.append(_car_glb("van", -10.1, -1.95, 0.0, 0.0, L_WORLD))
 	parked_cars.append(_car_glb("suv", 25.9, -1.55, 0.0, 0.0, L_WORLD))
-	# 通行：独立车道 z=2.6（向右）/3.7（向左），稀疏长等待，非交通模拟
-	# [kind, dir, speed, z, cycle, off] 演示窗 t∈[200,212] 三车先后经过
+	# 通行：独立车道 z=2.6（向右）/3.7（向左）。数量/频率随作息密度:
+	# 白天与傍晚夜市时段车多, 夜深稀疏; 雨天开灯减速。状态机推进(非周期公式)
+	# [kind, dir, speed, z, 初始x, 初始等待秒]
 	var defs := [
-		["sedan", 1, 6.0, 2.6, 95.0, 88.0],
-		["van", -1, 7.5, 3.7, 110.0, 97.0],
-		["suv", 1, 5.2, 2.6, 130.0, 40.0]]
+		["sedan", 1, 6.0, 2.6, -12.0, 0.0],
+		["van", -1, 7.5, 3.7, 10.0, 0.0],
+		["suv", 1, 5.2, 2.6, 22.0, 0.0],
+		["delivery", -1, 5.6, 3.7, -26.0, 0.0],
+		["sedan", -1, 6.8, 3.7, 34.0, 8.0],
+		["van", 1, 5.8, 2.6, -38.0, 14.0]]
 	for d in defs:
 		var root := _car_glb(d[0], 0.0, d[3], 0.0, 0.0, L_WORLD)
-		# 车灯假光池 + 尾灯红晕（随车移动；车头朝 +X 本地）
-		_light_pool(root, Vector3(3.6, 0.03, 0), Vector2(4.6, 2.4),
-			Color(1.0, 0.82, 0.55, 0.34))
-		_light_pool(root, Vector3(-2.9, 0.03, 0), Vector2(1.8, 1.7),
-			Color(1.0, 0.16, 0.12, 0.30))
+		# 车灯假光池 + 尾灯红晕（随车移动；车头朝 +X 本地, 亮度随昼夜/天气）
+		var pools := [
+			[_light_pool(root, Vector3(3.6, 0.03, 0), Vector2(4.6, 2.4),
+				Color(1.0, 0.82, 0.55, 0.34)), 0.34],
+			[_light_pool(root, Vector3(-2.9, 0.03, 0), Vector2(1.8, 1.7),
+				Color(1.0, 0.16, 0.12, 0.30)), 0.30]]
 		traffic.append({"root": root, "dir": d[1], "speed": d[2], "z": d[3],
-			"cycle": d[4], "off": d[5], "span": 92.0})
+			"x": float(d[4]), "wait": float(d[5]), "pools": pools,
+			"prev_x": float(d[4])})
 
-func _update_traffic(t: float) -> void:
+func _update_traffic(t: float, dt: float) -> void:
 	var street_vis := hero_level == 0 or hero_level == 1
+	var hour := fmod(float(p14_clock), 1440.0) / 60.0
+	var dens := _life_density(hour, true)
+	var target := int(round(float(traffic.size()) * dens))
+	# 车灯: 夜晚全亮, 白天晴近熄, 阴天微亮, 雨天白天也开灯
+	var lamp_k := clampf((1.0 - dn_day) + wx_rain_f * 0.9 \
+		+ wx_cloud_f * dn_day * 0.35, 0.05, 1.0)
+	var active_n := 0
 	for a in traffic:
-		var local := fmod(t + float(a["off"]), float(a["cycle"]))
-		if local < 0.0:
-			local += float(a["cycle"])
-		var travel := float(a["span"]) / float(a["speed"])
-		var active := local <= travel and street_vis
+		if float(a["wait"]) <= 0.0:
+			active_n += 1
+	for i in traffic.size():
+		var a: Dictionary = traffic[i]
 		var root := a["root"] as Node3D
-		root.visible = active
-		if not active:
+		for pe in a["pools"]:
+			(pe[0] as StandardMaterial3D).albedo_color.a = float(pe[1]) * lamp_k
+		if float(a["wait"]) > 0.0:
+			a["wait"] = float(a["wait"]) - dt
+			root.visible = false
+			if float(a["wait"]) <= 0.0 and i < target:
+				a["x"] = -float(a["dir"]) * 46.0  # 从街端进场
+				a["prev_x"] = a["x"]
+			elif float(a["wait"]) <= 0.0:
+				a["wait"] = 4.0  # 当前时段车已够, 继续等待(夜深稀疏)
 			continue
-		var x := -float(a["dir"]) * 46.0 + float(a["dir"]) * local * float(a["speed"])
+		if i >= target and absf(float(a["x"]) - hero_x) > 17.0:
+			a["wait"] = 6.0  # 夜深/低密度: 画外车辆直接退场等待
+			root.visible = false
+			continue
+		# 雨天减速; 状态机积分, 天气变化不跳位
+		var spd := float(a["speed"]) * (1.0 - 0.28 * wx_rain_f)
+		a["x"] = float(a["x"]) + float(a["dir"]) * spd * dt
+		var x := float(a["x"])
+		root.visible = street_vis
 		root.position = Vector3(x, 0.0, a["z"])
 		root.rotation.y = 0.0 if int(a["dir"]) > 0 else PI
-		# 车声跟随实际车辆：经过主角时触发对应方向立体声（已含左右移动）
-		if audio_unlocked and hero_level == 0 and a.has("prev_x"):
+		if audio_unlocked and hero_level == 0:
 			var px := float(a["prev_x"])
 			if (px - hero_x) * (x - hero_x) < 0.0 and absf(x - hero_x) < 14.0:
 				var vp := veh_l2r if int(a["dir"]) > 0 else veh_r2l
@@ -1376,6 +1431,10 @@ func _update_traffic(t: float) -> void:
 					vp.volume_db = -13.0 - absf(float(a["z"])) * 1.2
 					vp.play()
 		a["prev_x"] = x
+		if absf(x) > 47.0:
+			# 出街后等待再进场: 等待时长反比于作息密度
+			a["wait"] = rng.randf_range(6.0, 20.0) / maxf(dens, 0.15)
+			root.visible = false
 
 func _frames(prefix: String) -> Array:  # 8帧为主，坐姿/待机4帧自动兼容
 	var a: Array = []
@@ -1490,6 +1549,7 @@ func _build_characters() -> void:
 	_register_char_lighting(may_spr, Color(0.92, 0.88, 0.84), 1.0, may_blob)  # 阿May同主角光影
 	_build_shower_fx()
 	_build_ambient()
+	_build_life_agents()
 
 # 环境路人：偶发经过的独立实体，密度克制。周期含长等待（低概率），
 # 在摊位/巷口驻足，儿童跟随母亲、推车人带货车、猫贴墙、狗独行小跑。
@@ -1581,6 +1641,7 @@ func _ambient_progress(a: Dictionary, t: float) -> void:
 
 func _update_ambient(t: float) -> void:
 	var street_vis := hero_level == 0 or hero_level == 1
+	var dens := _life_density(fmod(float(p14_clock), 1440.0) / 60.0, false)
 	for ai in ambient.size():
 		var a: Dictionary = ambient[ai]
 		if int(a["leader"]) >= 0:
@@ -1592,7 +1653,10 @@ func _update_ambient(t: float) -> void:
 		else:
 			_ambient_progress(a, t)
 		var spr := a["spr"] as Sprite3D
-		var vis: bool = bool(a["active"]) and street_vis
+		# 作息密度门控: 只在街端切换显隐, 不在画面中间凭空出现/消失
+		if absf(float(a["x"])) > 30.0:
+			a["life_on"] = ai < int(round(float(ambient.size()) * dens))
+		var vis: bool = bool(a["active"]) and street_vis and bool(a.get("life_on", true))
 		spr.visible = vis
 		(a["blob"] as MeshInstance3D).visible = vis
 		var aphase: float = float(a["dist"]) / float(a["stride"])
@@ -1604,10 +1668,92 @@ func _update_ambient(t: float) -> void:
 			float(a["feet"]) + 0.02, float(a["z"]) + 0.05)
 	# 货车跟随推车人（index 2），轻微颠簸
 	var pusher: Dictionary = ambient[2]
-	cart_root.visible = bool(pusher["active"]) and street_vis
+	cart_root.visible = bool(pusher["active"]) and street_vis and bool(pusher.get("life_on", true))
 	cart_root.position = Vector3(float(pusher["x"]) + 1.28,
 		abs(sin(float(pusher["dist"]) * 6.0)) * 0.012, float(pusher["z"]))
 	cart_root.rotation.z = sin(float(pusher["dist"]) * 6.0) * 0.008
+
+# 白天城市生活: 目的性行人(从街端/店门出发 -> 摊位/店门驻足 -> 离开),
+# 活跃数量随作息密度(白天/傍晚多, 夜深少, 雨天少而快步), 上限克制
+const LIFE_TARGETS := [-21.3, -13.6, -6.3, 1.9, 4.35, 8.3, 11.0, 12.9, 16.3, 20.6, 23.2]
+func _build_life_agents() -> void:
+	var kinds := ["amb_woman", "amb_man", "amb_teen", "amb_old",
+		"amb_man", "amb_woman", "amb_teen", "amb_man",
+		"amb_woman", "amb_teen", "amb_man", "amb_old"]
+	for i in kinds.size():
+		var z := -0.85 + float(i % 4) * 0.55
+		var spr := sprite(self, _frames(kinds[i]), Vector3(0, 1.0, z), 0.045,
+			Color(0.96, 0.97, 1.0))
+		_ghost_of(spr)
+		var b := blob(self, Vector3(0, 0.02, z + 0.05), 0.8)
+		_register_char_lighting(spr, Color(0.96, 0.97, 1.0), 0.85, b)
+		life_agents.append({"spr": spr, "blob": b, "z": z,
+			"x": -30.0 + float(i) * 5.5, "tx": LIFE_TARGETS[i % LIFE_TARGETS.size()],
+			"state": "walk", "pause_t": 0.0, "wait": 0.0,
+			"speed": 0.72 + float(i % 3) * 0.14, "dist": float(i) * 3.1,
+			"half_h": 44.0 * 0.045 / 2.0, "stride": 0.105, "dir": 1})
+
+func _update_life_agents(dt: float) -> void:
+	var street_vis := hero_level == 0 or hero_level == 1
+	var hour := fmod(float(p14_clock), 1440.0) / 60.0
+	var dens := _life_density(hour, false)
+	var target := int(round(float(life_agents.size()) * dens))
+	for i in life_agents.size():
+		var a: Dictionary = life_agents[i]
+		var spr := a["spr"] as Sprite3D
+		var blob_mi := a["blob"] as MeshInstance3D
+		if float(a["wait"]) > 0.0:
+			a["wait"] = float(a["wait"]) - dt
+			spr.visible = false
+			blob_mi.visible = false
+			if float(a["wait"]) <= 0.0:
+				if i < target:
+					# 从街端或店门进场, 目标摊位/店门(目的性, 非无目的徘徊)
+					a["x"] = -35.0 if i % 2 == 0 else 35.0
+					a["tx"] = LIFE_TARGETS[rng.randi() % LIFE_TARGETS.size()]
+					a["state"] = "walk"
+				else:
+					a["wait"] = 5.0
+			continue
+		var x := float(a["x"])
+		if i >= target and absf(x - hero_x) > 14.0:
+			a["wait"] = 5.0  # 低密度时段画外行人退场, 不在画面内凭空消失
+			spr.visible = false
+			blob_mi.visible = false
+			continue
+		var tx := float(a["tx"])
+		var paused := false
+		if String(a["state"]) == "pause":
+			paused = true
+			a["pause_t"] = float(a["pause_t"]) - dt
+			if float(a["pause_t"]) <= 0.0:
+				a["state"] = "leave"
+				a["tx"] = -36.0 if x < 0.0 else 36.0
+		else:
+			var dir := 1 if tx > x else -1
+			a["dir"] = dir
+			# 雨天快步(无伞资产, 不做低质替代, 缺口见回报)
+			var spd := float(a["speed"]) * (1.0 + 0.35 * wx_rain_f)
+			var step := minf(spd * dt, absf(tx - x))
+			x += float(dir) * step
+			a["dist"] = float(a["dist"]) + step
+			a["x"] = x
+			if absf(tx - x) < 0.05:
+				if String(a["state"]) == "walk":
+					a["state"] = "pause"
+					a["pause_t"] = rng.randf_range(3.5, 8.0)
+				else:
+					a["wait"] = rng.randf_range(4.0, 14.0) / maxf(dens, 0.15)
+					spr.visible = false
+					blob_mi.visible = false
+					continue
+		var vis: bool = street_vis and not (battle_active and absf(x - BT_ARENA_X) < 9.5)
+		spr.visible = vis
+		blob_mi.visible = vis
+		spr.position = Vector3(x, float(a["half_h"]) - 0.06, a["z"])
+		spr.flip_h = int(a["dir"]) < 0
+		_anim_smooth(spr, 0.0 if paused else float(a["dist"]) / float(a["stride"]))
+		blob_mi.position = Vector3(x, 0.02, float(a["z"]) + 0.06)
 
 func _build_particles() -> void:
 	# 雨
@@ -2052,7 +2198,7 @@ func _sample_char_light(pos: Vector3) -> Array:
 	# 昼夜虚拟光源进同一采样: 室外太阳(晨东昏西, 身后侧逆光给单边轮廓),
 	# 安全屋窗光(白天自然光从窗侧来); 夜晚两者权重0, 现行夜光影不变。
 	# 战斗中 dn 系数已冻结回夜口径, 但太阳权重按 battle_cam 压掉防改坏战斗。
-	var sun_w := dn_day * (1.0 - battle_cam)
+	var sun_w := dn_day * (1.0 - 0.65 * wx_cloud_f) * (1.0 - battle_cam)  # 阴天无强方向轮廓
 	if sun_w > 0.01 and pos.x < 90.0 and pos.y > -1.0:
 		var att_s := sun_w * 0.85 + dn_warm * 0.25 * (1.0 - battle_cam)
 		w_l += att_s * pow(maxf(-dn_side, 0.0), 0.7)
@@ -2064,7 +2210,7 @@ func _sample_char_light(pos: Vector3) -> Array:
 		elif dn_side > 0.05:
 			col_r += dn_sun_col * att_s * 1.6; wsum_r += att_s * 1.6
 	elif dn_day > 0.01 and pos.x >= 99.0 and pos.x < 113.0:
-		var att_w := dn_day * 0.55 + dn_warm * 0.20
+		var att_w := dn_day * 0.55 * (1.0 - 0.55 * wx_cloud_f) + dn_warm * 0.20
 		var win_col := Color(0.78, 0.86, 1.0).lerp(Color(1.0, 0.62, 0.40), dn_warm * 0.55)
 		w_r += att_w * 0.5  # 窗在东/前侧, 轮廓偏右且克制
 		col_acc += win_col * att_w * 1.4
@@ -2222,6 +2368,7 @@ func _set_state(t: float) -> void:
 		dt_state = clampf(absf(t - _prev_set_t), 0.001, 0.10)
 	_prev_set_t = t
 	t_now = t
+	_wx_tick(dt_state)
 	# 震屏必须衰减: 强命中轻震约0.3秒消退, 不常驻抖动
 	cam_shake *= exp(-dt_state * 9.0)
 	if cam_shake < 0.004:
@@ -2342,8 +2489,10 @@ func _set_state(t: float) -> void:
 			if tv_light:
 				tv_light.light_color = sc
 				tv_light.light_energy = 0.55 * flick
-	# NPC 双向走动
-	for n in npcs:
+	# NPC 双向走动(活跃数量随作息密度, 只在街端切换不凭空出现)
+	var ped_dens := _life_density(fmod(float(p14_clock), 1440.0) / 60.0, false)
+	for ni in npcs.size():
+		var n: Dictionary = npcs[ni]
 		var sp: float = n["speed"]
 		var dir: int = n["dir"]
 		var raw := fmod(n["off"] + t * sp * dir, 64.0)
@@ -2355,14 +2504,18 @@ func _set_state(t: float) -> void:
 		if clear > 0.01:
 			x += signf(x - BT_ARENA_X) * clear * 9.0
 		s.position = Vector3(x, n["half_h"] - 0.06, n["z"])
-		var npc_vis := not (battle_active and absf(x - BT_ARENA_X) < 8.5)
+		if absf(x) > 30.0:
+			n["life_on"] = ni < int(round(float(npcs.size()) * ped_dens))
+		var npc_vis := bool(n.get("life_on", true)) \
+			and not (battle_active and absf(x - BT_ARENA_X) < 8.5)
 		s.visible = npc_vis
 		(n["blob"] as MeshInstance3D).visible = npc_vis
 		s.flip_h = dir < 0
 		_anim_smooth(s, nphase)
 		(n["blob"] as MeshInstance3D).position = Vector3(x, 0.02, n["z"] + 0.06)
 	_update_ambient(t)
-	_update_traffic(t)
+	_update_traffic(t, dt_state)
+	_update_life_agents(dt_state)
 	if battle_active:
 		for a in ambient:
 			if absf(float(a["x"]) - BT_ARENA_X) < 9.5:
@@ -2701,6 +2854,8 @@ func _process(delta: float) -> void:
 		_run_officetest()
 	elif officedemo:
 		_run_officedemo(delta)
+	elif statusdemo:
+		_run_statusdemo(delta)
 	elif p21ddemo:
 		_run_p21ddemo(delta)
 	elif weatherdemo:
@@ -4123,10 +4278,118 @@ func _build_audio() -> void:
 	add_child(room_player)
 	_build_audio_s1s2()
 
+# ---------- 天气系统: 晴/阴/雨 x 昼夜, 地面湿润度 ----------
+func _wx_init() -> void:
+	wx_until = p14_clock + 170
+	wx_last_clock = p14_clock
+	if wx_arg != "":
+		_wx_set(wx_arg, true)
+	else:
+		_wx_snap_blends()
+	if wx_wet_arg >= 0.0:
+		ground_wet = clampf(wx_wet_arg, 0.0, 1.0)
+
+func _wx_snap_blends() -> void:
+	wx_rain_f = 1.0 if wx_state == "rain" else 0.0
+	wx_cloud_f = 1.0 if wx_state == "cloudy" else (0.85 if wx_state == "rain" else 0.0)
+
+func _wx_set(state: String, snap := false) -> void:
+	# 开发/验收指定天气; afterrain=雨停后(阴, 地面未干, 无雨幕)
+	if state == "afterrain":
+		wx_state = "cloudy"
+		ground_wet = 0.78
+		if snap:
+			wx_rain_f = 0.0
+			wx_cloud_f = 0.7
+	else:
+		wx_state = state if state in ["clear", "cloudy", "rain"] else "clear"
+		if snap and wx_state == "rain":
+			ground_wet = maxf(ground_wet, 0.92)  # 下雨必然有水坑
+		if snap and wx_state == "clear":
+			ground_wet = minf(ground_wet, 0.04)  # 验收晴天=干路面
+		if snap and wx_state == "cloudy":
+			ground_wet = minf(ground_wet, 0.35)  # 验收阴天=微湿, 非雨后湿透
+		if snap:
+			_wx_snap_blends()
+	wx_until = p14_clock + (240 if wx_state == "clear" else (180 if wx_state == "cloudy" else 150))
+	if not battle_active:
+		battle_weather = wx_state
+
+func _wx_next_state() -> String:
+	var r := rng.randf()
+	match wx_state:
+		"rain":
+			return "cloudy" if r < 0.65 else "clear"
+		"cloudy":
+			return "rain" if r < 0.35 else ("clear" if r < 0.80 else "cloudy")
+		_:
+			return "clear" if r < 0.45 else ("cloudy" if r < 0.85 else "rain")
+
+func _wx_advance(minutes: float) -> void:
+	# 按游戏分钟推进天气演变与湿润度(睡觉/战斗结算跳时同样走这里)
+	var cursor := float(wx_last_clock)
+	var remain := minutes
+	while remain > 0.001:
+		var step := minf(5.0, remain)
+		remain -= step
+		cursor += step
+		if cursor >= float(wx_until):
+			wx_state = _wx_next_state()
+			wx_until = int(cursor) + rng.randi_range(90, 300)
+			if not battle_active:
+				battle_weather = wx_state
+		if wx_state == "rain":
+			# 雨中积水必然出现并增强: 约半小时湿透
+			ground_wet = clampf(ground_wet + (1.0 - ground_wet) \
+				* (1.0 - exp(-step / 28.0)) + step * 0.002, 0.0, 1.0)
+		else:
+			# 雨停后保留逐渐干涸: 白天晴干得快, 阴天/夜晚慢
+			var day := float(_daynight_params_at(int(cursor))["day"])
+			var tau := lerpf(360.0, 150.0, day) * (1.4 if wx_state == "cloudy" else 1.0)
+			ground_wet *= exp(-step / tau)
+			if ground_wet < 0.02:
+				ground_wet = 0.0
+
+func _wx_tick(dt: float) -> void:
+	if wx_last_clock < 0:
+		wx_last_clock = p14_clock
+	var diff := p14_clock - wx_last_clock
+	if diff > 0 and diff <= 2880:
+		_wx_advance(float(diff))
+	wx_last_clock = p14_clock
+	# 雨势/云量平滑过渡(约6秒), 不跳变不频闪
+	var rain_t := 1.0 if wx_state == "rain" else 0.0
+	var cloud_t := 1.0 if wx_state == "cloudy" else (0.85 if wx_state == "rain" else 0.0)
+	wx_rain_f = move_toward(wx_rain_f, rain_t, dt / 6.0)
+	wx_cloud_f = move_toward(wx_cloud_f, cloud_t, dt / 6.0)
+
+func _life_density(hour: float, cars: bool) -> float:
+	# 城市作息密度: 夜深少/清晨渐增/白天与傍晚夜市时段多
+	var keys := [[0.0, 0.22], [5.0, 0.22], [6.5, 0.45], [8.0, 0.85],
+		[9.5, 1.0], [12.0, 1.0], [14.0, 0.92], [17.0, 0.95],
+		[18.5, 1.0], [21.0, 0.95], [22.5, 0.65], [24.0, 0.30]]
+	var d := 0.3
+	for i in keys.size() - 1:
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if hour >= float(a[0]) and hour <= float(b[0]):
+			var k := clampf((hour - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0)
+			k = k * k * (3.0 - 2.0 * k)
+			d = lerpf(float(a[1]), float(b[1]), k)
+			break
+	if cars:
+		d *= 1.0 - 0.15 * wx_rain_f  # 雨天车流略减但仍通行(开灯减速)
+	else:
+		d *= (1.0 - 0.5 * wx_rain_f) * (1.0 - 0.1 * wx_cloud_f)  # 雨天行人明显减少
+	return clampf(d, 0.05, 1.0)
+
 func _daynight_params() -> Dictionary:
+	return _daynight_params_at(p14_clock)
+
+func _daynight_params_at(clock_min: int) -> Dictionary:
 	# 真实世界时钟 -> 昼夜参数: 清晨/白天/黄昏/夜晚平滑过渡(smoothstep插值)
 	# 关键帧 [小时, daylight, warm]: 5:00夜 6:30清晨 8:00白天 16:30白天 18:30黄昏 20:00夜
-	var hour := fmod(float(p14_clock), 1440.0) / 60.0
+	var hour := fmod(float(clock_min), 1440.0) / 60.0
 	var keys := [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [6.5, 0.45, 1.0],
 		[8.0, 1.0, 0.15], [16.5, 1.0, 0.10], [18.5, 0.42, 1.0],
 		[20.0, 0.0, 0.15], [24.0, 0.0, 0.0]]
@@ -4213,13 +4476,20 @@ func _apply_indoor_transition() -> void:
 	dn_day = d
 	dn_warm = w
 	dn_side = float(dn["side"])
+	# 天气光感: 阴=漫射灰光收方向光, 雨=更暗冷+招牌车灯白天点亮一部分
+	var cloud := wx_cloud_f
+	var rainf := wx_rain_f
+	var d_eff := d * (1.0 - 0.38 * cloud) * (1.0 - 0.30 * rainf)
 	# 各类光源昼夜系数: 白天招牌/路灯/摊位灯收光不抢, 黄昏逐步接管, 夜晚=现行值1
-	var sign_f := clampf(lerpf(1.0, 0.08, d) + w * 0.14, 0.0, 1.0)
-	var street_f := clampf(lerpf(1.0, 0.20, d) + w * 0.12, 0.0, 1.0)
-	var lamp_f := clampf(lerpf(1.0, 0.25, d) + w * 0.10, 0.0, 1.0)
-	var terrace_f := clampf(lerpf(1.0, 0.15, d) + w * 0.10, 0.0, 1.0)
-	var city_f := clampf(lerpf(1.0, 0.05, d) + w * 0.08, 0.0, 1.0)
-	var window_f := lerpf(1.0, 2.4, d) + w * 0.5
+	var sign_f := clampf(lerpf(1.0, 0.08, d_eff) + w * 0.14 * (1.0 - cloud), 0.0, 1.0)
+	sign_f = maxf(sign_f, rainf * d * 0.55)  # 白天雨: 招牌点亮
+	sign_f = maxf(sign_f, cloud * d * 0.22)  # 白天阴: 招牌微亮
+	var street_f := clampf(lerpf(1.0, 0.20, d_eff) + w * 0.12 * (1.0 - cloud), 0.0, 1.0)
+	street_f = maxf(street_f, rainf * d * 0.60)  # 白天雨: 路灯点亮
+	var lamp_f := clampf(lerpf(1.0, 0.25, d_eff) + w * 0.10, 0.0, 1.0)
+	var terrace_f := clampf(lerpf(1.0, 0.15, d_eff) + w * 0.10, 0.0, 1.0)
+	var city_f := clampf(lerpf(1.0, 0.05, d_eff) + w * 0.08, 0.0, 1.0)
+	var window_f := lerpf(1.0, 2.4, d_eff) + w * 0.5 * (1.0 - 0.6 * cloud)
 	# 战斗冻结: 街面光源/招牌系数随 bc 回到夜战口径
 	sign_f = lerpf(sign_f, 1.0, bc)
 	street_f = lerpf(street_f, 1.0, bc)
@@ -4240,8 +4510,9 @@ func _apply_indoor_transition() -> void:
 			fac = terrace_f
 		elif kind == "window":
 			fac = window_f
-			li.light_color = (e[3] as Color).lerp(Color(0.78, 0.86, 1.0), d) \
-				.lerp(Color(1.0, 0.62, 0.40), w * 0.55)
+			li.light_color = (e[3] as Color).lerp(Color(0.78, 0.86, 1.0), d_eff) \
+				.lerp(Color(1.0, 0.62, 0.40), w * 0.55 * (1.0 - cloud)) \
+				.lerp(Color(0.58, 0.64, 0.74), cloud * d * 0.5)
 		if battle_light_ids.has(li.get_instance_id()):
 			fac *= lerpf(1.0, 0.68, bc)  # 战斗背景光压暗(原口径)
 		li.light_energy = float(e[1]) * fac
@@ -4254,67 +4525,96 @@ func _apply_indoor_transition() -> void:
 		elif kind2 == "terrace":
 			fac2 = terrace_f
 		elif kind2 == "indoor":
-			fac2 = lerpf(1.0, 0.55, d)
+			fac2 = lerpf(1.0, 0.55, d_eff)
 		if battle_em_ids.has(sm.get_instance_id()):
 			fac2 *= lerpf(1.0, 0.58, bc)  # 战斗招牌压暗(原口径)
 		sm.emission_energy_multiplier = float(e[1]) * fac2
 	for gm in apt_win_glass_mats:  # 安全屋窗玻璃: 白天透天光, 夜晚冷蓝微光
 		var g := gm as StandardMaterial3D
 		g.albedo_color = Color(0.55, 0.75, 0.95, 0.13).lerp(
-			Color(0.82, 0.90, 0.98, 0.22), d).lerp(
-			Color(1.0, 0.70, 0.48, 0.20), w * 0.5)
+			Color(0.82, 0.90, 0.98, 0.22), d_eff).lerp(
+			Color(0.55, 0.62, 0.72, 0.20), cloud * d * 0.6).lerp(
+			Color(1.0, 0.70, 0.48, 0.20), w * 0.5 * (1.0 - cloud))
 	# 日/月方向光: 夜月光冷弱, 清晨黄昏低角度暖光, 白天高角度中性光; 战斗冻结回月光
 	if sun_ref:
 		var sun_col := Color(0.45, 0.58, 0.85).lerp(Color(1.0, 0.95, 0.88), d) \
-			.lerp(Color(1.0, 0.55, 0.30), w * 0.5)
+			.lerp(Color(1.0, 0.55, 0.30), w * 0.5 * (1.0 - cloud)) \
+			.lerp(Color(0.62, 0.68, 0.78), cloud * d * 0.55) \
+			.lerp(Color(0.50, 0.58, 0.70), rainf * d * 0.4)
 		dn_sun_col = sun_col
 		sun_ref.light_color = sun_col.lerp(Color(0.45, 0.58, 0.85), bc)
-		sun_ref.light_energy = lerpf(lerpf(0.38, 1.15, d) + w * 0.20, 0.38, bc)
+		# 晴天方向光强+阴影实; 阴天漫射收方向光/阴影; 雨天再收
+		var sun_day_e := 1.15 * (1.0 - 0.62 * cloud) * (1.0 - 0.25 * rainf)
+		sun_ref.light_energy = lerpf(lerpf(0.38, sun_day_e, d) \
+			+ w * 0.20 * (1.0 - cloud), 0.38, bc)
+		sun_ref.shadow_opacity = clampf(lerpf(
+			lerpf(0.28, 0.62, d) * (1.0 - 0.75 * cloud) * (1.0 - 0.5 * rainf),
+			0.28, bc), 0.05, 0.65)
 		sun_ref.rotation_degrees = Vector3(
 			lerpf(lerpf(-38.0, -58.0, d) + w * 18.0, -38.0, bc),
 			lerpf(dn_side * -35.0, -24.0, bc), 0)
-	if ground_mat:  # 白天积水反射收一档+沥青抬亮(夜压暗系数白天不适用), 战斗回原值
+	if ground_mat:
+		# 地面状态与探索一致进战斗(湿润度不冻结); 战斗只冻结光影口径
+		ground_mat.set_shader_parameter("wetness", ground_wet)
+		var rain_battle := 1.0 if battle_weather == "rain" else 0.0
+		ground_mat.set_shader_parameter("rain_f", lerpf(rainf, rain_battle, bc))
 		ground_mat.set_shader_parameter("refl_strength",
-			lerpf(lerpf(1.1, 0.75, d), 1.1, bc))
+			lerpf(lerpf(1.35, 0.90, d_eff), 1.35, bc) * (0.35 + 0.65 * ground_wet))
 		ground_mat.set_shader_parameter("alb_lift",
-			lerpf(lerpf(1.0, 1.75, d), 1.0, bc))
+			lerpf(lerpf(1.0, 1.75 - 0.30 * cloud - 0.20 * rainf, d), 1.0, bc))
 	if env_ref:
 		# 环境光: 街道夜冷蓝/白天阴天蓝灰/晨昏暖; 室内夜暖压/白天自然窗光中性
-		var amb_street := Color(0.30, 0.38, 0.55).lerp(Color(0.62, 0.70, 0.82), d) \
-			.lerp(Color(0.85, 0.55, 0.38), w * 0.28)
-		var amb_indoor := Color(0.42, 0.30, 0.20).lerp(Color(0.62, 0.64, 0.62), d) \
-			.lerp(Color(0.88, 0.62, 0.42), w * 0.35)
+		var amb_street := Color(0.30, 0.38, 0.55).lerp(Color(0.62, 0.70, 0.82), d_eff) \
+			.lerp(Color(0.85, 0.55, 0.38), w * 0.28 * (1.0 - cloud)) \
+			.lerp(Color(0.52, 0.56, 0.62), cloud * d * 0.55) \
+			.lerp(Color(0.36, 0.42, 0.52), rainf * d * 0.45)
+		var amb_indoor := Color(0.42, 0.30, 0.20).lerp(Color(0.62, 0.64, 0.62), d_eff) \
+			.lerp(Color(0.88, 0.62, 0.42), w * 0.35 * (1.0 - cloud))
 		env_ref.ambient_light_color = amb_street.lerp(amb_indoor, f) \
 			.lerp(Color(0.30, 0.38, 0.55), bc)
 		env_ref.ambient_light_energy = lerpf(
-			lerpf(lerpf(0.52, 1.10, d), lerpf(0.46, 0.68, d), f), 0.52, bc)
-		var bg_street := Color(0.012, 0.02, 0.038).lerp(Color(0.34, 0.44, 0.56), d) \
-			.lerp(Color(0.62, 0.38, 0.30), w * 0.35)
-		var bg_indoor := Color(0.05, 0.035, 0.02).lerp(Color(0.36, 0.38, 0.40), d) \
-			.lerp(Color(0.55, 0.36, 0.26), w * 0.45)
+			lerpf(lerpf(0.52, 1.10 - 0.18 * cloud - 0.22 * rainf, d),
+				lerpf(0.46, 0.68 - 0.10 * cloud, d), f), 0.52, bc)
+		var bg_street := Color(0.012, 0.02, 0.038).lerp(Color(0.34, 0.44, 0.56), d_eff) \
+			.lerp(Color(0.62, 0.38, 0.30), w * 0.35 * (1.0 - cloud)) \
+			.lerp(Color(0.42, 0.46, 0.52), cloud * d * 0.6) \
+			.lerp(Color(0.24, 0.30, 0.38), rainf * d * 0.55)
+		var bg_indoor := Color(0.05, 0.035, 0.02).lerp(Color(0.36, 0.38, 0.40), d_eff) \
+			.lerp(Color(0.55, 0.36, 0.26), w * 0.45 * (1.0 - cloud))
 		env_ref.background_color = bg_street.lerp(bg_indoor, f) \
 			.lerp(Color(0.012, 0.02, 0.038), bc)
 		env_ref.fog_light_color = Color(0.045, 0.07, 0.11) \
-			.lerp(Color(0.42, 0.50, 0.60), d).lerp(Color(0.55, 0.36, 0.28), w * 0.5)
+			.lerp(Color(0.42, 0.50, 0.60), d_eff) \
+			.lerp(Color(0.55, 0.36, 0.28), w * 0.5 * (1.0 - cloud)) \
+			.lerp(Color(0.46, 0.50, 0.56), cloud * d * 0.5)
 		var rain_w := 1.0 if battle_weather == "rain" else 0.0
 		# 雾: 白天散开(雨天仍留湿雾), 室内近无雾, 战斗原口径
 		env_ref.fog_density = lerpf(
-			lerpf(lerpf(0.011, 0.006, d), 0.002, f),
+			lerpf(lerpf(0.011, 0.006, d) + cloud * d * 0.004 + rainf * 0.005,
+				0.002, f),
 			lerpf(0.010, 0.020, rain_w), bc)
 		env_ref.tonemap_exposure = lerpf(
-			lerpf(lerpf(1.12, 0.96, d) + w * 0.02, lerpf(0.96, 1.0, d), f),
+			lerpf(lerpf(1.12, 0.96, d) + w * 0.02 - rainf * d * 0.06,
+				lerpf(0.96, 1.0, d), f),
 			lerpf(0.98, 0.90, rain_w), bc)
-		env_ref.adjustment_saturation = lerpf(lerpf(1.10, 0.94, d) + w * 0.06, 0.78, bc)
-		env_ref.adjustment_contrast = lerpf(lerpf(1.13, 1.04, d), 1.00, bc)
-		env_ref.glow_intensity = lerpf(lerpf(0.44, 0.16, d), 0.20, bc)
-		env_ref.glow_strength = lerpf(lerpf(0.64, 0.30, d), 0.38, bc)
+		env_ref.adjustment_saturation = lerpf(
+			lerpf(1.10, 0.94, d) + w * 0.06 * (1.0 - cloud)
+			- cloud * d * 0.16 - rainf * d * 0.08, 0.78, bc)
+		env_ref.adjustment_contrast = lerpf(
+			lerpf(1.13, 1.04, d) - cloud * d * 0.05, 1.00, bc)
+		env_ref.glow_intensity = lerpf(
+			lerpf(0.44, 0.16, d_eff) + rainf * d * 0.12, 0.20, bc)
+		env_ref.glow_strength = lerpf(
+			lerpf(0.64, 0.30, d_eff) + rainf * d * 0.15, 0.38, bc)
 		if rain_ref:
-			rain_ref.visible = battle_active and battle_weather == "rain" or (not battle_active and f < 0.5)
+			rain_ref.visible = (battle_active and battle_weather == "rain") \
+				or (not battle_active and f < 0.5 and wx_rain_f > 0.04)
 			# 发射器按4米量化跟随 + amount只在变化时写: 每帧改amount会重置粒子,
 			# 每帧跟相机x会让雨丝整体横跳, 两者都是满屏闪烁源
 			var rx := cam.position.x if cam else BT_ARENA_X
 			rain_ref.position.x = floorf(rx / 4.0) * 4.0 + 2.0
-			var want_amt := 900 if (battle_active and battle_weather == "rain") else 420
+			var want_amt := 900 if (battle_active and battle_weather == "rain") \
+				else clampi(int(round(420.0 * wx_rain_f / 70.0)) * 70, 70, 420)
 			if rain_ref.amount != want_amt:
 				rain_ref.amount = want_amt
 	if safe_front_mat:
@@ -8090,7 +8390,10 @@ func _p14_save() -> void:
 	cfg.set_value("p14", "blood_cleaned", blood_cleaned)
 	cfg.set_value("p14", "may_debt", may_debt)
 	cfg.set_value("p14", "battle_done", battle_done)
-	cfg.set_value("p14", "version", 26)
+	cfg.set_value("p14", "wx_state", wx_state)
+	cfg.set_value("p14", "wx_until", wx_until)
+	cfg.set_value("p14", "ground_wet", ground_wet)
+	cfg.set_value("p14", "version", 27)
 	cfg.save("user://nightingale_p14.cfg")
 	_refresh_load_btn()
 
@@ -8125,6 +8428,14 @@ func _p14_load() -> bool:
 	blood_cleaned = bool(cfg.get_value("p14", "blood_cleaned", false))
 	may_debt = int(cfg.get_value("p14", "may_debt", 0))
 	battle_done = bool(cfg.get_value("p14", "battle_done", false))
+	wx_state = String(cfg.get_value("p14", "wx_state", "rain"))
+	if wx_state not in ["clear", "cloudy", "rain"]:
+		wx_state = "rain"
+	wx_until = int(cfg.get_value("p14", "wx_until", p14_clock + 170))
+	ground_wet = clampf(float(cfg.get_value("p14", "ground_wet", 1.0)), 0.0, 1.0)
+	_wx_snap_blends()
+	wx_last_clock = p14_clock
+	battle_weather = wx_state
 	# 跳过开场，直接恢复突袭后状态
 	opening = false
 	opening_phase = 17
@@ -9091,7 +9402,7 @@ func _toggle_battle_test(sc: String) -> void:
 func _start_battle() -> void:
 	_start_group_battle("1v1")
 
-func _start_group_battle(sc: String, w := "rain", boss := false,
+func _start_group_battle(sc: String, w := "", boss := false,
 		arena_x := BT_ARENA_X, arena_y := 0.0, context := "street") -> void:
 	# P2 入口（剧情默认1V1；单对多1V2/1V3；多对多暂停，队友不参战）
 	# P2-2: context=office 时在办公楼当前楼层原地开打, 战后回原位
@@ -9149,7 +9460,13 @@ func _start_group_battle(sc: String, w := "rain", boss := false,
 	group_battle.arena_x = bt_arena_x
 	group_battle.arena_y = bt_arena_y
 	group_battle.arena_indoor = context == "office"
-	group_battle.start(sc, p14_hp, stam, w, boss)
+	# 入战继承世界天气与地面湿润度(干路面不自动变雨夜湿地);
+	# 显式指定天气为验收覆盖, 雨=湿透, 晴/阴保留当前湿润度(雨后未干)
+	var bw := wx_state if w == "" else w
+	var bwet := ground_wet
+	if w == "rain":
+		bwet = maxf(ground_wet, 0.92)
+	group_battle.start(sc, p14_hp, stam, bw, boss, bwet)
 	if audio_unlocked and bt_music:
 		bt_music.volume_db = -13.0
 		bt_music.play()
@@ -10095,6 +10412,7 @@ func _run_p2fixtest() -> void:
 		and p14_hp == 50.0 and _damage_floor(12.0, 6.0, 20.0) == 12.0,
 		"low12->%.0f mid50->%.0f bandaged50->%.0f" % [bleed_low, bleed_mid, p14_hp])
 	# 12 昼夜: 四阶段参数/招牌与室内灯白天收光/窗光白天强/睡觉推进/存读档时钟
+	_wx_set("clear", true)
 	var dn_at := func(clock_min: int) -> Dictionary:
 		p14_clock = clock_min
 		_apply_indoor_transition()
@@ -10126,16 +10444,76 @@ func _run_p2fixtest() -> void:
 			float(noon["sign"]), float(noon["lamp"]), float(noon["win"]),
 			float(dusk["warm"]), float(night["sign"]),
 			dn_lights.size(), dn_emissives.size()])
-	# 10 存读档: 战败结算已存档, 读回一致
+	# 13 天气/湿润度: 雨中升/雨停保留渐干/晴天久干
+	p14_clock = 720; wx_last_clock = 720
+	_wx_set("rain", true); ground_wet = 0.2; wx_until = p14_clock + 10000
+	_wx_advance(60.0); wx_last_clock = p14_clock
+	var wet_rain := ground_wet
+	_wx_set("cloudy"); wx_until = p14_clock + 10000
+	_wx_advance(120.0); wx_last_clock = p14_clock
+	var wet_after := ground_wet
+	_wx_set("clear"); wx_until = p14_clock + 10000
+	_wx_advance(600.0); wx_last_clock = p14_clock
+	check.call("13-weather-wetness", wet_rain > 0.75 and wet_after < wet_rain
+		and wet_after > 0.05 and ground_wet < 0.05,
+		"rain60=%.2f after120=%.2f clear600=%.2f" % [wet_rain, wet_after, ground_wet])
+	# 14 天气光感: 白天晴方向光强/阴漫射收光雾增/雨招牌点亮雨幕
+	p14_clock = 720
+	_wx_set("clear", true); _apply_indoor_transition()
+	var sun_clear := sun_ref.light_energy; var sign_clear := dn_sign_f
+	var fog_clear := env_ref.fog_density; var shadow_clear := sun_ref.shadow_opacity
+	_wx_set("cloudy", true); _apply_indoor_transition()
+	var sun_cloud := sun_ref.light_energy; var fog_cloud := env_ref.fog_density
+	var shadow_cloud := sun_ref.shadow_opacity
+	_wx_set("rain", true); _apply_indoor_transition()
+	var sign_rain := dn_sign_f; var rain_vis := rain_ref.visible
+	_wx_set("clear", true); _apply_indoor_transition()
+	check.call("14-weather-light", sun_clear > sun_cloud * 1.6
+		and shadow_clear > shadow_cloud * 2.0 and fog_cloud > fog_clear
+		and sign_rain > sign_clear * 2.0 and rain_vis,
+		"sun clear=%.2f cloud=%.2f shadow %.2f->%.2f fog %.3f->%.3f sign %.2f->%.2f rainvis=%s" % [
+			sun_clear, sun_cloud, shadow_clear, shadow_cloud, fog_clear, fog_cloud,
+			sign_clear, sign_rain, rain_vis])
+	# 15 作息密度: 白天人车多/夜深少/雨天行人少
+	_wx_set("clear", true)
+	var dens_noon := _life_density(12.0, false)
+	var dens_night := _life_density(3.0, false)
+	var dens_car_noon := _life_density(12.0, true)
+	_wx_set("rain", true)
+	var dens_rain_noon := _life_density(12.0, false)
+	_wx_set("clear", true)
+	check.call("15-life-density", dens_noon > 0.9 and dens_night < 0.35
+		and dens_car_noon > 0.9 and dens_rain_noon < dens_noon * 0.65,
+		"noon=%.2f night=%.2f car=%.2f rain_noon=%.2f" % [
+			dens_noon, dens_night, dens_car_noon, dens_rain_noon])
+	# 16 战斗干路面无湿滑/雨后未干仍滑/雨中积水最滑
+	gb.start("1v1", 80.0, 100.0, "clear", false, 0.0)
+	gb.units[0]["x"] = -1.15; gb.units[0]["z"] = 0.0
+	var dry_move: float = gb.move_speed_mult(gb.units[0])
+	var dry_puddle_vis: bool = (gb.puddles[0]["node"] as MeshInstance3D).visible
+	gb.set_weather("clear", false, 1.0)
+	var after_move: float = gb.move_speed_mult(gb.units[0])
+	gb.set_weather("rain", false, 1.0)
+	var rain_puddle_move: float = gb.move_speed_mult(gb.units[0])
+	gb.stop()
+	check.call("16-battle-wetness", absf(dry_move - 1.0) < 0.01 and not dry_puddle_vis
+		and after_move < 0.95 and rain_puddle_move < after_move,
+		"dry=%.2f after=%.2f rain=%.2f puddlevis=%s" % [
+			dry_move, after_move, rain_puddle_move, dry_puddle_vis])
+	# 10 存读档: 战败结算已存档, 读回一致(含天气/湿润度)
 	p14_hp = 12.0; p14_money = 80; p14_clock = 2025; p14_done = true
+	_wx_set("cloudy", true); ground_wet = 0.66
 	_p14_save()
 	p14_hp = 99.0; p14_money = 999; p14_clock = 1; p14_done = false
+	_wx_set("clear", true); ground_wet = 0.0
 	var loaded := _p14_load()
 	check.call("10-save-load", loaded and absf(p14_hp - 12.0) < 0.01
-		and p14_money == 80 and p14_clock == 2025 and p14_done,
-		"hp=%.0f money=%d clock=%d done=%s" % [p14_hp, p14_money, p14_clock, p14_done])
+		and p14_money == 80 and p14_clock == 2025 and p14_done
+		and wx_state == "cloudy" and absf(ground_wet - 0.66) < 0.01,
+		"hp=%.0f money=%d clock=%d done=%s wx=%s wet=%.2f" % [
+			p14_hp, p14_money, p14_clock, p14_done, wx_state, ground_wet])
 	DirAccess.remove_absolute("user://nightingale_p14.cfg")
-	print("P2FIXTEST ", "PASS 13 checks" if fails == 0 else "FAIL %d" % fails)
+	print("P2FIXTEST ", "PASS 17 checks" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
 
 func _run_grouptest() -> void:
@@ -10255,6 +10633,13 @@ func _run_grouptest() -> void:
 		" sight=", clear_sight, "->", rain_sight, " parry=", rain_parry)
 	if not (rain_move < clear_move and puddle_move < rain_move and rain_sight < clear_sight and rain_parry < 0.72):
 		fails += 1; print("FAIL weather-rules")
+	# 干路面: 无积水湿滑(湿润度联动)
+	group_battle.set_weather("clear", false, 0.0)
+	var dry_move2: float = group_battle.move_speed_mult(group_battle.units[0])
+	print("WEATHER-DRY dry_move=", dry_move2)
+	if absf(dry_move2 - 1.0) > 0.01:
+		fails += 1; print("FAIL weather-dry")
+	group_battle.set_weather("rain", false, 1.0)
 	group_battle.units[1]["balance"] = 10.0
 	group_battle._lose_balance(group_battle.units[1], 20.0, "test")
 	if int(group_battle.stats["slips"]) <= 0 or group_battle.units[1]["state"] != "guardbreak":
@@ -10444,6 +10829,31 @@ func _run_p2demo(delta: float) -> void:
 		print("P2DEMO DONE fx=", group_battle.fx_enabled, " stats=", group_battle.stats, " sfx=", combat_played)
 		get_tree().quit()
 
+
+func _run_statusdemo(delta: float) -> void:
+	# 战斗状态条可读性验收: 敌我双区块/标签数值/应急小格, 决策画面截图
+	if statusdemo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		p14_hp = 72.0
+		_start_group_battle("1v1")
+		var pu: Dictionary = group_battle.units[0]
+		var eu: Dictionary = group_battle.units[1]
+		pu["stam"] = 64.0; pu["posture"] = 58.0; pu["reserve"] = 2; pu["balance"] = 82.0
+		eu["hp"] = 52.0; eu["stam"] = 80.0; eu["posture"] = 44.0; eu["balance"] = 76.0
+		group_battle.log_line = "决策 · 七牌排入4时间槽, 留空槽换应急次数"
+		group_battle._refresh_ui()
+		statusdemo_stage = 1
+		statusdemo_t = 0.0
+		return
+	statusdemo_t += delta
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	if statusdemo_t >= 1.4:
+		get_viewport().get_texture().get_image().save_png("res://battle-status-bars.png")
+		print("STATUSDEMO DONE")
+		get_tree().quit()
 
 func _run_p21ddemo(delta: float) -> void:
 	# 战斗简化验收: 七牌/4时间槽(重斩2槽)/远距自动接近占时/闪避拉开/留空槽/撤退

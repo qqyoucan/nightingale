@@ -113,23 +113,47 @@ class Poster:
 				if prog > 0.0:
 					draw_rect(Rect2(0, size.y - 2, size.x * clampf(prog, 0.0, 1.0), 2), acid)
 			"status":
-				_poly(_slant(8.0), Color(0.01, 0.01, 0.015, 0.78))
-				var y := 15.0
-				for u in cells:
-					var foe: bool = int(u["side"]) == 1
-					_txt(String(u["name"]), Vector2(10, y), 11,
-						Color(0.98, 0.55, 0.48) if foe else bone)
-					var bx := 74.0; var bw := size.x - bx - 10.0
-					draw_rect(Rect2(bx, y - 8, bw, 5), Color(0.16, 0.16, 0.17))
-					draw_rect(Rect2(bx, y - 8, bw * clampf(float(u["hp"]) / maxf(float(u["maxhp"]), 1.0), 0, 1), 5),
-						Color(0.72, 0.16, 0.12) if foe else acid)
-					draw_rect(Rect2(bx, y - 1, bw, 3), Color(0.16, 0.16, 0.17))
-					draw_rect(Rect2(bx, y - 1, bw * clampf(float(u["posture"]) / 100.0, 0, 1), 3), bone)
-					if not foe:
-						draw_rect(Rect2(bx, y + 4, bw, 3), Color(0.16, 0.16, 0.17))
-						draw_rect(Rect2(bx, y + 4, bw * clampf(float(u["reserve"]) / 4.0, 0, 1), 3),
-							Color(0.35, 0.85, 0.95))
-					y += 17.0
+				# 敌我双区块(Hao 看不懂三条细线): 每条中文标签+数值, 条加粗;
+				# 生命绿/红, 体力橙, 架势骨白; 应急次数独立小格, 平衡小字
+				var foe_blk := title == "enemy"
+				_poly(_slant(8.0), Color(0.01, 0.01, 0.015, 0.88))
+				draw_rect(Rect2(0, 4, 4, size.y - 8),
+					Color(0.80, 0.22, 0.16) if foe_blk else Color(0.42, 0.98, 0.72))
+				if cells.is_empty():
+					_txt("—", Vector2(12, 20), 12, bone)
+				else:
+					var u: Dictionary = cells[0]
+					_txt(String(u["name"]), Vector2(10, 16), 13,
+						Color(0.98, 0.55, 0.48) if foe_blk else bone)
+					_txt("平衡 %d" % int(u["balance"]), Vector2(size.x - 62, 15), 10,
+						Color(0.72, 0.74, 0.72), HORIZONTAL_ALIGNMENT_RIGHT, 52)
+					var rows := [
+						["生命", float(u["hp"]), maxf(float(u["maxhp"]), 1.0),
+							Color(0.80, 0.22, 0.16) if foe_blk else Color(0.42, 0.98, 0.72)],
+						["体力", float(u["stam"]), 100.0, Color(0.98, 0.62, 0.18)],
+						["架势", float(u["posture"]), 100.0, bone]]
+					var ry := 21.0
+					for r in rows:
+						_txt(String(r[0]), Vector2(10, ry + 8), 11, bone)
+						var bx := 42.0
+						var bw := size.x - bx - 54.0
+						draw_rect(Rect2(bx, ry, bw, 8), Color(0.16, 0.16, 0.17))
+						draw_rect(Rect2(bx, ry, bw * clampf(float(r[1]) / float(r[2]), 0, 1), 8), r[3])
+						draw_rect(Rect2(bx, ry, bw, 8), Color(0.55, 0.55, 0.52, 0.55), false, 1.0)
+						_txt("%d/%d" % [int(round(float(r[1]))), int(round(float(r[2])))],
+							Vector2(bx + bw + 4, ry + 8), 11, bone,
+							HORIZONTAL_ALIGNMENT_RIGHT, 44)
+						ry += 12.0
+					if not foe_blk:
+						_txt("应急", Vector2(10, ry + 9), 11, Color(0.35, 0.85, 0.95))
+						for i in 4:
+							var filled := i < int(u["reserve"])
+							draw_rect(Rect2(42 + i * 18, ry + 1, 14, 9),
+								Color(0.35, 0.85, 0.95) if filled else Color(0.16, 0.16, 0.17))
+							draw_rect(Rect2(42 + i * 18, ry + 1, 14, 9),
+								Color(0.55, 0.55, 0.52, 0.55), false, 1.0)
+						_txt("×%d 预留槽" % int(u["reserve"]), Vector2(118, ry + 9), 10,
+							Color(0.72, 0.74, 0.72))
 			"subtitle":
 				_poly(_slant(10.0), Color(0, 0, 0, 0.78))
 				var fs := 11
@@ -225,6 +249,7 @@ var btn_execute: Button
 var cards: Array = []        # P2-1D 扇形招式牌 {node,act,base_pos,base_rot,idx}
 var timeline_ui: Poster
 var status_ui: Poster
+var enemy_status_ui: Poster
 var subtitle_ui: Poster
 var situation_ui: Poster
 var hover_act := ""
@@ -247,7 +272,8 @@ var stats := {"hits": 0, "parries": 0, "rolls": 0, "downs": 0, "getups": 0, "con
 var battle_rim_light: OmniLight3D  # 入战侧逆光: 场景侧后方店铺/霓虹方向的真实光源
 var rim_light_t := 0.0
 # P2-1C 天气与局势牌：晴夜/雨夜，湿滑/视线/失衡敌我同规则
-var weather := "rain"          # clear=晴夜 rain=雨夜
+var weather := "rain"          # clear=晴 cloudy=阴 rain=雨 (与昼夜正交, 入战继承世界天气)
+var wetness := 1.0             # 地面湿润度(入战继承探索): 干=无积水无湿滑, 雨后未干仍滑
 var gust_t := 0.0              # 阵风剩余时间（视线进一步受阻）
 var lightning_t := 0.0         # 雷电照亮剩余时间（短暂恢复视线）
 var next_gust := 7.0
@@ -430,7 +456,9 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 		"approach_t": 0.0, "base_dur": 0.0, "strike_at": -1.0,
 	}
 
-func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss := false) -> void:
+func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss := false, wet := -1.0) -> void:
+	if wet >= 0.0:
+		wetness = clampf(wet, 0.0, 1.0)
 	no_escape = boss
 	stop()
 	scenario = sc
@@ -510,28 +538,40 @@ func stop() -> void:
 
 # ---------- P2-1C 天气 / 局势牌 ----------
 func weather_name() -> String:
-	return "雨夜" if weather == "rain" else "晴夜"
+	return "雨" if weather == "rain" else ("陰" if weather == "cloudy" else "晴")
 
-func set_weather(w: String, announce := false) -> void:
-	weather = "rain" if w == "rain" else "clear"
-	if weather == "clear":
+func set_weather(w: String, announce := false, wet := -1.0) -> void:
+	weather = w if w in ["clear", "cloudy", "rain"] else "clear"
+	if wet >= 0.0:
+		wetness = clampf(wet, 0.0, 1.0)
+	if weather != "rain":
 		gust_t = 0.0
 	for pd in puddles:
-		(pd["node"] as MeshInstance3D).visible = active and not arena_indoor
+		# 积水显隐/大小随湿润度: 干路面完全消失, 雨后未干保留缩小
+		var node := pd["node"] as MeshInstance3D
+		node.visible = active and not arena_indoor and wetness > 0.12
+		var sc := 0.55 + 0.45 * wetness
+		node.scale = Vector3(sc, 1.0, 0.55 * sc)
 		var m := pd["mat"] as StandardMaterial3D
-		m.albedo_color.a = 0.55 if weather == "rain" else 0.24
+		m.albedo_color.a = (0.55 if weather == "rain" else 0.24) \
+			* clampf(wetness * 1.15, 0.0, 1.0)
 	if weather_btn:
-		weather_btn.text = "天氣：" + weather_name()
+		weather_btn.title = "天氣：" + weather_name()
+		weather_btn.queue_redraw()
 	if main and "battle_weather" in main:
 		main.battle_weather = weather
 	if announce and active:
 		if weather == "rain":
-			show_card("雨夜", "地面濕滑：移動變慢，重招/側閃耗平衡；視線受阻，招架窗縮短。敵我同規。", "局勢牌 · 決策提示", Color(0.95, 0.72, 0.12))
+			show_card("雨天", "地面濕滑：移動變慢，重招/側閃耗平衡；視線受阻，招架窗縮短。敵我同規。", "局勢牌 · 決策提示", Color(0.95, 0.72, 0.12))
+		elif weather == "cloudy":
+			show_card("陰天", "漫射灰光，無雨幕；地面濕潤度決定積水與濕滑。", "局勢牌 · 決策提示", Color(0.62, 0.68, 0.78))
 		else:
-			show_card("晴夜", "無雨：移速、視線與平衡恢復正常；積水仍在，踩入仍會打滑。", "局勢牌 · 決策提示", Color(0.35, 0.85, 0.72))
+			show_card("晴天", "無雨：移速、視線與平衡恢復正常；雨後積水未乾時踩入仍會打滑。", "局勢牌 · 決策提示", Color(0.35, 0.85, 0.72))
 
 func toggle_weather() -> void:
-	set_weather("clear" if weather == "rain" else "rain", true)
+	# 开发验收切换: 晴->陰->雨 循环; 切雨地面迅速湿透, 切晴保留湿润度(雨后未干)
+	var nxt := "cloudy" if weather == "clear" else ("rain" if weather == "cloudy" else "clear")
+	set_weather(nxt, true, maxf(wetness, 0.92) if nxt == "rain" else -1.0)
 	log_line = "天氣切換：" + weather_name()
 	_refresh_ui()
 
@@ -583,8 +623,8 @@ func _build_puddles() -> void:
 			"base": mi.position})
 
 func _in_puddle(u: Dictionary) -> bool:
-	if arena_indoor:
-		return false  # 室内无积水湿滑
+	if arena_indoor or wetness <= 0.15:
+		return false  # 室内无积水; 干路面无积水湿滑
 	for pd in puddles:
 		if absf(float(u["z"]) - float(pd["z"])) <= 0.52 and absf(float(u["x"]) - float(pd["x"])) <= float(pd["r"]):
 			return true
@@ -594,7 +634,8 @@ func move_speed_mult(u: Dictionary) -> float:
 	# 濕滑：雨夜整體變慢，積水區再慢一檔；敵我同一函數
 	var m := 0.84 if weather == "rain" else 1.0
 	if _in_puddle(u):
-		m *= 0.78 if weather == "rain" else 0.90
+		m *= lerpf(1.0, 0.78 if weather == "rain" else 0.90,
+			clampf(wetness * 1.2, 0.0, 1.0))
 	return m
 
 func sight_mult() -> float:
@@ -635,8 +676,8 @@ func _lose_balance(u: Dictionary, amt: float, why: String) -> bool:
 	_spawn_burst_at(Vector3(arena_x + float(u["x"]), arena_y + 0.12, float(u["z"]) + 0.15),
 		Color(0.55, 0.68, 0.85), 12, 1.3, Vector3(-float(u["facing"]) * 0.7, 0.8, 0.2))
 	main._combat_sfx("cloth", -18.0)
-	main._combat_sfx("footstep_wet" if weather == "rain" else "footstep_stone", -16.0)
-	if weather == "rain" or _in_puddle(u):
+	main._combat_sfx("footstep_wet" if _in_puddle(u) else "footstep_stone", -16.0)
+	if _in_puddle(u):
 		show_card("濕滑路面", "%s 在積水上失衡滑倒（%s）。避開積水區、少連用重招與側閃。" % [u["name"], why],
 			"局勢牌 · 交鋒觸發", Color(0.95, 0.72, 0.12))
 	else:
@@ -1056,9 +1097,9 @@ func _begin_action(u: Dictionary, act: String, target_id: int) -> bool:
 			u["move_tx"] = clampf(u["x"] - u["facing"] * 1.30, -3.3, 3.3)
 			main._combat_sfx("dodge_whoosh", -14.0)
 			main._combat_sfx("cloth", -20.0)
-			# 脚下尘土/积水溅起（湿地夜市：灰蓝水尘，非魔法粒子）
+			# 脚下尘土/积水溅起: 有积水才溅水, 干路面是尘土
 			_spawn_burst_at(Vector3(arena_x + u["x"], arena_y + 0.10, u["z"] + 0.15),
-				Color(0.45, 0.52, 0.60), 7, 0.9,
+				Color(0.45, 0.52, 0.60) if wetness > 0.3 else Color(0.55, 0.48, 0.38), 7, 0.9,
 				Vector3(-u["facing"] * 0.8, 0.55, 0.2))
 	# 平衡消耗在動作結束結算：重招/側閃最耗，雨夜與積水放大（敵我同規）
 	var bal_cost: float = float({"slash": 4.0, "thrust": 7.0, "heavy": 13.0, "counter": 6.0,
@@ -1066,7 +1107,7 @@ func _begin_action(u: Dictionary, act: String, target_id: int) -> bool:
 	if weather == "rain":
 		bal_cost *= 1.35
 	if _in_puddle(u):
-		bal_cost *= 1.35
+		bal_cost *= lerpf(1.0, 1.35, clampf(wetness * 1.2, 0.0, 1.0))
 	u["pending_balance"] = bal_cost
 	u["swing_sfx_done"] = float(u["approach_t"]) <= 0.0
 	if act in ["slash", "thrust", "heavy", "counter"] and float(u["approach_t"]) <= 0.0:
@@ -1360,7 +1401,7 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 	# 脚步着地: 步态相位跨整数触发, 雨夜湿地少量叠加; 永远弱于碰撞
 	if int(u["move_phase"]) != int(phase_before) and moved > 0.001 and not u["down"]:
 		main._combat_sfx("footstep_stone", -21.0)
-		if weather == "rain" and rng.randf() < 0.45:
+		if _in_puddle(u) and rng.randf() < 0.45:
 			main._combat_sfx("footstep_wet", -24.0)
 	u["prev_x"] = u["x"]
 	u["prev_z"] = u["z"]
@@ -1457,7 +1498,7 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 		if strike_at >= 0.0 and not u["struck"] and u["act_t"] >= strike_at:
 			u["struck"] = true
 			_strike(u)
-	if u["state"] == "act" and weather == "rain" and _in_puddle(u):
+	if u["state"] == "act" and _in_puddle(u):  # 雨后未干踩水同样溅起
 		u["splash_t"] = float(u["splash_t"]) - dt
 		if float(u["splash_t"]) <= 0.0:
 			u["splash_t"] = 0.22
@@ -2050,15 +2091,20 @@ func _build_ui() -> void:
 	for l in [ui_top, ui_timeline, ui_log]:
 		l.visible = false  # 状态改海报条/字幕行呈现
 	# 多人状态海报条（左上，薄条不抢画面）
-	status_ui = _mk_poster("status", Vector2(8, 48), Vector2(252, 62), ui)
+	# 敌我双区块: Hao 左上, 当前敌人其下留间隔(不叠一起, 不遮右上局势牌)
+	status_ui = _mk_poster("status", Vector2(8, 50), Vector2(252, 77), ui)
+	status_ui.title = "player"
 	status_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	enemy_status_ui = _mk_poster("status", Vector2(8, 135), Vector2(252, 61), ui)
+	enemy_status_ui.title = "enemy"
+	enemy_status_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 天气切换小牌（右上常驻验收）
 	var wb := _mk_poster("chip", Vector2(662, 8), Vector2(98, 24), ui)
-	wb.title = "天氣：雨夜"
+	wb.title = "天氣：雨"
 	wb.accent = Color(0.42, 0.98, 0.72)
 	wb.pressed.connect(func() -> void:
 		toggle_weather()
-		wb.title = "天氣：雨夜" if weather == "rain" else "天氣：晴夜"
+		wb.title = "天氣：" + weather_name()
 		wb.queue_redraw())
 	weather_btn = wb
 	menu_root = Control.new()
@@ -2211,16 +2257,22 @@ func _refresh_ui() -> void:
 	ui_log.text = log_line
 	# P2-1D 海报界面数据
 	if status_ui:
-		var vis_units: Array = []
-		for u in units:
-			if u.get("waiting", false):
-				continue
-			if u.get("dead", false) and int(u["id"]) != gauntlet_current:
-				continue
-			vis_units.append(u)
-		status_ui.cells = vis_units
-		status_ui.size.y = 14.0 + vis_units.size() * 17.0
+		var p_unit := player()
+		status_ui.cells = [p_unit] if not p_unit.is_empty() else []
 		status_ui.queue_redraw()
+	if enemy_status_ui:
+		var foe_unit: Dictionary = {}
+		if player_target >= 0 and player_target < units.size() \
+				and not units[player_target].get("waiting", false):
+			foe_unit = units[player_target]
+		else:
+			for u in units:
+				if int(u["side"]) == 1 and not u.get("waiting", false):
+					foe_unit = u
+					break
+		enemy_status_ui.cells = [foe_unit] if not foe_unit.is_empty() else []
+		enemy_status_ui.visible = not foe_unit.is_empty()
+		enemy_status_ui.queue_redraw()
 	if subtitle_ui:
 		subtitle_ui.title = log_line
 		subtitle_ui.queue_redraw()

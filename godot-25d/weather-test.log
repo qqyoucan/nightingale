@@ -1,0 +1,27 @@
+P2FIX 01-zero-stamina PASS queue=1 stam=20 log=体力不足：「斩击」需11，预估已排11/剩余20——撤牌或调息
+P2FIX 02-reserve-slots PASS full=0 reserved=3 after=2 stam=96
+P2FIX 03-stun-no-override PASS reserve=3
+P2FIX 04-down-vs-dead PASS temp_win_blocked=true dead_win=true player_temp_result=''
+P2FIX 05-end-no-damage PASS result=win player_hp=80
+P2FIX 06-low-hp-entry PASS entry_hp=12 maxhp=100
+P2FIX 07a-escape-wounded PASS hp=7 money=100 clock=1010
+P2FIX 07b-escape-consistency PASS boss_blocked=true exec_blocked=true formal_left=true dev=true
+P2FIX 08-lose-settlement PASS hp=12 money=80 clock=2025
+P2FIX 09-clock-after-done PASS clock=1060 hunger=40 fatigue=57 hp=44
+P2FIX 11-bleed-no-heal PASS low12->12 mid50->49 bandaged50->50
+P2FIX 12-daynight PASS dawn d=0.45 w=1.00 noon d=1.00 sign=0.10 lamp=0.26 win=2.46 dusk w=1.00 night sign=1.00 lights=58 emis=828
+P2FIX 13-weather-wetness PASS rain60=0.96 after120=0.54 clear600=0.03
+P2FIX 14-weather-light PASS sun clear=1.18 cloud=0.44 shadow 0.62->0.16 fog 0.006->0.010 sign 0.10->0.57 rainvis=true
+P2FIX 15-life-density PASS noon=1.00 night=0.22 car=1.00 rain_noon=0.46
+P2FIX 16-battle-wetness PASS dry=1.00 after=0.90 rain=0.66 puddlevis=false
+P2FIX 10-save-load PASS hp=12 money=80 clock=2025 done=true wx=cloudy wet=0.66
+P2FIXTEST PASS 17 checks
+WEATHER clear_move=1.0 rain_move=0.84 puddle_move=0.6552 sight=1.0->0.9 parry=0.58
+WEATHER-DRY dry_move=1.0
+GAUNTLET hidden=true no_dmg=true temp_no_swap=true enter2=true arrive2=true arrive3=true result=win player_hp=37.0
+GROUPTEST PASS gauntlet1v1-1v2-1v3-pixel4actions-7cards-4slots-approach-escape-weather
+CLICKTEST PASS click-move + two-stage dots + proximity/zoom/clue
+OPENINGTEST PASS single(eat12->terrace7->smoke8->hug9->shooting->drag->death8, no deleted phases)
+P14TEST PASS search-bandage-cook-eat-call-meet-trade-corpse-blood-sleep-save
+APTTEST PASS 16/16 dots + walkthrough + doors
+LOOPTEST PASS
