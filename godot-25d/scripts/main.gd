@@ -1,0 +1,10620 @@
+extends Node3D
+## 《夜莺》2.5D 单屏技术样板（2026-12-23 技术路线修正）
+## 真实3D环境 + 像素化材质 + 2D剪影角色 + 长焦电影镜头。
+## 反射：镜像相机真实平面反射（地面 shader 投影采样）。
+## 景深：前景层单独 SubViewport 渲染 + 模糊合成；远景雾做空气透视。
+## 层：1=世界 2=前景(失焦) 4=地面(反射相机排除)
+
+const L_WORLD := 1
+const L_FG := 2
+const L_GROUND := 4
+const VIEW := Vector2i(768, 329)
+const CAM_H := 2.224  # Hao 18:25 锁定俯角2.5°：1.35+20*tan(2.5°)，构图再上移一点点(frustum_offset)
+const CAM_Z := 20.0
+const CAM_LOOK_Y := 1.35
+
+var tex := {}
+var cam: Camera3D
+var fg_cam: Camera3D
+var refl_cam: Camera3D
+var ground_mat: ShaderMaterial
+var fg_vp_ref: SubViewport
+var refl_vp_ref: SubViewport
+var hero: Sprite3D
+var hero_blob: MeshInstance3D
+var npcs: Array = []
+var ambient: Array = []  # 环境路人：男女老少/儿童/推车/狗/猫，偶发经过
+var cart_root: Node3D
+var ambientdemo := false
+var traffic: Array = []  # 中远景停泊+双向通行车辆（假光池，无实时反射）
+var trafficdemo := false
+var skylinedemo := false
+var far_root: Node3D
+var far_train: Node3D
+const SKYLINE_T0 := 300.0
+const TRAFFIC_T0 := 200.0
+const AMBIENT_T0 := 100.0  # 演示窗 t∈[100,120]：母子/推车/狗/猫各一类经过
+var fg_walker: Sprite3D
+var neon_light: OmniLight3D
+var neon_mat: StandardMaterial3D
+var tv_mats: Array = []
+var demo := false
+var demo_frame := 0
+var shot_name := ""
+var apt_shot := -1.0  # --aptshot=<公寓局部x> 与--shot配合拍公寓机位
+var shot_frame := 0
+var hero_fixed := -4.3
+var fixed_t := 7.5
+var old_cam := false
+var pitch_override := -1.0
+var pano := false  # --pano 全街拼接截图：隐藏主角/前景层/标签，防重影（仅截图）
+var _shot_vis_applied := false  # --pitch=deg 仅对比截图用，默认-1不改机位
+var camdemo := false
+var hero_x := 100.85  # 起点：安全屋公寓玄关
+var hero_dir := 1
+var hero_dist := 0.0  # 累计实际行走距离，步伐相位由此驱动防滑步
+var _hero_prev_x := 100.85
+var touch_move := 0.0
+var touch_z := 0.0
+var touch_e := false
+var hero_level := 3  # 0=夜市 1=废楼屋顶 2=地下通道 3=安全屋公寓
+var hero_floor := 0.0
+var cam_floor := 0.0
+var door_open := false
+var iron_door: Node3D
+var shortcut_gate: Node3D
+var manhole_cover: Node3D
+# v9 开场亲密戏：成年女性 + 淋浴/穿衣/沙发对话/自由交流
+var woman: Sprite3D
+var woman_blob: MeshInstance3D
+var woman_x := 107.72
+var woman_z := -0.86
+var woman_frame := "woman-sitface-0"
+var woman_flip := false
+var woman_outlines: Array = []  # v25 开场映月白色涟漪点（8向偏移副本）
+var woman_armed := false
+var woman_talk_idx := 0
+var woman_talk_t := 0.0
+var hero_custom := ""  # 非空时覆盖主角帧（裸体/淋浴/穿衣/坐姿）
+var hero_custom_z := -999.0
+var hero_custom_y := 0.0
+var opening := false
+var opening_phase := 0  # 0洗手池 1转移 2上桌 3餐桌 10内射慢镜 4回穿衣 5穿衣 6走沙发 7坐下 8沙发
+# P1-3: 11走露台 12靠栏上椅 13女上 14扫射 15拖行 16跪地止血/死亡 17带伤自由(9=旧自由)
+var p13demo := false
+var story_dead := false
+var hero_wounded := false
+var apt_damaged := false
+var cam_shake := 0.0
+var cam_event := 0.0  # P1-3 露台事件镜头推近
+var damage_root: Node3D
+var tracer_root: Node3D
+var tracers: Array = []
+var muzzle_flash: MeshInstance3D
+var muzzle_light: OmniLight3D
+var blood_fx: GPUParticles3D
+var spark_fx: GPUParticles3D
+var terrace_bulbs: Array = []
+var terrace_lights: Array = []
+var hero_blood_spr: Sprite3D
+var blood_trail_x := -999.0
+var p13_dots: Array = []  # 线索白点 {id,pos,stand,face,node,mat}
+var p13_pending := ""
+var p13_armed := ""
+var exam_active := false
+var gun_player: AudioStreamPlayer
+var glass_player: AudioStreamPlayer
+var heart_player: AudioStreamPlayer
+# v15 枪声逐发空间声源池（与22发曳光同步触发）
+var muzzle_players: Array = []
+var whiz_players: Array = []
+var impact_players: Array = []
+var hit_players: Array = []
+var gun_pool_idx := 0
+var gun_fired := {}
+var gun_pending: Array = []
+var gun_shot_count := 0
+var gun_whiz_count := 0
+var gun_impact_count := 0
+var gun_hit_count := 0
+var opening_t := 0.0
+var openingdemo := false
+var climaxdemo := false
+var openingtest := false
+var hero_seated := false
+var hero_stand_t := 0.0
+var shower_water: GPUParticles3D
+var tv_screen_mat: StandardMaterial3D
+var tv_light: OmniLight3D
+var shower_steam: GPUParticles3D
+var clothes_pile: Node3D
+var apt_chair_e: Node3D  # 餐桌东椅，开场被推开让位
+var dlg_panel: PanelContainer
+var dlg_hint: Label
+var dlg_label: RichTextLabel
+var dlg_t := 0.0
+var dlg_auto := false  # 对话自动推进（右上角 AUTO 按钮）
+var auto_btn: Button
+var skip_btn: Button  # v17 开发阶段跳过剧情到下个动作点
+var last_click_msec := -10000  # v17 点击防抖：一次点击只推进一句
+var last_click_pos := Vector2(-999, -999)
+var hero_running := false  # 双击地面跑动(单击走), 到达/改点/键盘取消
+var run_dist := 0.0  # 跑动累计距离驱动步频防滑步
+var xsec_panel: PanelContainer  # 剖面小窗（做爱段）
+var xsec_tex: TextureRect
+var open_lines: Array = []  # 开场当前对话段 [[说话人, 台词], ...]
+var open_line_idx := 0
+var open_line_t := 0.0
+var caption_label: Label
+# v15 实玩修复：双指/滚轮缩放、白点近显、线索琥珀点+弱提示
+var zoom_target := 1.0
+var zoom_cur := 1.0
+var touch_points := {}
+var touch_press_pos := Vector2.ZERO
+var touch_press_msec := 0
+var pinch_active := false
+var pinch_d0 := 0.0
+var pinch_z0 := 1.0
+var touch_suppress_click := false
+var clue_hint_label: Label
+var clues_examined := {}
+# ===== P1-4 调查与生存 =====
+var p14test := false
+var p14demo := false
+var p14_stage := 0  # 0搜查 1处理伤势/联系 2去BAR见阿May 3准备物资 4回家休息 5完成
+var p14_hp := 72.0
+var p14_hunger := 38.0  # 饱腹 0-100
+var p14_fatigue := 52.0  # 疲倦 0-100
+var p14_money := 30
+var p14_clock := 23 * 60 + 35  # 游戏分钟，23:35起
+var p14_clock_acc := 0.0
+var p14_inv := {"bandage": 0, "painkiller": 0, "raw_food": 0, "meal": 0,
+	"drink": 0, "snack": 0, "knife": 0, "tool": 0, "token": 0, "shells": 0}
+var p14_bandaged := false
+var p14_pain_until := -1
+var p14_ate := false
+var p14_rested := false
+var p14_called := false
+var p14_met_may := false
+var p14_attitude := 0  # 阿May态度：选择影响信息与价格
+var p14_purchases := 0
+var p14_bought := {}
+var p14_inquired := {}
+var p14_done := false
+var corpse_handled := false  # v23 映月遗体已处理（不能一直留在公寓）
+var corpse_method := ""  # may=阿May收尸人 self=自己转移藏匿
+var blood_cleaned := false  # v23 血迹已清理（可选）
+var may_debt := 0  # 欠阿May的收尸钱（现金不足时记账）
+var blood_decals: Array = []
+var clue_hole_nodes: Array = []  # v25 弹孔贴花（橙涟漪点光晕用）
+var clue_shell_nodes: Array = []
+var clue_token_node: MeshInstance3D
+var status_label: Label
+var objective_label: Label
+var bag_btn: Button
+var load_btn: Button  # v22 明确读档入口（右上，与背包并排）
+var battle_test_btn: Button  # 测试用战斗入口（左上常驻，Hao 直接测战斗效果）
+var battle_test_btns: Array = []
+var battle_test_mode := false
+var battle_test_saved := {}
+var v22demo := false
+var v23demo := false
+var v24demo := false
+var v25demo := false
+# P2-1 三拍战斗
+var battletest := false
+var battledemo := false
+var interactdemo := false
+var interact_step := -1
+var interact_t := 0.0
+var rundemo := false
+var rundemo_t := 0.0
+var rundemo_n := 0
+var battle_active := false
+var battle_done := false
+var bt_phase := ""
+var bt_round := 1
+var bt_beat := 0
+var bt_beat_t := 0.0
+var bt_beat_applied := false
+var bt_ev := {}
+var bt_plan: Array = []
+var bt_enemy_plan: Array = ["slash", "guard", "thrust"]
+var bt_weapon := "katana"
+var bt_hp_e := 95.0
+var bt_post_p := 100.0
+var bt_post_e := 100.0
+var bt_stam_p := 100.0
+var bt_stam_e := 100.0
+var bt_bleed_p := 0
+var bt_bleed_e := 0
+var bt_stagger_p := false
+var bt_stagger_e := false
+var bt_result := ""
+var bt_hero_x := 0.0
+var bt_enemy_x := 0.0
+var bt_enemy: Sprite3D
+var bt_light: OmniLight3D
+var bt_enemy_blob: MeshInstance3D
+var bt_arc: Sprite3D
+var bt_spark_fx: GPUParticles3D
+var bt_blood_fx: GPUParticles3D
+var bt_dmg_label: Label3D
+var bt_dmg_t := 0.0
+var bt_music: AudioStreamPlayer
+var bt_sfx := {}
+var combat_sfx := {}      # Hao 音效包 v1.0: 类别 -> [AudioStream] (CC0, 见 assets/audio/combat/LICENSES.md)
+var combat_pool: Array = []
+var combat_pool_i := 0
+var combat_last := {}
+var combat_played := {}   # 类别 -> 触发次数 (验收统计)
+var bt_ui: Control
+var bt_panel: PanelContainer
+var bt_log: Label
+var bt_hint: Label
+var bt_intent: Label
+var bt_bars: Array = []
+var bt_slot_btns: Array = []
+var bt_move_btns := {}
+var bt_weapon_btn: Button
+var bt_start_btn: Button
+# v28 战斗大改: 残影/多重刀光/光条/地面光池/闪光/顿帧/镜头推拉
+var bt_ghosts: Array = []
+var bt_arcs: Array = []
+var bt_streaks: Array = []
+var bt_pools: Array = []
+var bt_pool_mats: Array = []
+var bt_flash_rect: ColorRect
+var bt_hitstop := 0.0
+var bt_flash := 0.0
+var bt_ghost_t := 0.0
+var bt_hero_y := 0.0
+var bt_enemy_y := 0.0
+var bt_intent_chips: Array = []
+var bt_whooshed := false
+var bt_street_enemy: Sprite3D
+var bt_enemy_outlines: Array = []
+# P2-1A 群战底层（新系统，覆盖三拍单挑旧原型；旧代码仅复用素材/街道敌人）
+var group_battle: Node3D
+var grouptest := false
+var groupdemo := false
+var p2demo := false
+var p2demo_nofx := false
+var p2demo_t := 0.0
+var p2demo_stage := 0
+var guarddemo := false
+var guarddemo_t := 0.0
+var guarddemo_stage := 0
+var stancedemo := false
+var stancedemo_t := 0.0
+var stancedemo_stage := 0
+var weatherdemo := false
+var p21ddemo := false
+var p21ddemo_t := 0.0
+var p21ddemo_stage := 0
+var weatherdemo_t := 0.0
+var weatherdemo_stage := 0
+var battle_weather := "rain"  # P2-1C：晴夜/雨夜（battle_group 同步）
+# ---- P2-2 废弃办公楼（level 4，剖面多层 x[200,234]）----
+const OFF_X := 200.0
+const OFF_W := 34.0
+const OFF_FLOOR_Y := [-3.4, 0.0, 3.4, 6.8]  # B1车库/1F大堂/2F办公区/3F档案室
+const OFF_FLOOR_NAME := ["B1 · 地下車庫", "1F · 大堂", "2F · 辦公區", "3F · 檔案室"]
+var office_root: Node3D
+var office_floor := 0
+var office_stage := 0  # 0未进 1潜入B1 2到1F 3到2F 4到3F 5取证撤离完成
+var office_shortcut := false  # 西侧消防楼梯间已从3F内侧解锁(直达B1侧门)
+var office_loot := {}  # 已搜刮点 id->true
+var office_guards: Array = []  # {id,floor,x,lo,hi,dir,sc,boss,defeated,cool,spr,blob}
+var office_gate: Node3D  # 消防楼梯间栅门(未解锁锁闭)
+var officedemo := false
+var officedemo_t := 0.0
+var officedemo_stage := 0
+var officetest := false
+var bt_arena_x := 18.6  # 当前战斗原点(街道18.6 / 办公楼内原地)
+var bt_arena_y := 0.0
+var bt_context := "street"  # street/office
+var bt_return := {}  # 战后返回 {level,x,floor,guard_id}
+var groupdemo_t := 0.0
+var groupdemo_stage := 0
+# 战斗专用摄影机（Hao 2026-12-24 视觉样片）：推近参战者、背景压暗降饱和、
+# 路人离场、菜单交锋收起；不打白光，靠店铺侧光/轮廓光/地面反射立人物
+var battlevisualdemo := false
+var p3demo := false
+var p3_node: Node3D
+var bvisual_t := 0.0
+var bvisual_stage := 0
+var battle_cam := 0.0        # 0=街道探索镜头 1=战斗镜头，平滑过渡
+var battle_cam_x := 18.6
+var battle_cam_z := 20.0
+var _prev_set_t := -1.0
+var battle_vignette: ColorRect
+var fg_rect_ref: TextureRect
+var battle_emissives: Array = []  # [mat, base_energy] 招牌/发光面，战斗时压暗
+var battle_lights: Array = []     # [light, base_energy]
+var battle_mats_collected := false
+var parked_cars: Array = []
+# 版本切换: 默认健康版(无做爱动画), 完整版保留原开场
+var adult_version := false
+var version_btn: Button
+var healthydemo := false
+var v27demo := false  # v27 字体验证: 版本按钮+映月首句截图后退出
+var open_from_h := 7.15
+var open_from_w := 7.65
+var bag_panel: PanelContainer
+var bag_box: VBoxContainer
+var choice_panel: PanelContainer
+var choice_box: VBoxContainer
+var pending_choice := ""
+var shop_panel: PanelContainer
+var shop_box: VBoxContainer
+var shop_title: Label
+var cur_shop := ""
+var act_kind := ""
+var act_t := 0.0
+var act_dur := 0.0
+var may_spr: Sprite3D
+var may_blob: MeshInstance3D
+var v15demo := false
+# S1/S2 音频：空间发射器 + 动态混音，首次点击解锁
+var audio_unlocked := false
+var amb_players: Dictionary = {}
+var music_street: AudioStreamPlayer
+var music_restricted: AudioStreamPlayer
+var music_apt: AudioStreamPlayer  # 公寓氛围乐（bar钢琴2D低音量，开场可闻）
+var audio_listener: AudioListener3D  # 监听点跟主角（旧版无监听=按相机z~20算距离，3D声源全被衰减/超max_distance静音）
+var slap_players: Array = []  # v16候选1深闷撞击（3变体轮换，3D贴人物）
+var wet_players: Array = []  # v16候选1尾部吸附（3变体轮换）
+var sex_last_db := -60.0  # 最近一拍撞击音量（AUDIOTEST验慢镜头变轻）
+var sex_last_pitch := 1.0
+var sex_slap_idx := -999
+var sex_wet_idx := -999
+var sex_alt := 0
+var sex_slap_count := 0
+var sex_wet_count := 0
+var audiotest := false
+var veh_l2r: AudioStreamPlayer
+var veh_r2l: AudioStreamPlayer
+var street_music_t := -1.0
+var street_music_wait := 3.0  # v14: 进街3s起（旧20s+曲间40s像没音乐）
+var hero_rim_l: Sprite3D
+var hero_rim_r: Sprite3D
+var hero_eye_spr: Sprite3D
+var light_registry: Array = []  # 真实光源注册表：主角轮廓光按位置/颜色/距离实时算
+var _rim_col := Color(0.4, 0.5, 0.7)
+var _rim_l_w := 0.0
+var _rim_r_w := 0.0
+var _rim_last_t := -1.0
+var tunnel_root: Node3D
+var street_nodes: Array = []
+var zone_label: Label
+var loopdemo := false
+var clickdemo := false
+var clicktest := false
+# 点击制导航（Hao 22:40）：点地走 / 点白点先走近站定、再点才进入
+var nav_has := false
+var nav_x := 0.0
+var nav_face := 0
+var nav_z_has := false
+var nav_z := 0.0
+var nav_block_t := 0.0
+var nav_prev_x := 0.0
+var pending_dot := ""
+var armed_dot := ""
+var pending_apt := -1
+var armed_apt := -1
+var click_dots: Array = []  # {id,level,pos,stand,face,action,arg,node,mat}
+var click_marker: MeshInstance3D
+var click_marker_t := 0.0
+var stairdemo := false
+var shot_level := -1  # --level=N 截图指定层（地下标签验证）
+var looptest := false
+var fgdemo := false
+var safedemo := false
+var alleydemo := false
+var safe_door_open := false
+var safe_door_pivot: Node3D
+var safe_front_mat: StandardMaterial3D
+var safe_win_mat: StandardMaterial3D
+var env_ref: Environment
+var indoor_factor := 1.0
+var terrace_factor := 0.0  # 主角上露台时相机拉远抬高俯看高空下方
+var below_cars: Array = []
+var chimney_smoke: GPUParticles3D  # 露台下方远处街道车流光点  # 起点在公寓，初始即室内机位，避免开局相机过渡错位
+var rain_player: AudioStreamPlayer
+var room_player: AudioStreamPlayer
+var rain_filter: AudioEffectLowPassFilter
+const ALLEY_X := 6.2
+const MANHOLE_X := -31.8  # 地下捷径出口：街道最左端阴井盖（Hao定，不再通公寓）
+const APT_DOOR_X := -28.6  # V2：安全屋只从居民楼A入口进入
+const SHOP_DOORS := [-28.6, -23.8, -13.6, -3.5, 1.9, 4.35, 12.9, 16.3, 23.2]
+var hero_zoff := 0.0  # 店门前 W/S 走入凹门廊一小步（0=行走带，-3.95=门槛内）
+var loop_frame := 0
+var t_now := 0.0
+var rng := RandomNumberGenerator.new()
+
+func load_tex(n: String) -> Texture2D:
+	if not tex.has(n):
+		tex[n] = load("res://assets/" + n + ".png")
+	return tex[n]
+
+func mat_albedo(n: String, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load_tex(n)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+func mat_color(c: Color, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+func mat_emissive_tex(n: String, energy := 2.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load_tex(n)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.emission_enabled = true
+	m.emission_texture = load_tex(n)
+	m.emission = Color.WHITE
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.emission_energy_multiplier = energy
+	m.roughness = 0.6
+	return m
+
+func box(parent: Node, pos: Vector3, size: Vector3, material: Material,
+		layer := L_WORLD, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	bm.material = material
+	mi.mesh = bm
+	mi.position = pos
+	mi.rotation = rot
+	mi.layers = layer
+	parent.add_child(mi)
+	return mi
+
+func quad(parent: Node, pos: Vector3, size: Vector2, material: Material,
+		layer := L_WORLD) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = size
+	qm.material = material
+	mi.mesh = qm
+	mi.position = pos
+	mi.layers = layer
+	parent.add_child(mi)
+	return mi
+
+func cyl(parent: Node, pos: Vector3, r: float, h: float, material: Material,
+		layer := L_WORLD, rot := Vector3.ZERO, r_top := -1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r if r_top < 0.0 else r_top
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = 10
+	cm.material = material
+	mi.mesh = cm
+	mi.position = pos
+	mi.rotation = rot
+	mi.layers = layer
+	parent.add_child(mi)
+	return mi
+
+func omni(parent: Node, pos: Vector3, color: Color, energy: float,
+		range_m: float, shadow := false, register := true) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.light_color = color
+	l.light_energy = energy
+	l.omni_range = range_m
+	l.omni_attenuation = 1.15
+	l.shadow_enabled = shadow
+	parent.add_child(l)
+	if register:
+		light_registry.append(l)
+	return l
+
+func sprite(parent: Node, frames: Array, pos: Vector3, pixel := 0.043,
+		mod := Color.WHITE, layer := L_WORLD) -> Sprite3D:
+	var s := Sprite3D.new()
+	s.texture = load_tex(frames[0])
+	s.pixel_size = pixel
+	s.position = pos
+	s.modulate = mod
+	s.shaded = true
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	s.layers = layer
+	s.set_meta("frames", frames)
+	parent.add_child(s)
+	return s
+
+func blob(parent: Node, pos: Vector3, sx := 0.85) -> MeshInstance3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load_tex("blob")
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.no_depth_test = false
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(sx, sx * 0.42)
+	pm.material = m
+	mi.mesh = pm
+	mi.position = pos
+	mi.layers = L_WORLD
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+func _ready() -> void:
+	rng.seed = 20261223
+	var args := OS.get_cmdline_user_args()
+	demo = "--demo" in args
+	camdemo = "--camdemo" in args
+	loopdemo = "--loopdemo" in args
+	clickdemo = "--clickdemo" in args
+	openingdemo = "--openingdemo" in args
+	climaxdemo = "--climaxdemo" in args
+	p13demo = "--p13demo" in args
+	v15demo = "--v15demo" in args
+	p14test = "--p14test" in args
+	p14demo = "--p14demo" in args
+	v22demo = "--v22demo" in args
+	v23demo = "--v23demo" in args
+	v24demo = "--v24demo" in args
+	v25demo = "--v25demo" in args
+	battletest = "--battletest" in args
+	battledemo = "--battledemo" in args
+	grouptest = "--grouptest" in args
+	groupdemo = "--groupdemo" in args
+	p2demo = "--p2demo" in args or "--p2demo-nofx" in args
+	p2demo_nofx = "--p2demo-nofx" in args
+	guarddemo = "--guarddemo" in args
+	stancedemo = "--stancedemo" in args
+	weatherdemo = "--weatherdemo" in args
+	p21ddemo = "--p21ddemo" in args
+	officedemo = "--officedemo" in args
+	officetest = "--officetest" in args
+	battlevisualdemo = "--battlevisualdemo" in args
+	p3demo = "--p3demo" in args
+	interactdemo = "--interactdemo" in args
+	rundemo = "--rundemo" in args
+	healthydemo = "--healthydemo" in args
+	v27demo = "--v27demo" in args
+	if v27demo:
+		healthydemo = true
+	if healthydemo:
+		openingdemo = true
+	adult_version = false  # 收敛: 删除女上/完整版, 只阳台拥抱被射杀路线
+	if climaxdemo or p13demo:
+		openingdemo = true
+	openingtest = "--openingtest" in args
+	audiotest = "--audiotest" in args
+	clicktest = "--clicktest" in args
+	stairdemo = "--stairdemo" in args
+	looptest = "--looptest" in args
+	fgdemo = "--fgdemo" in args
+	safedemo = "--safedemo" in args
+	alleydemo = "--alleydemo" in args
+	aptdemo = "--aptdemo" in args
+	apttest = "--apttest" in args
+	ambientdemo = "--ambientdemo" in args
+	trafficdemo = "--trafficdemo" in args
+	skylinedemo = "--skylinedemo" in args
+	old_cam = "--oldcam" in args
+	pano = "--pano" in args
+	for a in args:
+		if a.begins_with("--shot="):
+			shot_name = a.trim_prefix("--shot=")
+		if a.begins_with("--hero="):
+			hero_fixed = float(a.trim_prefix("--hero="))
+		if a.begins_with("--t="):
+			fixed_t = float(a.trim_prefix("--t="))
+		if a.begins_with("--aptshot="):
+			apt_shot = float(a.trim_prefix("--aptshot="))
+		if a.begins_with("--level="):
+			shot_level = int(a.trim_prefix("--level="))
+		if a.begins_with("--pitch="):
+			pitch_override = float(a.trim_prefix("--pitch="))
+	_build_environment()
+	_build_ground()
+	_build_skyline()
+	_build_far_hub()
+	_build_buildings()
+	_build_stalls_and_props()
+	_build_foreground()
+	_build_traffic()
+	_build_fg_fill()
+	_build_benchmark()
+	_build_street_v2()
+	street_nodes = get_children().duplicate()
+	_build_alley_street()
+	_build_loop()
+	_build_apartment()
+	_build_office()
+	_build_p13()
+	_build_click_dots()
+	_load_door()
+	_build_audio()
+	_build_characters()
+	_build_particles()
+	_build_cameras_and_viewports()
+	_build_battle()
+	group_battle = preload("res://scripts/battle_group.gd").new()
+	add_child(group_battle)
+	group_battle.setup(self)
+	_init_opening()
+	_set_state(0.0)
+	if p3demo:
+		p3_node = preload("res://scripts/p3_demo.gd").new()
+		add_child(p3_node)
+		p3_node.setup(self)
+
+func _build_environment() -> void:
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.012, 0.02, 0.038)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.30, 0.38, 0.55)
+	env.ambient_light_energy = 0.52
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.045, 0.07, 0.11)
+	env.fog_light_energy = 1.0
+	env.fog_density = 0.011
+	env.glow_enabled = true
+	env.glow_intensity = 0.44
+	env.glow_strength = 0.64
+	env.glow_bloom = 0.22  # 提高阈值: 招牌移动时辉光不逐像素跳
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.12
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.10
+	env.adjustment_contrast = 1.13
+	we.environment = env
+	env_ref = env
+	add_child(we)
+	# 极弱月光方向光，给建筑侧面/屋顶一点冷色体积
+	var moon := DirectionalLight3D.new()
+	moon.light_color = Color(0.45, 0.58, 0.85)
+	moon.light_energy = 0.38
+	moon.rotation_degrees = Vector3(-38, -24, 0)
+	add_child(moon)
+
+func _build_ground() -> void:
+	ground_mat = ShaderMaterial.new()
+	ground_mat.shader = load("res://shaders/ground.gdshader")
+	# Hao 提供真实沥青 PBR（street_asphalt）+ 低频平滑积水 mask
+	ground_mat.set_shader_parameter("albedo_tex",
+		load("res://assets_p0/materials/street_asphalt/albedo.png"))
+	ground_mat.set_shader_parameter("normal_tex",
+		load("res://assets_p0/materials/street_asphalt/normal_gl.png"))
+	ground_mat.set_shader_parameter("rough_tex",
+		load("res://assets_p0/materials/street_asphalt/roughness.png"))
+	ground_mat.set_shader_parameter("puddle_tex", load_tex("puddle_mask"))
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(96, 30)
+	pm.material = ground_mat
+	mi.mesh = pm
+	mi.position = Vector3(0, 0, 4)
+	mi.layers = L_GROUND
+	add_child(mi)
+	# 人行道台阶（真实高差，摊位立于其上）
+	var curb_mat := mat_color(Color(0.17, 0.18, 0.21), 0.6)
+	box(self, Vector3(0, 0.07, -2.9), Vector3(96, 0.14, 3.4), curb_mat)
+	box(self, Vector3(0, 0.035, -1.18), Vector3(96, 0.07, 0.16),
+		mat_color(Color(0.26, 0.27, 0.30), 0.45))
+
+func _build_skyline() -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load_tex("skyline")
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.emission_enabled = true
+	m.emission_texture = load_tex("skyline")
+	m.emission = Color(0.75, 0.85, 1.0)
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.emission_energy_multiplier = 0.38
+	m.roughness = 1.0
+	var xs := [-40.0, -32.5, -25.0, -17.5, -10.0, -2.5, 28.5, 36.0]  # x12.5~19 缺口后不放普通住宅
+	var hs := [12.0, 14.5, 11.0, 13.5, 10.5, 12.5, 11.0, 13.0]
+	for i in xs.size():
+		box(self, Vector3(xs[i], hs[i] / 2.0, -21.0 - float(i % 3) * 2.5),
+			Vector3(6.5, hs[i], 4.0), m)
+	# 地标塔楼：全程远景可见，建立空间记忆（魂式地标）
+	var lm := m.duplicate() as StandardMaterial3D
+	lm.emission_energy_multiplier = 0.70
+	box(self, Vector3(2.0, 9.0, -24.0), Vector3(7.5, 18.0, 5.0), lm)
+	box(self, Vector3(2.0, 18.4, -24.0), Vector3(5.0, 1.2, 4.0), lm)
+	var strip := mat_color(Color(0.08, 0.03, 0.03), 0.5)
+	strip.emission_enabled = true
+	strip.emission = Color(1.0, 0.30, 0.22)
+	strip.emission_energy_multiplier = 3.6
+	box(self, Vector3(2.0, 14.0, -21.4), Vector3(0.95, 11.0, 0.2), strip)
+	cyl(self, Vector3(2.0, 19.8, -24.0), 0.06, 3.0, mat_color(Color(0.2, 0.2, 0.24), 0.6))
+	var beacon2 := mat_color(Color(0.2, 0.02, 0.02), 0.4)
+	beacon2.emission_enabled = true
+	beacon2.emission = Color(1, 0.12, 0.1)
+	beacon2.emission_energy_multiplier = 3.2
+	var bs := MeshInstance3D.new()
+	var bsm := SphereMesh.new()
+	bsm.radius = 0.22; bsm.height = 0.44; bsm.material = beacon2
+	bs.mesh = bsm
+	bs.position = Vector3(2.0, 15.1, -21.4)
+	add_child(bs)
+
+
+# ---- 独立远景层：架空轨道枢纽（x12.5~19 缺口后奇观）----
+# 冷灰低对比、z=-34 真实距离 + 跟随系数0.30，视差约为中景1/3；
+# 保留天空负空间，地标塔(x=2)不在此轴线不被遮。
+func _build_far_hub() -> void:
+	far_root = Node3D.new()
+	far_root.name = "FarHub"
+	far_root.position = Vector3(16.6, 0, -34.0)
+	add_child(far_root)
+	var steel := mat_color(Color(0.26, 0.32, 0.40), 0.85, 0.25)
+	var steel2 := mat_color(Color(0.30, 0.37, 0.46), 0.9, 0.2)
+	var darkm := mat_color(Color(0.10, 0.13, 0.18), 0.95)
+	var glass := mat_color(Color(0.16, 0.24, 0.32), 0.35, 0.3)
+	glass.emission_enabled = true
+	glass.emission = Color(0.42, 0.54, 0.66)
+	glass.emission_energy_multiplier = 0.38
+	# 高架轨道：长 deck 横贯，薄而高，天空负空间在上下
+	box(far_root, Vector3(-6, 8.8, 0), Vector3(64, 0.7, 3.2), steel)
+	box(far_root, Vector3(-6, 9.45, 1.45), Vector3(64, 0.55, 0.18), steel2)
+	box(far_root, Vector3(-6, 9.45, -1.45), Vector3(64, 0.55, 0.18), steel2)
+	var edge := mat_color(Color(0.10, 0.14, 0.18), 0.6)
+	edge.emission_enabled = true
+	edge.emission = Color(0.55, 0.72, 0.88)
+	edge.emission_energy_multiplier = 0.9
+	box(far_root, Vector3(-6, 9.22, 1.62), Vector3(64, 0.09, 0.09), edge)
+	for i in range(-18, 19):  # 桁架斜撑
+		var d := box(far_root, Vector3(i * 1.7 - 6, 7.9, 1.55), Vector3(0.16, 1.9, 0.16), steel2)
+		d.rotation.z = deg_to_rad(38 if i % 2 == 0 else -38)
+	for px in [-26.0, -14.0, -2.0, 10.0, 22.0]:  # 桥墩（缺口正后方留空一跨）
+		box(far_root, Vector3(px, 5.4, 0), Vector3(1.5, 10.8, 2.4), darkm)
+		box(far_root, Vector3(px, 8.1, 0), Vector3(3.2, 0.7, 3.0), steel)
+	# 巨型站体：东侧偏置，拱形屋面（斜面拼）+ 玻璃带，超尺度
+	var hall_x := 9.0
+	box(far_root, Vector3(hall_x, 11.8, -1.0), Vector3(24, 5.6, 6.5), steel2)
+	box(far_root, Vector3(hall_x, 11.4, 2.32), Vector3(23, 2.6, 0.18), glass)
+	for i in 12:  # 玻璃带竖框
+		box(far_root, Vector3(hall_x - 11 + i * 2.0, 11.4, 2.45), Vector3(0.22, 2.7, 0.12), darkm)
+	var roof_l := box(far_root, Vector3(hall_x - 5.6, 15.8, -1.0), Vector3(13.5, 0.45, 7.6), steel)
+	roof_l.rotation.z = deg_to_rad(13)
+	var roof_r := box(far_root, Vector3(hall_x + 5.6, 15.8, -1.0), Vector3(13.5, 0.45, 7.6), steel)
+	roof_r.rotation.z = deg_to_rad(-13)
+	box(far_root, Vector3(hall_x, 17.25, -1.0), Vector3(2.2, 0.5, 7.6), darkm)
+	for px in [hall_x - 10.0, hall_x + 10.0]:  # 站体巨柱
+		box(far_root, Vector3(px, 6.0, 1.2), Vector3(1.9, 12.0, 1.9), darkm)
+	# 站名光带（冷白低亮，不抢霓虹）
+	var band := mat_color(Color(0.10, 0.14, 0.18), 0.6)
+	band.emission_enabled = true
+	band.emission = Color(0.62, 0.78, 0.92)
+	band.emission_energy_multiplier = 1.25
+	box(far_root, Vector3(hall_x, 13.8, 2.42), Vector3(10.5, 0.55, 0.14), band)
+	# 列车光带（偶尔缓慢通过，_set_state 驱动）
+	far_train = Node3D.new()
+	far_root.add_child(far_train)
+	var tbody := mat_color(Color(0.22, 0.28, 0.36), 0.5, 0.4)
+	box(far_train, Vector3(0, 10.05, 3.15), Vector3(17, 1.7, 1.9), tbody)
+	var twin := mat_color(Color(0.14, 0.18, 0.22), 0.4)
+	twin.emission_enabled = true
+	twin.emission = Color(0.95, 0.82, 0.58)
+	twin.emission_energy_multiplier = 1.7
+	box(far_train, Vector3(0, 10.35, 4.13), Vector3(16.2, 0.62, 0.08), twin)
+	for i in 8:
+		box(far_train, Vector3(-7.4 + i * 2.1, 10.05, 4.14), Vector3(0.3, 1.7, 0.06), darkm)
+	var head := mat_color(Color(0.2, 0.18, 0.14), 0.4)
+	head.emission_enabled = true
+	head.emission = Color(1.0, 0.9, 0.7)
+	head.emission_energy_multiplier = 2.2
+	box(far_train, Vector3(8.55, 9.9, 3.15), Vector3(0.12, 0.5, 1.2), head)
+
+func _building(cx: float, w: float, h: float, facade: String, kind: int,
+		ac_specs: Array = [], dress := 0) -> void:
+	var zf := -4.6  # 立面平面
+	var fm := StandardMaterial3D.new()
+	fm.albedo_texture = load_tex(facade + "_alb")
+	fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	fm.normal_enabled = true
+	fm.normal_texture = load_tex(facade + "_nrm")
+	fm.emission_enabled = true
+	fm.emission_texture = load_tex(facade + "_emi")
+	fm.emission = Color.WHITE
+	fm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	fm.emission_energy_multiplier = 0.45
+	fm.roughness = 0.82
+	quad(self, Vector3(cx, h / 2.0, zf), Vector2(w, h), fm)
+	var wall := mat_albedo("wall_alb", 0.9)
+	wall.uv1_scale = Vector3(3, 3, 3)
+	box(self, Vector3(cx, h / 2.0, zf - 2.05), Vector3(w, h, 4.0), wall)
+	# 屋檐/女儿墙突出
+	box(self, Vector3(cx, h + 0.14, zf + 0.12), Vector3(w + 0.35, 0.28, 0.5),
+		mat_color(Color(0.13, 0.13, 0.15), 0.8))
+	box(self, Vector3(cx, h * 0.30, zf + 0.10), Vector3(w + 0.2, 0.16, 0.34),
+		mat_color(Color(0.15, 0.15, 0.17), 0.8))
+	# 空调外机：按住户/阳台/管线定点（全街约原1/3），有的楼无、有的集中侧墙
+	var ac_mat := mat_color(Color(0.42, 0.45, 0.48), 0.6, 0.3)
+	var fan_mat := mat_color(Color(0.10, 0.11, 0.13), 0.7)
+	for spec in ac_specs:  # spec=[dx, y]
+		var ax: float = cx + float(spec[0])
+		var ay: float = float(spec[1])
+		box(self, Vector3(ax, ay, zf + 0.22), Vector3(0.72, 0.55, 0.42), ac_mat)
+		cyl(self, Vector3(ax, ay, zf + 0.45), 0.19, 0.05, fan_mat,
+			L_WORLD, Vector3(PI / 2, 0, 0))
+		cyl(self, Vector3(ax + 0.28, ay - 0.55, zf + 0.14), 0.025, 0.6,
+			mat_color(Color(0.5, 0.5, 0.48), 0.6))
+	_facade_dress(cx, w, h, zf, dress)
+	# 竖向管道
+	var pipe_mat := mat_color(Color(0.30, 0.32, 0.36), 0.45, 0.55)
+	for px in [cx - w / 2 + 0.35, cx + w / 2 - 0.35]:
+		cyl(self, Vector3(px, h / 2.0, zf + 0.16), 0.09, h, pipe_mat)
+	if kind == 1:
+		# 阳台两层（B栋）
+		for fy in [h * 0.52, h * 0.74]:
+			for bx in [cx - 2.4, cx + 0.2, cx + 2.8]:
+				box(self, Vector3(bx, fy, zf + 0.55), Vector3(1.9, 0.12, 1.1),
+					mat_color(Color(0.20, 0.21, 0.24), 0.8))
+				box(self, Vector3(bx, fy + 0.42, zf + 1.06), Vector3(1.9, 0.05, 0.05),
+					pipe_mat)
+				for rx in range(-4, 5):
+					box(self, Vector3(bx + rx * 0.22, fy + 0.22, zf + 1.06),
+						Vector3(0.035, 0.42, 0.035), pipe_mat)
+	if kind == 2:
+		# 屋顶水箱 + 天线（C栋工业）
+		cyl(self, Vector3(cx + 2.6, h + 1.0, zf - 1.6), 1.05, 2.0,
+			mat_color(Color(0.28, 0.26, 0.24), 0.7, 0.2))
+		cyl(self, Vector3(cx - 3.0, h + 1.7, zf - 1.2), 0.035, 3.4, pipe_mat)
+		box(self, Vector3(cx - 3.0, h + 3.0, zf - 1.2), Vector3(1.1, 0.04, 0.04), pipe_mat)
+		var beacon := mat_color(Color(0.2, 0.02, 0.02), 0.4)
+		beacon.emission_enabled = true
+		beacon.emission = Color(1, 0.12, 0.1)
+		beacon.emission_energy_multiplier = 2.4
+		var sph := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.09; sm.height = 0.18; sm.material = beacon
+		sph.mesh = sm
+		sph.position = Vector3(cx - 3.0, h + 3.45, zf - 1.2)
+		add_child(sph)
+
+
+# 立面差异填充：晒衣架/遮雨棚/铁窗/雨水管/窗帘，各楼组合不同（dress 编号）
+func _facade_dress(cx: float, w: float, h: float, zf: float, dress: int) -> void:
+	if dress == 0:
+		return
+	var pipe := mat_color(Color(0.30, 0.32, 0.36), 0.45, 0.55)
+	var cloth_cols := [Color(0.55, 0.48, 0.42), Color(0.38, 0.48, 0.58),
+		Color(0.62, 0.44, 0.36), Color(0.46, 0.56, 0.44), Color(0.70, 0.66, 0.58)]
+	# 窗格近似位置（与 facade 贴图 cols/rows 对应量级）
+	var cols := 5
+	var rows := 5
+	var wx := func(i: int) -> float: return cx - w / 2 + (i + 0.5) * w / cols
+	var wy := func(j: int) -> float: return 3.4 + j * (h - 4.2) / maxf(rows - 1, 1)
+	if dress in [1, 4, 6]:  # 晒衣架：横杆+垂布
+		for spec in [[1, 3], [3, 2]] if dress != 6 else [[2, 3]]:
+			var lx: float = wx.call(spec[0])
+			var ly: float = wy.call(spec[1]) + 0.75
+			box(self, Vector3(lx, ly, zf + 0.42), Vector3(1.7, 0.035, 0.035), pipe)
+			box(self, Vector3(lx - 0.8, ly - 0.12, zf + 0.22), Vector3(0.035, 0.035, 0.45), pipe)
+			box(self, Vector3(lx + 0.8, ly - 0.12, zf + 0.22), Vector3(0.035, 0.035, 0.45), pipe)
+			for k in 3:
+				var cl := quad(self, Vector3(lx - 0.52 + k * 0.52, ly - 0.42, zf + 0.42),
+					Vector2(0.44, 0.78 - k * 0.1),
+					mat_color(cloth_cols[(dress + k + spec[0]) % 5], 0.95))
+				cl.rotation.z = deg_to_rad(-3 + k * 3)
+	if dress in [2, 5, 7]:  # 铁窗：暗窗+竖杆
+		for spec in [[0, 2], [4, 3]] if dress != 5 else [[1, 3], [3, 1]]:
+			var ix: float = wx.call(spec[0])
+			var iy: float = wy.call(spec[1])
+			quad(self, Vector3(ix, iy, zf + 0.04), Vector2(0.95, 1.3),
+				mat_color(Color(0.09, 0.11, 0.15), 0.4, 0.2))
+			for k in range(-2, 3):
+				box(self, Vector3(ix + k * 0.2, iy, zf + 0.13), Vector3(0.035, 1.34, 0.035), pipe)
+			box(self, Vector3(ix, iy + 0.68, zf + 0.13), Vector3(1.05, 0.05, 0.05), pipe)
+			box(self, Vector3(ix, iy - 0.68, zf + 0.13), Vector3(1.05, 0.05, 0.05), pipe)
+	if dress in [3, 5, 7]:  # 遮雨棚：斜面棚
+		for spec in [[1, 4], [3, 2]] if dress != 3 else [[0, 3], [2, 4], [4, 2]]:
+			var ax2: float = wx.call(spec[0])
+			var ay2: float = wy.call(spec[1]) + 0.85
+			var awn := box(self, Vector3(ax2, ay2, zf + 0.38), Vector3(1.35, 0.05, 0.85),
+				mat_color([Color(0.36, 0.30, 0.26), Color(0.28, 0.36, 0.38),
+					Color(0.42, 0.34, 0.24)][(dress + spec[0]) % 3], 0.85))
+			awn.rotation.x = deg_to_rad(24)
+	if dress in [1, 3, 6]:  # 窗帘：半幅色块各异
+		for spec in [[0, 4], [2, 2], [4, 3]]:
+			var kx: float = wx.call(spec[0]) + (0.22 if spec[1] % 2 == 0 else -0.22)
+			quad(self, Vector3(kx, wy.call(spec[1]), zf + 0.05), Vector2(0.5, 1.25),
+				mat_color(cloth_cols[(dress + spec[0] + spec[1]) % 5].darkened(0.25), 0.95))
+	if dress in [2, 4, 7]:  # 雨水管：竖管+弯头+箍
+		var px2 := cx + (w / 2 - 1.1 if dress != 4 else -w / 2 + 1.2)
+		cyl(self, Vector3(px2, h / 2 + 0.4, zf + 0.20), 0.075, h - 0.6, pipe)
+		var elb := cyl(self, Vector3(px2, 0.55, zf + 0.38), 0.075, 0.55, pipe)
+		elb.rotation.x = deg_to_rad(55)
+		for fy in [2.2, h * 0.55, h - 1.0]:
+			cyl(self, Vector3(px2, fy, zf + 0.20), 0.095, 0.09, pipe)
+
+# 低层实体店上盖：杂货两层/洗衣一层，屋顶真实结构
+func _low_building(cx: float, w: float, h: float, floors: int, tint: Color) -> void:
+	var zf := -4.6
+	var wall := _mat_tex("bench_wall", 0.92, 0.0, Vector3(1.6, 1.2, 1), tint)
+	box(self, Vector3(cx, h / 2.0, zf - 2.0), Vector3(w, h, 4.0), wall)
+	quad(self, Vector3(cx, h / 2.0, zf), Vector2(w, h), wall)
+	# 女儿墙 + 屋面
+	box(self, Vector3(cx, h + 0.22, zf + 0.05), Vector3(w + 0.25, 0.45, 0.35),
+		mat_color(Color(0.16, 0.16, 0.18), 0.85))
+	box(self, Vector3(cx, h + 0.05, zf - 2.0), Vector3(w, 0.12, 4.0),
+		mat_color(Color(0.12, 0.12, 0.14), 0.95))
+	if floors >= 2:  # 二层窗（住户）+ 窗帘/铁窗各一
+		_window_unit(self, cx - w * 0.24, 4.65, zf + 0.02, 0.95, 1.35,
+			Color(1.0, 0.72, 0.42), 0.8, 1)
+		_window_unit(self, cx + w * 0.26, 4.65, zf + 0.02, 0.85, 1.25,
+			Color(0.62, 0.82, 0.95), 0.35, -1)
+		# 屋顶水箱 + 管线 + 晾衣
+		cyl(self, Vector3(cx + w * 0.28, h + 0.85, zf - 1.7), 0.62, 1.5,
+			mat_color(Color(0.30, 0.28, 0.26), 0.7, 0.2))
+		_tube(self, [Vector3(cx - w * 0.4, h + 0.3, zf - 0.6),
+			Vector3(cx + w * 0.1, h + 0.55, zf - 1.4),
+			Vector3(cx + w * 0.28, h + 0.4, zf - 1.7)], 0.045,
+			mat_color(Color(0.32, 0.34, 0.38), 0.5, 0.5))
+		box(self, Vector3(cx - w * 0.22, h + 1.05, zf - 1.2), Vector3(1.7, 0.035, 0.035),
+			mat_color(Color(0.35, 0.37, 0.4), 0.5, 0.6))
+		for k in 3:
+			quad(self, Vector3(cx - w * 0.22 - 0.5 + k * 0.5, h + 0.68, zf - 1.2),
+				Vector2(0.42, 0.7), mat_color([Color(0.58, 0.5, 0.44),
+					Color(0.4, 0.5, 0.6), Color(0.66, 0.6, 0.52)][k], 0.95))
+		# 屋顶一台空调（住户）
+		box(self, Vector3(cx - w * 0.36, h + 0.42, zf - 2.6), Vector3(0.72, 0.55, 0.42),
+			mat_color(Color(0.42, 0.45, 0.48), 0.6, 0.3))
+	else:  # 一层洗衣店屋顶：排气管/风机/晾衣架（店面延伸）
+		cyl(self, Vector3(cx + w * 0.3, h + 0.75, zf - 1.6), 0.16, 1.4,
+			mat_color(Color(0.36, 0.34, 0.32), 0.55, 0.5))
+		cyl(self, Vector3(cx + w * 0.3, h + 1.5, zf - 1.6), 0.30, 0.18,
+			mat_color(Color(0.24, 0.24, 0.26), 0.6, 0.4), L_WORLD, Vector3.ZERO, 0.16)
+		box(self, Vector3(cx - w * 0.18, h + 0.95, zf - 1.1), Vector3(2.2, 0.035, 0.035),
+			mat_color(Color(0.35, 0.37, 0.4), 0.5, 0.6))
+		for k in 4:
+			quad(self, Vector3(cx - w * 0.18 - 0.8 + k * 0.53, h + 0.55, zf - 1.1),
+				Vector2(0.44, 0.75), mat_color([Color(0.72, 0.74, 0.76),
+					Color(0.5, 0.62, 0.78), Color(0.78, 0.72, 0.66),
+					Color(0.56, 0.68, 0.6)][k], 0.95))
+		cyl(self, Vector3(cx - w * 0.42, h / 2.0, zf + 0.18), 0.07, h + 0.3,
+			mat_color(Color(0.3, 0.32, 0.36), 0.5, 0.5))
+
+func _sign_vertical(x: float, y: float, z: float, tex_name: String,
+		size: Vector2, energy := 2.2) -> StandardMaterial3D:
+	var m := mat_emissive_tex(tex_name, energy)
+	var side := mat_color(Color(0.08, 0.08, 0.10), 0.6, 0.4)
+	# 灯箱：正面/背面发光面 + 侧框
+	quad(self, Vector3(x, y, z + 0.16), size, m)
+	var back := quad(self, Vector3(x, y, z - 0.16), size, m)
+	back.rotation.y = PI
+	box(self, Vector3(x, y, z), Vector3(size.x + 0.08, size.y + 0.08, 0.30), side)
+	# 支架连到墙面
+	box(self, Vector3(x, y + size.y * 0.32, z - 0.55), Vector3(0.07, 0.07, 0.85), side)
+	box(self, Vector3(x, y - size.y * 0.32, z - 0.55), Vector3(0.07, 0.07, 0.85), side)
+	return m
+
+func _build_buildings() -> void:
+	# 空调定点：A3(阳台侧)/B0/C4(侧墙集中)/D2/E2/F东3/G0 + 低层屋顶1 + 标杆1
+	# =16 台，原 7栋×7+标杆3=52 台，约 31%。dress=立面差异组合编号。
+	_building(-28.6, 9.0, 9.4, "facade_b", 1, [[2.6, 5.1], [3.4, 6.9], [-3.2, 7.6]], 1)
+	_building(-19.4, 9.2, 8.2, "facade_c", 2, [], 2)
+	_building(-9.6, 8.2, 9.8, "facade_a", 0,
+		[[3.55, 4.4], [3.55, 5.9], [3.55, 7.4], [3.55, 8.8]], 3)
+	_building(-0.6, 9.2, 8.8, "facade_b", 1, [[-2.6, 6.2], [2.9, 7.7]], 4)
+	_building(8.3, 8.4, 7.8, "facade_c", 2, [[-3.0, 5.4], [3.3, 6.6]], 5)
+	# x=12.5~19 天际缺口：ALIMENTARI 两层 / LAVANDERIA 一层（入口招牌不变）
+	_low_building(13.85, 2.7, 6.0, 2, Color(1.12, 1.08, 1.0))
+	_low_building(17.1, 3.8, 3.7, 1, Color(0.98, 1.06, 1.14))
+	_building(21.0, 4.0, 9.2, "facade_a", 0, [[-1.2, 5.6], [1.1, 7.0], [-1.2, 8.2]], 6)
+	_building(27.6, 9.0, 8.6, "facade_b", 1, [], 7)
+	# 店面雨棚（斜面真实结构）
+	var awn_a := box(self, Vector3(-9.6, 2.75, -3.95), Vector3(7.6, 0.08, 1.5),
+		mat_albedo("canopy_food", 0.9))
+	awn_a.rotation.x = deg_to_rad(16)
+	var awn_b := box(self, Vector3(-0.6, 2.6, -3.95), Vector3(8.6, 0.08, 1.5),
+		mat_albedo("canopy_elec", 0.9))
+	awn_b.rotation.x = deg_to_rad(16)
+	# 卷帘门（V2：原 x=11.8 挡 ALIMENTARI 门面，移至西侧空墙面）
+	quad(self, Vector3(-17.2, 1.35, -4.55), Vector2(2.6, 2.7), mat_albedo("shutter", 0.5, 0.5))
+	# 招牌 + 对应真实光源
+	# V2 去重：夜鶯旅館仅保留 x=-5.35 这一块；原酒馆/重复修理/重复旅馆
+	# 竖招牌删除，改由 _build_street_v2 的实体店面招牌承担。
+	neon_mat = _sign_vertical(-5.35, 5.6, -3.9, "sign_hotel", Vector2(0.85, 3.6), 2.4)
+	neon_light = omni(self, Vector3(-5.35, 5.4, -3.1), Color(1.0, 0.36, 0.62), 2.0, 9.0)
+	var clinic := mat_emissive_tex("sign_clinic", 2.2)
+	quad(self, Vector3(1.9, 3.6, -4.5), Vector2(0.95, 0.95), clinic)
+	omni(self, Vector3(1.9, 3.5, -3.7), Color(0.4, 0.92, 1.0), 1.5, 7.5)
+	for ax in [-28.6, -19.4, 27.6]:
+		var awn := box(self, Vector3(ax, 2.65, -3.95), Vector3(8.2, 0.08, 1.5),
+			mat_albedo("canopy_food" if ax < 0 else "canopy_elec", 0.9))
+		awn.rotation.x = deg_to_rad(16)
+		omni(self, Vector3(ax, 1.6, -3.4),
+			Color(1.0, 0.66, 0.34) if ax < 0 else Color(0.55, 0.85, 0.95), 1.3, 7.0)
+	_sign_vertical(-23.8, 5.0, -3.9, "sign_repair", Vector2(0.75, 2.2), 1.9)
+	omni(self, Vector3(-23.8, 4.9, -3.2), Color(0.45, 1.0, 0.6), 1.2, 7.0)
+	# 店面暖光溢出
+	omni(self, Vector3(-9.6, 1.6, -3.4), Color(1.0, 0.66, 0.34), 1.5, 7.0)
+	omni(self, Vector3(-0.6, 1.6, -3.4), Color(0.55, 0.85, 0.95), 1.2, 7.0)
+
+func _bulb_string(parent: Node, a: Vector3, b: Vector3, n: int, color: Color) -> void:
+	var bm := mat_color(Color(0.1, 0.08, 0.06), 0.5)
+	bm.emission_enabled = true
+	bm.emission = color
+	bm.emission_energy_multiplier = 2.4
+	var wire := mat_color(Color(0.05, 0.05, 0.06), 0.7)
+	var prev := a
+	for i in range(1, n + 1):
+		var t := float(i) / float(n)
+		var p := a.lerp(b, t)
+		p.y -= sin(t * PI) * 0.22
+		var seg := cyl(parent, (prev + p) / 2.0, 0.012, prev.distance_to(p), wire)
+		seg.look_at_from_position((prev + p) / 2.0, p, Vector3.UP)
+		seg.rotate_object_local(Vector3.RIGHT, PI / 2)
+		if i < n:
+			var sph := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.045; sm.height = 0.09; sm.material = bm
+			sph.mesh = sm
+			sph.position = p + Vector3(0, -0.07, 0)
+			parent.add_child(sph)
+		prev = p
+
+func _stall(cx: float, cz: float, canopy_tex: String, sign_tex: String,
+		light_color: Color, kind: int, variant := "", sign_w := 1.7) -> void:
+	var root := Node3D.new()
+	root.position = Vector3(cx, 0.14, cz)
+	add_child(root)
+	var wood := mat_color(Color(0.30, 0.22, 0.16), 0.85)
+	var metal := mat_color(Color(0.32, 0.35, 0.40), 0.45, 0.6)
+	# 柜台 + 台面
+	box(root, Vector3(0, 0.55, 0.35), Vector3(2.7, 1.1, 0.85), wood)
+	box(root, Vector3(0, 1.13, 0.35), Vector3(2.9, 0.07, 1.0),
+		mat_color(Color(0.42, 0.34, 0.26), 0.7))
+	# 四柱 + 篷布（斜顶）
+	for px in [-1.35, 1.35]:
+		for pz in [-0.55, 0.85]:
+			cyl(root, Vector3(px, 1.35, pz), 0.035, 2.7, metal)
+	var canopy_m := mat_albedo(canopy_tex, 0.92)
+	canopy_m.albedo_color = Color(0.72, 0.72, 0.75)
+	var canopy := box(root, Vector3(0, 2.78, 0.15), Vector3(3.2, 0.07, 2.0), canopy_m)
+	canopy.rotation.x = deg_to_rad(10)
+	# 招牌板
+	var sm := mat_emissive_tex(sign_tex, 1.25)
+	box(root, Vector3(0, 2.32, 0.88), Vector3(sign_w + 0.1, 0.68, 0.07),
+		mat_color(Color(0.10, 0.09, 0.10), 0.7, 0.3))
+	quad(root, Vector3(0, 2.32, 0.93), Vector2(sign_w, 0.58), sm)
+	# 灯串 + 真实光源
+	_bulb_string(root, Vector3(-1.4, 2.55, 0.95), Vector3(1.4, 2.55, 0.95), 7, light_color)
+	omni(root, Vector3(0, 2.0, 0.9), light_color, 2.4, 7.0, kind == 0)
+	# 货箱/圆凳
+	var crate_m := mat_albedo("crate", 0.9)
+	box(root, Vector3(-1.75, 0.32, 0.5), Vector3(0.64, 0.64, 0.64), crate_m)
+	box(root, Vector3(-1.7, 0.95, 0.45), Vector3(0.55, 0.55, 0.55), crate_m,
+		L_WORLD, Vector3(0, 0.4, 0))
+	box(root, Vector3(1.8, 0.32, 0.2), Vector3(0.64, 0.64, 0.64), crate_m)
+	for sx in [-0.8, 0.1, 0.95]:
+		cyl(root, Vector3(sx, 0.26, 1.25), 0.19, 0.52,
+			mat_color(Color(0.55, 0.20, 0.16) if kind == 0 else Color(0.16, 0.32, 0.42), 0.6))
+	if variant != "":
+		_stall_props_v2(root, variant)
+	elif kind == 0:
+		# 食摊：蒸锅 + 食材盒 + 蒸汽
+		cyl(root, Vector3(-0.75, 1.32, 0.35), 0.34, 0.34,
+			mat_color(Color(0.55, 0.58, 0.62), 0.35, 0.8))
+		_steam(root, Vector3(-0.75, 1.75, 0.35))
+	else:
+		for i in 3:
+			box(root, Vector3(-0.8 + i * 0.8, 1.45, 0.1), Vector3(0.72, 0.56, 0.5),
+				mat_color(Color(0.12, 0.12, 0.14), 0.6))
+	# 店员 2D 剪影站柜台后
+	var clerk_frames: Array = []
+	for i in 8:
+		clerk_frames.append("npcv%d-%d" % [2 if kind == 0 else 5, i])
+	var clerk := sprite(root, clerk_frames, Vector3(0.55 if kind == 0 else -0.4, 0.98, -0.25),
+		0.046, Color(0.88, 0.81, 0.75))
+	clerk.texture = load_tex(clerk_frames[1])
+
+func _steam(parent: Node, pos: Vector3) -> void:
+	var p := GPUParticles3D.new()
+	p.amount = 26
+	p.lifetime = 2.4
+	p.position = pos
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.15, 1, 0)
+	pm.spread = 14.0
+	pm.initial_velocity_min = 0.35
+	pm.initial_velocity_max = 0.6
+	pm.gravity = Vector3(0, 0.25, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.1
+	pm.color = Color(0.85, 0.9, 0.95, 0.55)
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.55, 0.55)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load_tex("puff")
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	q.material = m
+	p.draw_pass_1 = q
+	parent.add_child(p)
+
+func _streetlamp(x: float, z: float) -> void:
+	var metal := mat_color(Color(0.16, 0.18, 0.22), 0.5, 0.6)
+	cyl(self, Vector3(x, 2.3, z), 0.06, 4.6, metal)
+	var arm := cyl(self, Vector3(x, 4.62, z + 0.55), 0.045, 1.2, metal)
+	arm.rotation.x = PI / 2
+	var head_m := mat_color(Color(0.1, 0.09, 0.08), 0.5)
+	head_m.emission_enabled = true
+	head_m.emission = Color(1.0, 0.72, 0.4)
+	head_m.emission_energy_multiplier = 3.0
+	box(self, Vector3(x, 4.58, z + 1.1), Vector3(0.34, 0.12, 0.55), head_m)
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(x, 4.55, z + 1.1)
+	spot.rotation_degrees = Vector3(-78, 0, 0)
+	spot.light_color = Color(1.0, 0.70, 0.38)
+	spot.light_energy = 4.4
+	spot.spot_range = 11.0
+	spot.spot_angle = 42.0
+	spot.spot_attenuation = 1.1
+	spot.shadow_enabled = true
+	add_child(spot)
+	light_registry.append(spot)
+
+func _build_stalls_and_props() -> void:
+	# V2 摊位（禁重复面馆/电子）：位置按施工图，避让店门/后巷小幅平移——
+	# 拉麵 -22.5→-21.3（让修理门 -23.8）；煎餅 -4.3→-6.3（让旅馆门廊）；
+	# CHIAVI 7.2→8.3（让后巷 6.2）；烤栗子 10.8→11.0；FRUTTA 21.8→20.6（让 TABACCHI 门）。
+	_stall(-21.3, -3.2, "canopy_food", "v2_ramen", Color(1.0, 0.68, 0.36), 0, "ramen", 1.5)
+	_stall(-6.3, -3.15, "canopy_food", "v2_jianbing", Color(1.0, 0.74, 0.40), 0, "jianbing", 1.5)
+	_stall(8.3, -3.3, "canopy_elec", "v2_chiavi", Color(0.55, 0.85, 1.0), 1, "chiavi", 2.2)
+	_stall(11.0, -3.15, "canopy_food", "v2_castagne", Color(1.0, 0.62, 0.32), 0, "castagne", 1.8)
+	_stall(20.6, -3.3, "canopy_food", "v2_frutta", Color(0.75, 1.0, 0.65), 0, "frutta", 2.6)
+	for lx in [-25.5, -15.4, -7.0, 7.0, 16.2, 22.9]:  # 东灯移出SUV车身  # 避开停泊车车身（原-16.8/-7.9/25.0灯杆穿车）
+		_streetlamp(lx, -2.1)
+	# 散落道具：货箱堆、油桶、垃圾桶、路锥
+	var crate_m := mat_albedo("crate", 0.9)
+	box(self, Vector3(-15.9, 0.46, -3.3), Vector3(0.9, 0.9, 0.9), crate_m)
+	box(self, Vector3(-14.95, 0.46, -3.15), Vector3(0.9, 0.9, 0.9), crate_m,
+		L_WORLD, Vector3(0, 0.3, 0))
+	box(self, Vector3(-15.45, 1.32, -3.25), Vector3(0.8, 0.8, 0.8), crate_m,
+		L_WORLD, Vector3(0, -0.2, 0))
+	for bx in [14.6, 15.3]:  # 原-11.3/-10.6油桶与停泊van重叠，移至杂货洗衣之间
+		cyl(self, Vector3(bx, 0.48, -3.2), 0.32, 0.95,
+			mat_color(Color(0.20, 0.32, 0.42), 0.55, 0.4))
+	cyl(self, Vector3(-1.6, 0.42, -2.15), 0.30, 0.84,
+		mat_color(Color(0.22, 0.30, 0.26), 0.6, 0.4))
+	cyl(self, Vector3(1.7, 0.30, -1.5), 0.20, 0.6,
+		mat_color(Color(0.85, 0.38, 0.12), 0.7), L_WORLD, Vector3.ZERO, 0.05)
+	cyl(self, Vector3(-6.6, 0.30, -1.3), 0.20, 0.6,
+		mat_color(Color(0.85, 0.38, 0.12), 0.7), L_WORLD, Vector3.ZERO, 0.05)
+
+# ---- 前景车：Hao 提供真实 GLB（Kenney Car Kit CC0）替换方块/放样车。
+# 尺寸归一：轿车 4.4×1.8×1.45m、面包车 4.8×1.9×2.0m（长/宽/高，非均匀缩放）。
+# 低模默认颜色非最终美术：降饱和、提粗糙度减塑料反光、压暗融入夜色。
+func _glb_instance(path: String) -> Node3D:
+	var ps: PackedScene = load(path)
+	return ps.instantiate() as Node3D
+
+func _tune_glb(root: Node, layer: int, desat: float, rough_min: float,
+		tint: Color) -> void:
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			mi.layers = layer
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for si in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(si)
+				if m is StandardMaterial3D:
+					var d := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+					var c := d.albedo_color
+					var grey := (c.r + c.g + c.b) / 3.0
+					d.albedo_color = Color(
+						lerpf(c.r, grey, desat) * tint.r,
+						lerpf(c.g, grey, desat) * tint.g,
+						lerpf(c.b, grey, desat) * tint.b, c.a)
+					d.roughness = maxf(d.roughness, rough_min)
+					d.metallic = minf(d.metallic, 0.25)
+					mi.set_surface_override_material(si, d)
+
+func _car_glb(kind: String, cx: float, cz: float, rot_y: float,
+		sink: float, layer := L_FG) -> Node3D:
+	var root := Node3D.new()
+	root.position = Vector3(cx, -sink, cz)
+	root.rotation.y = rot_y
+	add_child(root)
+	var car := _glb_instance("res://assets_p0/vehicles/" + kind + ".glb")
+	# GLB 本地：长沿 Z、宽沿 X、高 Y，原点在地面中心附近
+	if kind == "sedan":  # 本地 1.5×1.3×2.55 -> 4.4长/1.8宽/1.45高
+		car.scale = Vector3(1.20, 1.12, 1.725)
+	elif kind == "suv":
+		car.scale = Vector3(1.24, 1.30, 1.70)
+	elif kind == "delivery":
+		car.scale = Vector3(1.27, 1.42, 1.80)
+	else:  # van 本地 1.5×1.35×2.75 -> 4.8长/1.9宽/2.0高
+		car.scale = Vector3(1.27, 1.48, 1.745)
+	car.rotation.y = PI / 2.0  # 车长转到街道 X 向
+	root.add_child(car)
+	_tune_glb(car, layer, 0.62, 0.50, Color(0.82, 0.86, 0.97))
+	_apply_car_paint(car)
+	return root
+
+# 车漆/玻璃分材质 shader（静态环境反射，无实时反射相机）
+func _apply_car_paint(root: Node) -> void:
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			for si in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(si) as StandardMaterial3D
+				var sm := ShaderMaterial.new()
+				sm.shader = load("res://shaders/car_paint.gdshader")
+				if m and m.albedo_texture:
+					sm.set_shader_parameter("colormap", m.albedo_texture)
+				sm.set_shader_parameter("env_tex", load_tex("car_env"))
+				mi.set_surface_override_material(si, sm)
+
+
+func _build_foreground() -> void:
+	# 稀疏布置：全街仅 2 辆，多数机位路面空白可读，偶尔经过画面边缘。
+	_car_glb("sedan", -15.5, 11.2, deg_to_rad(-5), 0.58)
+	_car_glb("van", 16.5, 11.8, deg_to_rad(6), 0.92)
+	# 栏杆收敛为两小段（少而真实），不再横贯全街
+	var rail := mat_color(Color(0.30, 0.34, 0.40), 0.5, 0.55)
+	for seg in [[-27.0, -21.0], [22.0, 28.0]]:
+		var x: float = seg[0]
+		while x <= seg[1]:
+			box(self, Vector3(x, 0.30, 10.4), Vector3(0.07, 0.85, 0.07), rail, L_FG)
+			x += 1.5
+		box(self, Vector3((seg[0] + seg[1]) / 2.0, 0.72, 10.4),
+			Vector3(seg[1] - seg[0], 0.07, 0.07), rail, L_FG)
+	# 一条电缆 + 三盏挂灯（前景上沿，稀疏）
+	var wire := mat_color(Color(0.10, 0.10, 0.12), 0.8)
+	var prev := Vector3(-34, 6.6, 10.8)
+	for i in range(1, 35):
+		var x := -34.0 + i * 2.0
+		var pt := Vector3(x, 6.6 - sin(float(i) / 34.0 * PI * 4.0) * 0.30, 10.8)
+		var seg2 := cyl(self, (prev + pt) / 2.0, 0.02, prev.distance_to(pt), wire, L_FG)
+		seg2.look_at_from_position((prev + pt) / 2.0, pt, Vector3.UP)
+		seg2.rotate_object_local(Vector3.RIGHT, PI / 2)
+		prev = pt
+	var lamp_m := mat_color(Color(0.12, 0.08, 0.05), 0.5)
+	lamp_m.emission_enabled = true
+	lamp_m.emission = Color(1.0, 0.62, 0.30)
+	lamp_m.emission_energy_multiplier = 2.4
+	for lx in [-18.0, 2.0, 20.0]:
+		cyl(self, Vector3(lx, 6.25, 10.8), 0.15, 0.28, lamp_m, L_FG, Vector3.ZERO, 0.07)
+
+func _light_pool(parent: Node, pos: Vector3, size: Vector2, color: Color) -> void:
+	# 假光池：加色渐变贴片照亮局部路面，零光源成本
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load_tex("glowdot")
+	m.albedo_color = color
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.no_depth_test = false
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size
+	pm.material = m
+	mi.mesh = pm
+	mi.position = pos
+	mi.layers = L_WORLD
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+func _build_traffic() -> void:
+	# 停泊：建筑侧停车带 z=-2.0。V2 避让店门：delivery -27.5→-31.6（让A公寓门）、
+	# van 8.3→-9.8（让后巷/CHIAVI）、suv 17.4→26.8（让 LAVANDERIA 门）。
+	# 包围盒逐辆核（长×宽）：delivery5.85×1.91 x[-36.7,-30.9]，
+	# sedan4.40×1.80 x[-19.9,-15.5]，van4.80×1.91 x[-12.5,-7.7]，
+	# suv4.34×1.86 原x26.8东端29.0嵌入廢樓西墙(28.2)挡楼梯口，
+	# 移至25.9/z-1.55完整停车位 x[23.7,28.1]，不碰墙/不挡TABACCHI门(23.2)
+	parked_cars.append(_car_glb("delivery", -33.8, -1.9, 0.0, 0.0, L_WORLD))
+	parked_cars.append(_car_glb("sedan", -17.7, -1.9, 0.0, 0.0, L_WORLD))
+	parked_cars.append(_car_glb("van", -10.1, -1.95, 0.0, 0.0, L_WORLD))
+	parked_cars.append(_car_glb("suv", 25.9, -1.55, 0.0, 0.0, L_WORLD))
+	# 通行：独立车道 z=2.6（向右）/3.7（向左），稀疏长等待，非交通模拟
+	# [kind, dir, speed, z, cycle, off] 演示窗 t∈[200,212] 三车先后经过
+	var defs := [
+		["sedan", 1, 6.0, 2.6, 95.0, 88.0],
+		["van", -1, 7.5, 3.7, 110.0, 97.0],
+		["suv", 1, 5.2, 2.6, 130.0, 40.0]]
+	for d in defs:
+		var root := _car_glb(d[0], 0.0, d[3], 0.0, 0.0, L_WORLD)
+		# 车灯假光池 + 尾灯红晕（随车移动；车头朝 +X 本地）
+		_light_pool(root, Vector3(3.6, 0.03, 0), Vector2(4.6, 2.4),
+			Color(1.0, 0.82, 0.55, 0.34))
+		_light_pool(root, Vector3(-2.9, 0.03, 0), Vector2(1.8, 1.7),
+			Color(1.0, 0.16, 0.12, 0.30))
+		traffic.append({"root": root, "dir": d[1], "speed": d[2], "z": d[3],
+			"cycle": d[4], "off": d[5], "span": 92.0})
+
+func _update_traffic(t: float) -> void:
+	var street_vis := hero_level == 0 or hero_level == 1
+	for a in traffic:
+		var local := fmod(t + float(a["off"]), float(a["cycle"]))
+		if local < 0.0:
+			local += float(a["cycle"])
+		var travel := float(a["span"]) / float(a["speed"])
+		var active := local <= travel and street_vis
+		var root := a["root"] as Node3D
+		root.visible = active
+		if not active:
+			continue
+		var x := -float(a["dir"]) * 46.0 + float(a["dir"]) * local * float(a["speed"])
+		root.position = Vector3(x, 0.0, a["z"])
+		root.rotation.y = 0.0 if int(a["dir"]) > 0 else PI
+		# 车声跟随实际车辆：经过主角时触发对应方向立体声（已含左右移动）
+		if audio_unlocked and hero_level == 0 and a.has("prev_x"):
+			var px := float(a["prev_x"])
+			if (px - hero_x) * (x - hero_x) < 0.0 and absf(x - hero_x) < 14.0:
+				var vp := veh_l2r if int(a["dir"]) > 0 else veh_r2l
+				if vp and not vp.playing:
+					vp.volume_db = -13.0 - absf(float(a["z"])) * 1.2
+					vp.play()
+		a["prev_x"] = x
+
+func _frames(prefix: String) -> Array:  # 8帧为主，坐姿/待机4帧自动兼容
+	var a: Array = []
+	for i in 8:
+		a.append("%s-%d" % [prefix, i])
+	return a
+
+func _build_fg_fill() -> void:
+	for fx in [-16.0, 0.0, 17.0]:
+		var l := omni(self, Vector3(fx, 4.2, 14.5), Color(1.0, 0.76, 0.52), 2.4, 13.0, false, false)
+		l.light_cull_mask = L_FG
+
+func _ghost_of(spr: Sprite3D) -> Sprite3D:
+	# 下一帧交叉淡化层：帧切换平滑过渡，消除一卡一卡
+	var g := Sprite3D.new()
+	g.texture = spr.texture
+	g.pixel_size = spr.pixel_size
+	g.offset = spr.offset
+	g.position = spr.position
+	g.shaded = spr.shaded
+	g.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.layers = spr.layers
+	g.modulate = Color(spr.modulate.r, spr.modulate.g, spr.modulate.b, 0.0)
+	g.set_meta("frames", spr.get_meta("frames"))
+	add_child(g)
+	spr.set_meta("ghost", g)
+	return g
+
+func _anim_smooth(spr: Sprite3D, phase: float) -> void:
+	# v7: 去交叉淡化。ghost 把下一帧叠在当前帧上（alpha 至 0.55），
+	# 边缘双影是"人物周边瑕疵/贴图感"主因；8 帧步态相位分明后
+	# 直接切帧，帧频由行走距离驱动，不卡不重影。
+	var fr: Array = spr.get_meta("frames")
+	var idx := int(floor(phase)) % 8
+	spr.texture = load_tex(fr[idx])
+	if spr.has_meta("ghost"):
+		(spr.get_meta("ghost") as Sprite3D).visible = false
+
+func _build_characters() -> void:
+	hero = sprite(self, _frames("hero2"), Vector3(hero_x, 1.00, 0.0), 0.024, Color(1.28, 1.24, 1.20))
+	hero.offset = Vector2(-2, 0)  # 46px 画布剪影中心对齐
+	_ghost_of(hero)
+	# 主角左右轮廓掩模（白色）：运行时按真实光源方位/颜色/距离染色，
+	# 光在左亮左缘、光在右亮右缘，无光处弱、近光处强（见 _update_hero_rim）
+	for side in ["l", "r"]:
+		var rs := Sprite3D.new()
+		rs.texture = load_tex("hero2-rim%s-0" % side)
+		rs.pixel_size = 0.024
+		rs.offset = Vector2(-2, 0)
+		rs.position = hero.position + Vector3(0, 0, 0.02)
+		rs.shaded = false
+		rs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		rs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		rs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rs.layers = L_WORLD
+		add_child(rs)
+		if side == "l":
+			hero_rim_l = rs
+		else:
+			hero_rim_r = rs
+	# 眼睛霓虹绿微光层（不打光，克制小点）
+	hero_eye_spr = Sprite3D.new()
+	hero_eye_spr.texture = load_tex("hero2-eye-0")
+	hero_eye_spr.pixel_size = 0.024
+	hero_eye_spr.offset = Vector2(-2, 0)
+	hero_eye_spr.position = hero.position + Vector3(0, 0, 0.03)
+	hero_eye_spr.shaded = false
+	hero_eye_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	hero_eye_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	hero_eye_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hero_eye_spr.layers = L_WORLD
+	add_child(hero_eye_spr)
+	hero_blob = blob(self, Vector3(hero_x, 0.02, 0.05), 0.95)
+	# 常驻路人：男女老少剪影变体（gen_ambient.py 程序生成，暗色+轮廓光）
+	# [帧前缀, z车道, 速度, 方向, pixel_size, 帧步长m]
+	var defs := [
+		["amb_woman", -0.75, 0.72, -1, 0.046, 0.107],
+		["amb_man", 0.95, 0.85, 1, 0.047, 0.110],
+		["amb_old", -0.35, 0.42, -1, 0.046, 0.065],
+		["amb_teen", 0.55, 1.05, 1, 0.044, 0.103],
+		["amb_man", -1.0, 0.78, 1, 0.046, 0.107],
+		["amb_woman", 1.25, 0.66, -1, 0.045, 0.105],
+		["amb_teen", -0.95, 0.95, -1, 0.043, 0.100]]
+	for i in defs.size():
+		var d: Array = defs[i]
+		var half_h := 44.0 * float(d[4]) / 2.0
+		var spr := sprite(self, _frames(d[0]), Vector3(0, half_h, d[1]), d[4],
+			Color(0.96, 0.97, 1.0))  # 路人弱于主角
+		_ghost_of(spr)
+		var b := blob(self, Vector3(0, 0.02, d[1] + 0.05), 0.8)
+		npcs.append({"spr": spr, "blob": b, "z": d[1], "speed": d[2],
+			"dir": d[3], "off": i * 9.3, "half_h": half_h, "stride": d[5]})
+	# 前景失焦行人剪影（独立实体，自己走）
+	fg_walker = sprite(self, _frames("amb_man"), Vector3(6, 0.45, 10.6), 0.05,
+		Color(0.34, 0.36, 0.42), L_FG)
+	fg_walker.shaded = false
+	_ghost_of(fg_walker)
+	# 成年女性（开场）：独立帧，默认坐沙发；开场时在淋浴间
+	woman = sprite(self, _frames("woman-sitface"), Vector3(woman_x, 1.00, woman_z),
+		0.012, Color(0.92, 0.80, 0.72))  # 室内暖压, 不平光过曝
+	woman.offset = Vector2(-4, 0)
+	woman.shaded = false  # 同主角: 暖压调制+轮廓光
+	woman_blob = blob(self, Vector3(woman_x, 0.02, woman_z + 0.06), 0.85)
+	woman_outlines = _sprite_outlines(Color(1, 1, 1))  # v25 白涟漪点代白点
+	# v25 尸体橙涟漪点副本（遗体未处理时描映月轮廓）
+	for pd in p13_dots:
+		if String(pd["id"]) == "corpse":
+			var copies := _sprite_outlines(Color(1.0, 0.62, 0.16))
+			for cp in copies:
+				(cp as Sprite3D).set_meta("kind", "woman")
+				pd["outlines"].append(cp)
+				pd["sprite_outlines"].append(cp)
+	# P1-4 阿May（BAR老板娘，电话约定后在BAR门口等）
+	may_spr = sprite(self, _frames("may-idle"), Vector3(-12.15, 1.00, -2.55),
+		0.012, Color(0.92, 0.88, 0.84))
+	may_spr.offset = Vector2(-4, 0)
+	may_spr.shaded = false
+	may_spr.flip_h = true
+	may_spr.visible = false
+	may_blob = blob(self, Vector3(-12.15, 0.02, -2.49), 0.85)
+	may_blob.visible = false
+	_build_shower_fx()
+	_build_ambient()
+
+# 环境路人：偶发经过的独立实体，密度克制。周期含长等待（低概率），
+# 在摊位/巷口驻足，儿童跟随母亲、推车人带货车、猫贴墙、狗独行小跑。
+# 字段：kind/dir/speed/z/feet/pixel/stride/cycle/off/pause_at(行进距离)/pause_dur
+func _ambient_agent(kind: String, dir: int, speed: float, z: float,
+		feet: float, pixel: float, frame_h: float, stride: float,
+		cycle: float, off: float, pause_at: float, pause_dur: float,
+		blob_sx: float) -> Dictionary:
+	var half_h := frame_h * pixel / 2.0
+	var spr := sprite(self, _frames(kind), Vector3(0, feet + half_h, z), pixel,
+		Color(0.96, 0.97, 1.0))
+	_ghost_of(spr)
+	var b := blob(self, Vector3(0, feet + 0.02, z + 0.05), blob_sx)
+	var a := {"kind": kind, "spr": spr, "blob": b, "dir": dir, "speed": speed,
+		"z": z, "feet": feet, "half_h": half_h, "stride": stride,
+		"cycle": cycle, "off": off, "pause_at": pause_at,
+		"pause_dur": pause_dur, "span": 72.0, "x": 0.0, "dist": 0.0,
+		"active": false, "leader": -1, "follow_dx": 0.0}
+	ambient.append(a)
+	return a
+
+func _build_ambient() -> void:
+	# 母亲牵儿童（驻足麵館摊前）+ 儿童跟随
+	_ambient_agent("amb_woman", -1, 0.78, 0.55, 0.0, 0.046, 44, 0.107,
+		153.0, 96.6, 40.3, 6.0, 0.8)
+	var child := _ambient_agent("amb_child", -1, 0.78, 0.72, 0.0, 0.042, 32,
+		0.071, 153.0, 96.6, 40.3, 6.0, 0.5)
+	child["leader"] = 0
+	child["follow_dx"] = 0.85  # 在母亲身后（dir=-1 时 x 更大一侧）
+	# 推手推车的人（驻足手機維修摊前），货车为真实 3D
+	_ambient_agent("amb_pusher", 1, 0.62, -0.35, 0.0, 0.046, 44, 0.107,
+		161.0, 94.9, 39.7, 5.0, 0.8)
+	cart_root = Node3D.new()
+	add_child(cart_root)
+	var wood := mat_color(Color(0.26, 0.20, 0.15), 0.85)
+	var metal := mat_color(Color(0.30, 0.33, 0.38), 0.45, 0.6)
+	box(cart_root, Vector3(0, 0.62, 0), Vector3(1.5, 0.08, 0.92), wood)
+	for sz in [-0.44, 0.44]:
+		box(cart_root, Vector3(0, 0.82, sz), Vector3(1.5, 0.34, 0.05), wood)
+		var wheel := cyl(cart_root, Vector3(0.1, 0.34, sz * 1.12), 0.34, 0.07,
+			mat_color(Color(0.10, 0.10, 0.12), 0.7))
+		wheel.rotation.x = PI / 2
+		var hub := cyl(cart_root, Vector3(0.1, 0.34, sz * 1.16), 0.09, 0.05, metal)
+		hub.rotation.x = PI / 2
+		# 把手：车床后缘斜向推车人手高
+		var handle := cyl(cart_root, Vector3(-0.95, 0.78, sz * 0.8), 0.028, 0.75, metal)
+		handle.rotation.z = deg_to_rad(72)
+	box(cart_root, Vector3(0.75, 0.45, 0), Vector3(0.06, 0.5, 0.8), metal)  # 前撑脚
+	var crate_m := mat_albedo("crate", 0.9)
+	box(cart_root, Vector3(0.32, 0.98, 0), Vector3(0.72, 0.64, 0.72), crate_m)
+	box(cart_root, Vector3(-0.42, 0.92, 0.08), Vector3(0.58, 0.52, 0.58), crate_m,
+		L_WORLD, Vector3(0, 0.25, 0))
+	var sack := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.34; sm.height = 0.68
+	sm.material = mat_color(Color(0.36, 0.33, 0.27), 0.95)
+	sack.mesh = sm
+	sack.scale = Vector3(1.0, 0.72, 0.9)
+	sack.position = Vector3(0.3, 1.48, -0.05)
+	cart_root.add_child(sack)
+	var tarp := cyl(cart_root, Vector3(-0.45, 1.32, -0.1), 0.16, 0.85,
+		mat_color(Color(0.16, 0.30, 0.34), 0.8))
+	tarp.rotation.x = PI / 2
+	# 狗独行小跑（低概率：长等待）
+	_ambient_agent("amb_dog", 1, 1.45, 1.35, 0.0, 0.045, 16, 0.230,
+		145.0, 60.2, -1.0, 0.0, 0.7)
+	# 猫贴墙窜过（人行道上，巷口驻足）
+	_ambient_agent("amb_cat", -1, 2.1, -1.95, 0.14, 0.040, 13, 0.200,
+		123.0, 44.1, 29.8, 4.0, 0.45)
+
+func _ambient_progress(a: Dictionary, t: float) -> void:
+	# 返回经由 a["x"]/a["dist"]/a["active"]；含驻足与长等待（不活跃=未出现）
+	var local := fmod(t + float(a["off"]), float(a["cycle"]))
+	if local < 0.0:
+		local += float(a["cycle"])
+	var travel := float(a["span"]) / float(a["speed"]) + float(a["pause_dur"])
+	a["active"] = local <= travel
+	var dist := local * float(a["speed"])
+	if float(a["pause_at"]) > 0.0:
+		var t_pause := float(a["pause_at"]) / float(a["speed"])
+		if local > t_pause + float(a["pause_dur"]):
+			dist = float(a["pause_at"]) + (local - t_pause - float(a["pause_dur"])) * float(a["speed"])
+		elif local > t_pause:
+			dist = float(a["pause_at"])
+	a["paused"] = float(a["pause_at"]) > 0.0 and local > float(a["pause_at"]) / float(a["speed"]) and local <= float(a["pause_at"]) / float(a["speed"]) + float(a["pause_dur"])
+	a["dist"] = clampf(dist, 0.0, float(a["span"]))
+	a["x"] = -float(a["dir"]) * 36.0 + float(a["dir"]) * float(a["dist"])
+
+func _update_ambient(t: float) -> void:
+	var street_vis := hero_level == 0 or hero_level == 1
+	for ai in ambient.size():
+		var a: Dictionary = ambient[ai]
+		if int(a["leader"]) >= 0:
+			var lead: Dictionary = ambient[int(a["leader"])]
+			a["active"] = lead["active"]
+			a["dist"] = lead["dist"]
+			a["x"] = float(lead["x"]) - float(a["dir"]) * float(a["follow_dx"])
+			a["paused"] = lead.get("paused", false)
+		else:
+			_ambient_progress(a, t)
+		var spr := a["spr"] as Sprite3D
+		var vis: bool = bool(a["active"]) and street_vis
+		spr.visible = vis
+		(a["blob"] as MeshInstance3D).visible = vis
+		var aphase: float = float(a["dist"]) / float(a["stride"])
+		spr.position = Vector3(a["x"], float(a["feet"]) + float(a["half_h"]) - 0.05
+			, a["z"])
+		spr.flip_h = int(a["dir"]) < 0
+		_anim_smooth(spr, 0.0 if bool(a.get("paused", false)) else aphase)
+		(a["blob"] as MeshInstance3D).position = Vector3(a["x"],
+			float(a["feet"]) + 0.02, float(a["z"]) + 0.05)
+	# 货车跟随推车人（index 2），轻微颠簸
+	var pusher: Dictionary = ambient[2]
+	cart_root.visible = bool(pusher["active"]) and street_vis
+	cart_root.position = Vector3(float(pusher["x"]) + 1.28,
+		abs(sin(float(pusher["dist"]) * 6.0)) * 0.012, float(pusher["z"]))
+	cart_root.rotation.z = sin(float(pusher["dist"]) * 6.0) * 0.008
+
+func _build_particles() -> void:
+	# 雨
+	var rain := GPUParticles3D.new()
+	rain.amount = 420
+	rain.lifetime = 1.1
+	rain.position = Vector3(0, 7.5, 0)
+	var rpm := ParticleProcessMaterial.new()
+	rpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	rpm.emission_box_extents = Vector3(17, 0.2, 7)
+	rpm.direction = Vector3(0.12, -1, 0)
+	rpm.spread = 3.0
+	rpm.initial_velocity_min = 8.5
+	rpm.initial_velocity_max = 10.5
+	rpm.gravity = Vector3.ZERO
+	rpm.scale_min = 0.8
+	rpm.scale_max = 1.3
+	rpm.color = Color(0.72, 0.82, 1.0, 0.30)  # 雨丝压暗, 不抢画面闪烁
+	rain.process_material = rpm
+	var rq := QuadMesh.new()
+	rq.size = Vector2(0.035, 0.42)
+	var rm := StandardMaterial3D.new()
+	rm.albedo_texture = load_tex("rain")
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	rm.vertex_color_use_as_albedo = true
+	rq.material = rm
+	rain.draw_pass_1 = rq
+	rain_ref = rain
+	add_child(rain)
+	# 光中尘埃
+	var dust := GPUParticles3D.new()
+	dust.amount = 130
+	dust.lifetime = 5.0
+	dust.position = Vector3(0, 2.2, -1.5)
+	var dpm := ParticleProcessMaterial.new()
+	dpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	dpm.emission_box_extents = Vector3(14, 2.2, 3.5)
+	dpm.direction = Vector3(1, 0.15, 0)
+	dpm.spread = 40.0
+	dpm.initial_velocity_min = 0.08
+	dpm.initial_velocity_max = 0.25
+	dpm.gravity = Vector3.ZERO
+	dpm.scale_min = 0.4
+	dpm.scale_max = 1.0
+	dpm.color = Color(1.0, 0.85, 0.6, 0.35)
+	dust.process_material = dpm
+	var dq := QuadMesh.new()
+	dq.size = Vector2(0.05, 0.05)
+	var dm := StandardMaterial3D.new()
+	dm.albedo_texture = load_tex("glowdot")
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	dm.vertex_color_use_as_albedo = true
+	dq.material = dm
+	dust.draw_pass_1 = dq
+	dust_ref = dust
+	add_child(dust)
+
+func _build_cameras_and_viewports() -> void:
+	cam = Camera3D.new()
+	cam.fov = 30.0  # 长焦压缩透视
+	cam.near = 0.1
+	cam.far = 90.0
+	cam.cull_mask = 0xFFFFF ^ L_FG  # 主画面不画前景层（单独模糊合成）
+	cam.current = true
+	add_child(cam)
+	# 前景失焦层
+	var fg_vp := SubViewport.new()
+	fg_vp.size = VIEW
+	fg_vp.transparent_bg = true
+	fg_vp.own_world_3d = false
+	fg_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	fg_vp_ref = fg_vp
+	add_child(fg_vp)
+	fg_cam = Camera3D.new()
+	fg_cam.fov = 30.0
+	fg_cam.near = 0.1
+	fg_cam.far = 90.0
+	fg_cam.cull_mask = L_FG
+	fg_cam.current = true
+	fg_vp.add_child(fg_cam)
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	var rect := TextureRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_SCALE
+	rect.texture = fg_vp.get_texture()
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var blur := ShaderMaterial.new()
+	blur.shader = load("res://shaders/fg_blur.gdshader")
+	blur.set_shader_parameter("radius", 4.2)  # 轻微失焦，轮廓可辨认
+	rect.material = blur
+	rect.visible = not pano
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(rect)
+	fg_rect_ref = rect
+	# 战斗暗角：只压画面边缘，把视线收回参战者（非全屏滤镜，人物不受影响）
+	battle_vignette = ColorRect.new()
+	battle_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	battle_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vsh := Shader.new()
+	vsh.code = "shader_type canvas_item; uniform float strength : hint_range(0.0, 1.0) = 0.0; void fragment() { vec2 d = UV - vec2(0.5, 0.46); d.x *= 1.55; float v = smoothstep(0.42, 0.95, length(d)); COLOR = vec4(0.0, 0.0, 0.0, v * strength); }"
+	var vmat := ShaderMaterial.new()
+	vmat.shader = vsh
+	battle_vignette.material = vmat
+	battle_vignette.visible = false
+	layer.add_child(battle_vignette)
+	zone_label = Label.new()
+	zone_label.position = Vector2(12, 10)
+	zone_label.z_index = 100
+	zone_label.add_theme_font_size_override("font_size", 14)
+	zone_label.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0, 0.96))
+	zone_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.92))
+	zone_label.add_theme_constant_override("outline_size", 6)
+	zone_label.visible = not pano
+	layer.add_child(zone_label)
+	var caption := Label.new()
+	caption.text = "NIGHTINGALE · 点击移动 · 靠近物件白点涟漪，点物件互动 · 双指放大"
+	caption.position = Vector2(12, VIEW.y - 24)
+	caption.z_index = 100
+	caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	caption.add_theme_constant_override("outline_size", 5)
+	caption.add_theme_font_size_override("font_size", 11)
+	caption.add_theme_color_override("font_color", Color(0.75, 0.82, 0.92, 0.75))
+	caption.visible = not pano
+	if pano:
+		hero.visible = false
+		hero_blob.visible = false
+	layer.add_child(caption)
+	caption_label = caption
+	clue_hint_label = Label.new()
+	clue_hint_label.position = Vector2(VIEW.x / 2.0 - 150.0, 34)
+	clue_hint_label.size = Vector2(300, 20)
+	clue_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	clue_hint_label.z_index = 105
+	clue_hint_label.add_theme_font_size_override("font_size", 12)
+	clue_hint_label.add_theme_color_override("font_color",
+		Color(1.0, 0.72, 0.28, 0.92))
+	clue_hint_label.add_theme_color_override("font_outline_color",
+		Color(0, 0, 0, 0.92))
+	clue_hint_label.add_theme_constant_override("outline_size", 5)
+	clue_hint_label.visible = false
+	layer.add_child(clue_hint_label)
+	# 底部对话（开场/与她交流）
+	dlg_panel = PanelContainer.new()
+	# 底部黑框条：半透明黑底全宽，不遮主画面人物动作
+	dlg_panel.position = Vector2(0, VIEW.y - 54)
+	dlg_panel.size = Vector2(VIEW.x, 54)
+	dlg_panel.z_index = 110
+	var dlg_style := StyleBoxFlat.new()
+	dlg_style.bg_color = Color(0.0, 0.0, 0.0, 0.72)
+	dlg_style.corner_radius_top_left = 0
+	dlg_style.corner_radius_top_right = 0
+	dlg_style.corner_radius_bottom_left = 0
+	dlg_style.corner_radius_bottom_right = 0
+	dlg_style.border_color = Color(0.45, 0.55, 0.72, 0.35)
+	dlg_style.border_width_top = 1
+	dlg_style.content_margin_left = 18
+	dlg_style.content_margin_right = 110
+	dlg_style.content_margin_top = 7
+	dlg_style.content_margin_bottom = 7
+	dlg_panel.add_theme_stylebox_override("panel", dlg_style)
+	dlg_label = RichTextLabel.new()
+	dlg_label.bbcode_enabled = true
+	dlg_label.fit_content = true
+	dlg_label.scroll_active = false
+	dlg_label.add_theme_font_size_override("normal_font_size", 15)
+	dlg_label.add_theme_font_size_override("bold_font_size", 15)
+	dlg_label.add_theme_color_override("default_color",
+		Color(0.95, 0.96, 0.99))
+	dlg_label.add_theme_constant_override("line_separation", 3)
+	dlg_panel.add_child(dlg_label)
+	dlg_panel.visible = false
+	layer.add_child(dlg_panel)
+	dlg_hint = Label.new()
+	dlg_hint.text = "点击继续 >"
+	dlg_hint.position = Vector2(VIEW.x - 96, VIEW.y - 24)
+	dlg_hint.size = Vector2(84, 18)
+	dlg_hint.z_index = 111
+	dlg_hint.add_theme_font_size_override("font_size", 11)
+	dlg_hint.add_theme_color_override("font_color",
+		Color(0.80, 0.86, 0.96, 0.85))
+	dlg_hint.visible = false
+	layer.add_child(dlg_hint)
+	# 右上角小 AUTO 按钮：对话自动推进开关（状态可见）
+	auto_btn = Button.new()
+	auto_btn.text = "AUTO 关"
+	auto_btn.position = Vector2(VIEW.x - 84, 10)
+	auto_btn.size = Vector2(74, 26)
+	auto_btn.z_index = 120
+	auto_btn.add_theme_font_size_override("font_size", 12)
+	auto_btn.add_theme_color_override("font_color", Color(0.72, 0.78, 0.88))
+	var ab_style := StyleBoxFlat.new()
+	ab_style.bg_color = Color(0.03, 0.04, 0.07, 0.62)
+	ab_style.corner_radius_top_left = 5
+	ab_style.corner_radius_top_right = 5
+	ab_style.corner_radius_bottom_left = 5
+	ab_style.corner_radius_bottom_right = 5
+	ab_style.border_color = Color(0.45, 0.55, 0.72, 0.55)
+	ab_style.set_border_width_all(1)
+	auto_btn.add_theme_stylebox_override("normal", ab_style)
+	auto_btn.add_theme_stylebox_override("hover", ab_style)
+	auto_btn.add_theme_stylebox_override("pressed", ab_style)
+	auto_btn.visible = not pano
+	auto_btn.pressed.connect(_toggle_auto)
+	layer.add_child(auto_btn)
+	skip_btn = Button.new()
+	skip_btn.text = "跳过 >>"
+	skip_btn.position = Vector2(VIEW.x - 164, 10)
+	skip_btn.size = Vector2(74, 26)
+	skip_btn.z_index = 120
+	skip_btn.add_theme_font_size_override("font_size", 12)
+	skip_btn.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	skip_btn.add_theme_stylebox_override("normal", ab_style)
+	skip_btn.add_theme_stylebox_override("hover", ab_style)
+	skip_btn.add_theme_stylebox_override("pressed", ab_style)
+	skip_btn.visible = false
+	skip_btn.pressed.connect(_skip_dialogue)
+	layer.add_child(skip_btn)
+	version_btn = Button.new()
+	version_btn.position = Vector2(VIEW.x - 402, 10)
+	version_btn.size = Vector2(150, 26)
+	version_btn.z_index = 120
+	version_btn.add_theme_font_size_override("font_size", 12)
+	version_btn.add_theme_color_override("font_color", Color(0.72, 0.92, 0.80))
+	version_btn.add_theme_stylebox_override("normal", ab_style)
+	version_btn.add_theme_stylebox_override("hover", ab_style)
+	version_btn.add_theme_stylebox_override("pressed", ab_style)
+	version_btn.pressed.connect(_toggle_version)
+	layer.add_child(version_btn)
+	_refresh_version_btn()
+	# ===== P1-4 HUD：状态/目标/背包/选择/交易（克制，不占画面）=====
+	status_label = Label.new()
+	status_label.position = Vector2(12, 32)
+	status_label.z_index = 100
+	status_label.add_theme_font_size_override("font_size", 12)
+	status_label.add_theme_color_override("font_color", Color(0.88, 0.92, 1.0, 0.92))
+	status_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.92))
+	status_label.add_theme_constant_override("outline_size", 5)
+	status_label.visible = false
+	layer.add_child(status_label)
+	objective_label = Label.new()
+	objective_label.position = Vector2(12, 52)
+	objective_label.size = Vector2(430, 20)
+	objective_label.z_index = 100
+	objective_label.add_theme_font_size_override("font_size", 12)
+	objective_label.add_theme_color_override("font_color", Color(1.0, 0.80, 0.45, 0.95))
+	objective_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.92))
+	objective_label.add_theme_constant_override("outline_size", 5)
+	objective_label.visible = false
+	layer.add_child(objective_label)
+	bag_btn = Button.new()
+	bag_btn.text = "背包"
+	bag_btn.position = Vector2(VIEW.x - 244, 10)
+	bag_btn.size = Vector2(74, 26)
+	bag_btn.z_index = 120
+	bag_btn.add_theme_font_size_override("font_size", 12)
+	bag_btn.add_theme_color_override("font_color", Color(0.85, 0.90, 1.0))
+	bag_btn.add_theme_stylebox_override("normal", ab_style)
+	bag_btn.add_theme_stylebox_override("hover", ab_style)
+	bag_btn.add_theme_stylebox_override("pressed", ab_style)
+	bag_btn.visible = false
+	bag_btn.pressed.connect(_toggle_bag)
+	layer.add_child(bag_btn)
+	# v22 读档入口：右上与背包并排，有存档才显示（开场/自由活动都在）
+	load_btn = Button.new()
+	load_btn.text = "读档"
+	load_btn.position = Vector2(VIEW.x - 324, 10)
+	load_btn.size = Vector2(74, 26)
+	load_btn.z_index = 120
+	load_btn.add_theme_font_size_override("font_size", 12)
+	load_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.55))
+	load_btn.add_theme_stylebox_override("normal", ab_style)
+	load_btn.add_theme_stylebox_override("hover", ab_style)
+	load_btn.add_theme_stylebox_override("pressed", ab_style)
+	load_btn.visible = false
+	load_btn.pressed.connect(_load_from_button)
+	layer.add_child(load_btn)
+	# 测试用战斗入口：左上常驻醒目按钮，一键进战斗测效果（含61音效），
+	# 战斗中变退出钮；测试不改存档/金钱/生命（退出恢复）。
+	var test_layer := CanvasLayer.new()
+	test_layer.layer = 30
+	add_child(test_layer)
+	var test_style := StyleBoxFlat.new()
+	test_style.bg_color = Color(0.16, 0.03, 0.04, 0.88)
+	test_style.border_color = Color(1.0, 0.35, 0.30, 0.95)
+	test_style.set_border_width_all(2)
+	test_style.set_corner_radius_all(4)
+	battle_test_btn = Button.new()
+	battle_test_btn.text = "战斗测试 1V1"
+	battle_test_btn.position = Vector2(10, 8)
+	battle_test_btn.size = Vector2(122, 34)
+	battle_test_btn.add_theme_font_size_override("font_size", 16)
+	battle_test_btn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.80))
+	battle_test_btn.add_theme_stylebox_override("normal", test_style)
+	battle_test_btn.add_theme_stylebox_override("hover", test_style)
+	battle_test_btn.add_theme_stylebox_override("pressed", test_style)
+	battle_test_btn.visible = not pano
+	battle_test_btn.pressed.connect(_toggle_battle_test.bind("1v1"))
+	test_layer.add_child(battle_test_btn)
+	for i in 2:
+		var sb := Button.new()
+		sb.text = "1V%d" % (i + 2)
+		sb.position = Vector2(138 + i * 52, 8)
+		sb.size = Vector2(48, 34)
+		sb.add_theme_font_size_override("font_size", 14)
+		sb.add_theme_color_override("font_color", Color(1.0, 0.80, 0.72))
+		sb.add_theme_stylebox_override("normal", test_style)
+		sb.add_theme_stylebox_override("hover", test_style)
+		sb.add_theme_stylebox_override("pressed", test_style)
+		sb.visible = not pano
+		sb.pressed.connect(_toggle_battle_test.bind("1v%d" % (i + 2)))
+		test_layer.add_child(sb)
+		battle_test_btns.append(sb)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.02, 0.03, 0.06, 0.88)
+	panel_style.corner_radius_top_left = 6; panel_style.corner_radius_top_right = 6
+	panel_style.corner_radius_bottom_left = 6; panel_style.corner_radius_bottom_right = 6
+	panel_style.border_color = Color(0.45, 0.55, 0.72, 0.6)
+	panel_style.set_border_width_all(1)
+	panel_style.content_margin_left = 12; panel_style.content_margin_right = 12
+	panel_style.content_margin_top = 10; panel_style.content_margin_bottom = 10
+	bag_panel = PanelContainer.new()
+	bag_panel.position = Vector2(VIEW.x - 264, 44)
+	bag_panel.size = Vector2(252, 240)
+	bag_panel.z_index = 130
+	bag_panel.add_theme_stylebox_override("panel", panel_style)
+	bag_box = VBoxContainer.new()
+	bag_box.add_theme_constant_override("separation", 5)
+	bag_panel.add_child(bag_box)
+	bag_panel.visible = false
+	layer.add_child(bag_panel)
+	choice_panel = PanelContainer.new()
+	choice_panel.position = Vector2(VIEW.x / 2.0 - 190, VIEW.y - 178)
+	choice_panel.size = Vector2(380, 112)
+	choice_panel.z_index = 130
+	choice_panel.add_theme_stylebox_override("panel", panel_style)
+	choice_box = VBoxContainer.new()
+	choice_box.add_theme_constant_override("separation", 6)
+	choice_panel.add_child(choice_box)
+	choice_panel.visible = false
+	layer.add_child(choice_panel)
+	shop_panel = PanelContainer.new()
+	shop_panel.position = Vector2(VIEW.x / 2.0 - 170, 58)
+	shop_panel.size = Vector2(340, 218)
+	shop_panel.z_index = 130
+	shop_panel.add_theme_stylebox_override("panel", panel_style)
+	shop_box = VBoxContainer.new()
+	shop_box.add_theme_constant_override("separation", 5)
+	shop_title = Label.new()
+	shop_title.add_theme_font_size_override("font_size", 14)
+	shop_box.add_child(shop_title)
+	shop_panel.add_child(shop_box)
+	shop_panel.visible = false
+	layer.add_child(shop_panel)
+	# 剖面小窗：右下对话上方，边框融入 UI，不遮对话；做爱段显示
+	xsec_panel = PanelContainer.new()
+	xsec_panel.position = Vector2(VIEW.x - 146, VIEW.y - 166)
+	xsec_panel.size = Vector2(136, 100)
+	xsec_panel.z_index = 105
+	var xs_style := StyleBoxFlat.new()
+	xs_style.bg_color = Color(0.03, 0.04, 0.07, 0.72)
+	xs_style.corner_radius_top_left = 6
+	xs_style.corner_radius_top_right = 6
+	xs_style.corner_radius_bottom_left = 6
+	xs_style.corner_radius_bottom_right = 6
+	xs_style.border_color = Color(0.45, 0.55, 0.72, 0.55)
+	xs_style.set_border_width_all(1)
+	xs_style.content_margin_left = 2
+	xs_style.content_margin_right = 2
+	xs_style.content_margin_top = 2
+	xs_style.content_margin_bottom = 2
+	xsec_panel.add_theme_stylebox_override("panel", xs_style)
+	xsec_tex = TextureRect.new()
+	xsec_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	xsec_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	xsec_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	xsec_panel.add_child(xsec_tex)
+	xsec_panel.visible = false
+	layer.add_child(xsec_panel)
+	# 平面反射镜像相机
+	var refl_vp := SubViewport.new()
+	refl_vp.size = VIEW
+	refl_vp.own_world_3d = false
+	refl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	refl_vp_ref = refl_vp
+	add_child(refl_vp)
+	refl_cam = Camera3D.new()
+	refl_cam.fov = 30.0
+	refl_cam.near = 0.1
+	refl_cam.far = 90.0
+	refl_cam.cull_mask = 0xFFFFF ^ L_GROUND
+	refl_cam.current = true
+	refl_vp.add_child(refl_cam)
+	ground_mat.set_shader_parameter("refl_tex", refl_vp.get_texture())
+
+func _flicker(t: float) -> float:
+	# 霓虹呼吸：旧版每2.7秒31Hz哈希在0.12/0.85间跳=整街频闪主因。
+	# 改慢呼吸±1.5% + 每约11秒一次平滑浅 dip(最低0.84, 约0.9秒), 保留活气不闪眼。
+	var v := 1.0 + sin(t * 0.9) * 0.015 + sin(t * 0.37 + 1.7) * 0.010
+	var cyc := fmod(t, 11.0)
+	if cyc > 9.8:
+		var k := (cyc - 9.8) / 1.2  # 0..1
+		v *= 1.0 - 0.16 * sin(k * PI) * sin(k * PI)
+	return v
+
+func _update_hero_rim(t: float) -> void:
+	# 真实环境轮廓光：遍历场景真实光源（路灯/霓虹/摊位/室内/地下），
+	# 按距离衰减、光源在身后(z<主角)才成轮廓、左右方位决定亮哪侧边缘。
+	# 霓虹闪烁经 light_energy 实时反映；无光处只剩极弱冷色环境边。
+	var hp := Vector3(hero_x, hero_floor + 1.1, _hero_z())
+	var col_acc := Color(0, 0, 0)
+	var w_l := 0.0
+	var w_r := 0.0
+	var w_sum := 0.0
+	for l in light_registry:
+		var li := l as Light3D
+		if not li or not li.visible or not li.is_inside_tree():
+			continue
+		var lp: Vector3 = li.global_position
+		var d := hp.distance_to(lp)
+		var rng_m := 8.0
+		if li is OmniLight3D:
+			rng_m = (li as OmniLight3D).omni_range
+		elif li is SpotLight3D:
+			rng_m = (li as SpotLight3D).spot_range
+		if d > rng_m * 1.6:
+			continue
+		var att := li.light_energy / (1.0 + pow(d / maxf(rng_m * 0.55, 0.1), 2.0))
+		if att < 0.02:
+			continue
+		# 光在身后（建筑侧）轮廓最强；光在身前（镜头侧）只给弱边
+		var behind := clampf((hp.z - lp.z) / 3.0, -1.0, 1.0)
+		var rim_f := 0.30 + 0.70 * maxf(behind, 0.0)
+		var side := clampf((lp.x - hp.x) / 2.2, -1.0, 1.0)  # 光在左<0 右>0
+		var w := att * rim_f
+		w_l += w * pow(maxf(-side, 0.0), 0.7)
+		w_r += w * pow(maxf(side, 0.0), 0.7)
+		# 高饱和光源（霓虹）颜色权重更高，避免被多盏暖光洗成白色
+		var lc := li.light_color
+		var sat := maxf(lc.r, maxf(lc.g, lc.b)) - minf(lc.r, minf(lc.g, lc.b))
+		col_acc += lc * w * (1.0 + sat * 2.2)
+		w_sum += w * (1.0 + sat * 2.2)
+	var target_col := Color(0.35, 0.45, 0.65)  # 无光处极弱冷边
+	if w_sum > 0.001:
+		target_col = col_acc / w_sum
+	# 强度映射：近强光约1.5，远/无光趋近0.06，不自带固定亮度
+	var tl := clampf(w_l * 0.55, 0.0, 0.90)
+	var tr := clampf(w_r * 0.55, 0.0, 0.90)
+	# 单边轮廓光: 只亮朝光一侧, 背光侧完全不亮 (不是描边)
+	if tl >= tr: tr = 0.0
+	else: tl = 0.0
+	# 推饱和读得出色温: 暖光暖边/冷光冷边, 多光混合不洗成白
+	if w_sum > 0.001:
+		var mx := maxf(target_col.r, maxf(target_col.g, target_col.b))
+		var mn := minf(target_col.r, minf(target_col.g, target_col.b))
+		var mid := (mx + mn) * 0.5
+		target_col = Color(clampf(mid + (target_col.r - mid) * 1.4, 0.0, 1.2), clampf(mid + (target_col.g - mid) * 1.4, 0.0, 1.2), clampf(mid + (target_col.b - mid) * 1.4, 0.0, 1.2))
+	if shot_name != "":  # 截图模式直接落定，避免平滑未收敛
+		_rim_col = target_col
+		_rim_l_w = tl
+		_rim_r_w = tr
+	else:  # 平滑过渡(与帧率无关的指数衰减, 低帧率不跳变)
+		var rdt := 0.016 if _rim_last_t < 0.0 else clampf(absf(t - _rim_last_t), 0.001, 0.10)
+		var rk := 1.0 - exp(-rdt * 6.0)
+		_rim_col = _rim_col.lerp(target_col, rk)
+		_rim_l_w = lerpf(_rim_l_w, tl, rk)
+		_rim_r_w = lerpf(_rim_r_w, tr, rk)
+	_rim_last_t = t
+	# flip_h 时左右掩模互换：光在世界左侧应亮画面左侧边缘
+	var wl := _rim_r_w if hero_dir < 0 else _rim_l_w
+	var wr := _rim_l_w if hero_dir < 0 else _rim_r_w
+	if hero_rim_l:
+		hero_rim_l.modulate = Color(_rim_col.r, _rim_col.g, _rim_col.b, 1.0) * wl  # 背光侧0, 无保底描边
+	if hero_rim_r:
+		hero_rim_r.modulate = Color(_rim_col.r, _rim_col.g, _rim_col.b, 1.0) * wr
+
+
+func _dot_fade(dist: float, keep := false) -> float:
+	# v15：交互点只在靠近时渐显（2.4m 内全显，4.2m 外不显示不误触）；
+	# 已选目标/站定目标保持可见，避免走近途中消失。
+	if keep:
+		return 1.0
+	var k := clampf((4.2 - dist) / 1.8, 0.0, 1.0)
+	return k * k * (3.0 - 2.0 * k)
+
+func _p13_dot_done(id: String) -> bool:
+	# v24：处理完的事不留橙点。搜查/线索查完即完成；电话打完完成；
+	# 尸体须遗体处理+血迹清理都完才消失（中间还要点它清血）。
+	if id == "corpse":
+		return corpse_handled and blood_cleaned
+	if id == "phone":
+		return p14_called
+	return clues_examined.has(id)
+
+func _apt_dot_done(i: int) -> bool:
+	# v24：与橙点/阶段目标重复的白点，处理完同步消失；
+	# 烹饪/进食无食材无餐时消失，买到食材/餐后重新出现（可重复生活）。
+	# 出门/淋浴/沙发/床/抽烟等可重复设施白点保留。
+	if not story_dead:
+		return false
+	match i:
+		5:  # 冰箱（与搜查橙点重复）
+			return clues_examined.has("fridge")
+		7:  # 烹饪：食材用完且已做出餐/已进食
+			return int(p14_inv.get("raw_food", 0)) <= 0 \
+				and (int(p14_inv.get("meal", 0)) > 0 or p14_ate)
+		8:  # 进食：餐/零食吃完
+			return p14_ate and int(p14_inv.get("meal", 0)) <= 0 \
+				and int(p14_inv.get("snack", 0)) <= 0
+		10:  # 电视（与线索橙点重复）
+			return clues_examined.has("tv")
+		11:  # 电脑/手机（与电话橙点重复）
+			return p14_called
+		12:  # 换装储物（与衣柜搜查橙点重复）
+			return clues_examined.has("wardrobe")
+	return false
+
+func _set_state(t: float) -> void:
+	var dt_state := 0.016
+	if _prev_set_t >= 0.0:
+		dt_state = clampf(absf(t - _prev_set_t), 0.001, 0.10)
+	_prev_set_t = t
+	t_now = t
+	# 震屏必须衰减: 强命中轻震约0.3秒消退, 不常驻抖动
+	cam_shake *= exp(-dt_state * 9.0)
+	if cam_shake < 0.004:
+		cam_shake = 0.0
+	if zone_label and hero_level in [3, 4]:
+		zone_label.text = _zone_name()
+	if demo or camdemo or fgdemo or ambientdemo or trafficdemo or skylinedemo or shot_name != "":
+		hero_level = 3 if apt_shot >= 0.0 else (shot_level if shot_level >= 0 else 0)
+		hero_floor = _floor_y()
+		cam_floor = hero_floor
+		if apt_shot >= 0.0:
+			indoor_factor = 1.0
+		if zone_label:
+			zone_label.text = _zone_name()
+		if not _shot_vis_applied:
+			_shot_vis_applied = true
+			_apply_level_visibility()
+	# 主角横向行走（固定活动带 z=0）
+	if demo:
+		hero_x = -24.0 + t * 3.2  # 走满连续三屏街道
+		hero_dir = 1
+	elif camdemo:
+		hero_x = -8.5 + t * 1.7  # 商铺段 5 秒真实横移
+		hero_dir = 1
+	elif fgdemo:
+		hero_x = -20.0 + t * 2.3  # 5 秒横移：前景车过边缘→空白路面
+		hero_dir = 1
+	elif ambientdemo:
+		hero_x = -10.0 + (t - AMBIENT_T0) * 0.5  # 20 秒慢走，看路人经过
+		hero_dir = 1
+	elif trafficdemo:
+		hero_x = -16.0 + (t - TRAFFIC_T0) * 1.6  # 12 秒连续横移看交通层次
+		hero_dir = 1
+	elif skylinedemo:
+		hero_x = -8.0 + (t - SKYLINE_T0) * 2.1  # 16 秒横移：缺口远景自然露出
+		hero_dir = 1
+	elif shot_name != "":
+		hero_x = APT_X + apt_shot if apt_shot >= 0.0 else hero_fixed
+		hero_dir = 1
+	var _dx := absf(hero_x - _hero_prev_x)
+	if _dx < 1.0:
+		hero_dist += _dx  # 传送/切层大跳不计入步伐
+		if hero_running and hero_custom == "":
+			run_dist += _dx
+	_hero_prev_x = hero_x
+	var hphase: float = hero_dist / 0.13  # 帧距0.13m：支撑脚贴地不滑（脚幅±0.312m/支撑60%）
+	var bob := 0.0  # 身体起伏已烘进帧（双支撑最低/单支撑最高），不再叠加
+	var hz := hero_custom_z if hero_custom_z > -100.0 else _hero_z()
+	hero.position = Vector3(hero_x, hero_floor + (0.92 if hero_level == 3 else 1.00) + bob + hero_custom_y, hz)
+	hero.flip_h = hero_dir < 0
+	_anim_smooth(hero, hphase)
+	if hero_custom != "":
+		hero.texture = load_tex(hero_custom)
+	elif hero_running and _dx > 0.0001:
+		# 跑动帧: 步频由实际距离驱动(帧距0.24m, 一步两帧0.48m)防滑步;
+		# 双脚交替/双臂反相/身体前倾烘进帧(gen_run.py)
+		hero.texture = load_tex("hero-run-%d" % (int(run_dist / 0.24) % 8))
+	# v19 传教士男帧 120x168 与映月同尺度（男女等比），其余帧旧尺度
+	if hero_custom.begins_with("hero-eat2") or hero_custom.begins_with("hero-hug") \
+			or hero_custom.begins_with("hero-drag"):
+		hero.pixel_size = 0.012
+		hero.offset = Vector2(0, 0)
+		hero.modulate = Color(1.30, 1.25, 1.20)
+	elif hero_custom.begins_with("bt-hero"):
+		hero.pixel_size = 0.0145
+		hero.offset = Vector2(0, 0)
+		hero.modulate = Color(1.85, 1.76, 1.66)
+	elif hero_running and hero_custom == "":
+		hero.pixel_size = 0.024
+		hero.offset = Vector2(-11, 0)
+		hero.modulate = Color(1.75, 1.65, 1.55)  # 无轮廓光掩模时提亮读形
+	elif hero_custom.begins_with("hero-table"):
+		hero.pixel_size = 0.012
+		hero.offset = Vector2(-4, 0)
+		hero.modulate = Color(0.92, 0.88, 0.84)
+	elif hero_custom.begins_with("hero-sleep"):
+		hero.pixel_size = 0.021  # v25 躺长对齐床长 1.74m
+		hero.offset = Vector2(-2, 0)
+		hero.modulate = Color(1.55, 1.50, 1.45)  # 被子暗蓝，提亮可辨
+	else:
+		hero.pixel_size = 0.024
+		hero.offset = Vector2(-2, 0)
+		hero.modulate = Color(1.28, 1.24, 1.20)
+	if hero_level == 3:
+		hero.pixel_size *= 0.92  # 室内人物与放大后家具比例协调
+		hero.modulate *= Color(0.82, 0.72, 0.64)  # 室内暖压调制: 重光影不卡片
+	if woman:
+		woman.position = Vector3(woman_x, 0.92, woman_z)
+		woman.pixel_size = 0.012 * 0.92
+		woman.texture = load_tex(woman_frame)
+		woman.flip_h = woman_flip
+		woman_blob.position = Vector3(woman_x, 0.02, woman_z + 0.06)
+	var hfr := int(floor(hphase)) % 8
+	for pair in [[hero_rim_l, "l"], [hero_rim_r, "r"]]:
+		var rs := pair[0] as Sprite3D
+		if rs:
+			rs.pixel_size = hero.pixel_size
+			rs.texture = load_tex("hero2-rim%s-%d" % [pair[1], hfr])
+			rs.position = hero.position + Vector3(0, 0, 0.02)
+			rs.flip_h = hero.flip_h
+			rs.visible = hero.visible and hero_custom == "" and not hero_running
+	if hero_eye_spr:
+		hero_eye_spr.pixel_size = hero.pixel_size
+		hero_eye_spr.texture = load_tex("hero2-eye-%d" % hfr)
+		hero_eye_spr.position = hero.position + Vector3(0, 0, 0.03)
+		hero_eye_spr.flip_h = hero.flip_h
+		hero_eye_spr.visible = hero.visible and hero_custom == "" and not hero_running
+		hero_eye_spr.modulate = Color(1, 1, 1, 0.82 + 0.18 * sin(t * 2.3))
+	hero_blob.position = Vector3(hero_x, hero_floor + 0.02, hz + 0.06)
+	_update_hero_rim(t)
+	if chimney_smoke:
+		chimney_smoke.emitting = shot_name != "" or fmod(t, 18.0) < 7.0
+	if tv_screen_mat:  # 电视节目画面：约4秒切镜头+不规则明暗闪烁，冷光同步溢出
+		var scene_cols := [Color(0.55, 0.68, 0.92), Color(0.92, 0.72, 0.50),
+			Color(0.45, 0.80, 0.66), Color(0.85, 0.55, 0.62),
+			Color(0.62, 0.58, 0.90)]
+		var sc: Color = scene_cols[int(t / 4.0) % scene_cols.size()]
+		# 电视明暗平滑漂移(旧14Hz哈希+31Hz正弦=室内频闪), 切镜头仍4秒一换
+		var flick: float = 0.94 + 0.06 * sin(t * 1.7) + 0.03 * sin(t * 0.63 + 2.0)
+		if apt_damaged:  # 电视被打坏：黑屏裂纹，偶发电流火花
+			var spark: float = 0.30 * pow(maxf(sin(t * 0.9 + 4.0), 0.0), 24.0)  # 坏电视偶发电流光, 平滑脉冲非逐帧跳
+			tv_screen_mat.albedo_color = Color(0.03, 0.04, 0.06)
+			tv_screen_mat.emission = Color(0.65, 0.78, 1.0)
+			tv_screen_mat.emission_energy_multiplier = spark
+			if tv_light:
+				tv_light.light_energy = spark * 0.4
+		else:
+			tv_screen_mat.albedo_color = sc * flick
+			tv_screen_mat.emission = sc
+			tv_screen_mat.emission_energy_multiplier = 1.6 * flick
+			if tv_light:
+				tv_light.light_color = sc
+				tv_light.light_energy = 0.55 * flick
+	# NPC 双向走动
+	for n in npcs:
+		var sp: float = n["speed"]
+		var dir: int = n["dir"]
+		var raw := fmod(n["off"] + t * sp * dir, 64.0)
+		var x := -32.0 + (raw if raw >= 0.0 else raw + 64.0)
+		var s: Sprite3D = n["spr"]
+		var nphase: float = (n["off"] + t * sp) / float(n["stride"])
+		# 战斗时路人离开战斗范围（向外散开并消失，不穿过战场）
+		var clear := battle_cam
+		if clear > 0.01:
+			x += signf(x - BT_ARENA_X) * clear * 9.0
+		s.position = Vector3(x, n["half_h"] - 0.06, n["z"])
+		var npc_vis := not (battle_active and absf(x - BT_ARENA_X) < 8.5)
+		s.visible = npc_vis
+		(n["blob"] as MeshInstance3D).visible = npc_vis
+		s.flip_h = dir < 0
+		_anim_smooth(s, nphase)
+		(n["blob"] as MeshInstance3D).position = Vector3(x, 0.02, n["z"] + 0.06)
+	_update_ambient(t)
+	_update_traffic(t)
+	if battle_active:
+		for a in ambient:
+			if absf(float(a["x"]) - BT_ARENA_X) < 9.5:
+				(a["spr"] as Sprite3D).visible = false
+				(a["blob"] as MeshInstance3D).visible = false
+		if cart_root and absf(cart_root.position.x - BT_ARENA_X) < 9.5:
+			cart_root.visible = false
+		for a in traffic:  # 通行车辆不穿战斗区
+			var tr := a["root"] as Node3D
+			if absf(tr.position.x - BT_ARENA_X) < 9.0:
+				tr.visible = false
+		for pc in parked_cars:  # 近旁停泊车（如东侧SUV）不挡主体
+			(pc as Node3D).visible = absf((pc as Node3D).position.x - BT_ARENA_X) > 8.0
+	for bc in below_cars:  # 高空下方街道车流光带缓慢移动
+		var bn := bc["node"] as MeshInstance3D
+		bn.position.x = APT_X + 8.0 + fmod(bc["off"] + t * bc["sp"], 30.0)
+	# 前景行人
+	var fx := 30.0 - fmod(t * 1.25, 64.0)
+	fg_walker.visible = not battle_active
+	fg_walker.position = Vector3(fx, 0.45, 10.6)
+	fg_walker.flip_h = true
+	_anim_smooth(fg_walker, t * 1.25 / 0.117)
+	# 霓虹闪烁（光源与发光面同步，地面反射随之同步——真实反射）
+	var fl := _flicker(t)
+	neon_light.light_energy = 2.0 * fl * lerpf(1.0, 0.45, battle_cam)
+	neon_mat.emission_energy_multiplier = 2.4 * fl * lerpf(1.0, 0.38, battle_cam)
+	for i in tv_mats.size():
+		(tv_mats[i] as StandardMaterial3D).emission_energy_multiplier = \
+			(0.97 + 0.05 * sin(t * 1.3 + float(i) * 2.1)) * lerpf(1.0, 0.42, battle_cam)
+	# 摄影机固定高度/角度/焦距，仅横移平滑跟随（软钳制，街端减速）
+	# 战斗专用摄影机：按参战者包围盒推近/拉远，中心平滑跟随四人
+	battle_cam = lerpf(battle_cam, 1.0 if battle_active else 0.0,
+		1.0 - exp(-dt_state * 3.4))  # 与帧率无关，约1秒推近到位
+	if battle_cam < 0.001:
+		battle_cam = 0.0
+	var bc := battle_cam * battle_cam * (3.0 - 2.0 * battle_cam)  # smoothstep
+	var want_x := bt_arena_x
+	var want_z := 12.6
+	if group_battle and group_battle.active and not group_battle.units.is_empty():
+		var bb: Dictionary = group_battle.bounds()
+		want_x = bt_arena_x + clampf(float(bb["cx"]), -1.3, 1.3)
+		# 3D人物高约1.80m：单挑占画面高约1/3(z≈9.8，同P3样片)，多人拉远全员可见
+		var frac := 0.34 if int(bb["n"]) <= 2 else (0.33 if int(bb["n"]) == 3 else 0.32)
+		want_z = 1.80 / frac / (2.0 * tan(deg_to_rad(15.0)))
+		# 横向包围盒兜底：所有人完整可见留边
+		want_z = maxf(want_z, (float(bb["span"]) + 2.6) / (2.0 * tan(deg_to_rad(15.0)) * 2.335))
+		# P2-1D 电影运镜: 决策略拉开看清牌面, 交锋推近人物(平滑由 battle_cam_z 插值)
+		want_z *= 1.07 if group_battle.window_open else 0.96
+	if absf(want_x - battle_cam_x) < 0.06:
+		want_x = battle_cam_x  # 中心死区: 小步进退/击退不拽镜头
+	battle_cam_x = lerpf(battle_cam_x, want_x, 1.0 - exp(-dt_state * 2.4))
+	battle_cam_z = lerpf(battle_cam_z, want_z, 1.0 - exp(-dt_state * 1.6))
+	var cam_x := lerpf(hero_x, battle_cam_x, bc)
+	if far_root:  # 远景慢视差：跟随系数0.30 + z=-34 距离，约中景1/3速度
+		far_root.position.x = 16.6 + (cam_x - 15.0) * 0.30
+		var tcyc := fmod(t, 72.0)
+		far_train.position.x = -52.0 + tcyc * 2.2  # 列车光带缓慢通过
+		far_train.visible = tcyc < 58.0
+	if old_cam:
+		cam.position = Vector3(cam_x, 1.95, 22.0)
+		cam.look_at(Vector3(cam_x, 2.70, 0.0), Vector3.UP)
+	else:
+		# 摄影机：高2.224m / 俯拍2.5°锁定（Hao 18:25）/ FOV30，仅随楼层平移
+		# 公寓室内机位：降低拉近（高2.55m/z11.5/看向1.25m），FOV不变
+		var base_h := CAM_H
+		if pitch_override >= 0.0:
+			base_h = CAM_LOOK_Y + CAM_Z * tan(deg_to_rad(pitch_override))
+		var tf_target := clampf((hero_x - APT_X - 12.2) / 2.6, 0.0, 1.0) \
+			if hero_level == 3 else 0.0
+		terrace_factor = tf_target if shot_name != "" \
+			else lerpf(terrace_factor, tf_target, 0.06)
+		var tf := terrace_factor * indoor_factor
+		var ev_target := 1.0 if opening and opening_phase in [12, 13, 14, 21, 22] else 0.0
+		cam_event = lerpf(cam_event, ev_target, 0.045)
+		var ch := lerpf(lerpf(base_h, 2.55, indoor_factor), 3.6, tf)
+		var cz := lerpf(lerpf(CAM_Z, 11.5, indoor_factor), 14.5, tf)
+		var ly := lerpf(lerpf(CAM_LOOK_Y, 1.25, indoor_factor), -0.7, tf)
+		# 战斗机位：略低、看向人物腰胸，商铺退到上沿背景
+		ch = lerpf(ch, 1.62, bc)
+		cz = lerpf(cz, battle_cam_z, bc)
+		ly = lerpf(ly, 1.16, bc)
+		# 事件推近：女上/扫射段镜头缓推，人物读形（游戏内镜头，非视频）
+		ch = lerpf(ch, 2.72, cam_event)
+		cz = lerpf(cz, 11.6, cam_event)
+		ly = lerpf(ly, 0.95, cam_event)
+		var shake := Vector3(sin(t * 23.0), cos(t * 19.0), 0.0) * 0.045 * cam_shake  # 低频震, 高频61Hz在低帧率下混叠成频闪
+		cam.position = Vector3(cam_x, cam_floor + ch, cz) + shake
+		cam.look_at(Vector3(cam_x, cam_floor + ly, 0.0) + shake, Vector3.UP)
+	# v15 双指/滚轮缩放：改 FOV（限幅1.0-2.4，平滑，松手保持），
+	# 主/前景/反射三相机同步，2.5°俯角与构图不变，UI 不缩放。
+	zoom_cur = lerpf(zoom_cur, zoom_target, 0.18)
+	var fov_now := 30.0 / zoom_cur
+	cam.fov = fov_now
+	fg_cam.fov = fov_now
+	refl_cam.fov = fov_now
+	# 构图上移一点点：frustum 偏移裁掉更多底部路面（室内渐退为0）
+	var fo := Vector2(0.0, lerpf(0.055 * (1.0 - indoor_factor), 0.045, bc))
+	if fg_rect_ref:
+		fg_rect_ref.visible = not pano and battle_cam < 0.5  # 前景车/栏杆不挡主体
+	if battle_vignette:
+		battle_vignette.visible = battle_cam > 0.01
+		(battle_vignette.material as ShaderMaterial).set_shader_parameter(
+			"strength", battle_cam * 0.52)
+	cam.frustum_offset = fo
+	fg_cam.frustum_offset = fo
+	refl_cam.frustum_offset = fo
+	fg_cam.global_transform = cam.global_transform
+	# 镜像相机（关于 y=0 平面反射，右向量取反保持行列式为正）
+	var b := cam.global_transform.basis
+	var r := Vector3(-b.x.x, b.x.y, -b.x.z)
+	var u := Vector3(b.y.x, -b.y.y, b.y.z)
+	var bk := Vector3(b.z.x, -b.z.y, b.z.z)
+	refl_cam.global_transform = Transform3D(Basis(r, u, bk),
+		Vector3(cam.position.x, -cam.position.y, cam.position.z))
+	var vp: Projection = refl_cam.get_camera_projection() * \
+		Projection(refl_cam.global_transform.affine_inverse())
+	ground_mat.set_shader_parameter("refl_vp", vp)
+	ground_mat.set_shader_parameter("cam_pos", cam.position)
+	for di in apt_dots.size():
+		var dd: Dictionary = apt_dots[di]
+		var done_a := _apt_dot_done(di)
+		if done_a:
+			if armed_apt == di: armed_apt = -1
+			if pending_apt == di: pending_apt = -1
+		var keep_a := not done_a and (armed_apt == di or pending_apt == di)
+		var fade_a := _dot_fade(absf(hero_x - float(dd["stand"])), keep_a)
+		# v25 白色涟漪点慢闪（周期约2.9秒）；同物件橙涟漪点在场时白涟漪点让位
+		var orange_on := story_dead and String(dd.get("orange_id", "")) != "" \
+			and not _p13_dot_done(String(dd["orange_id"]))
+		var a_arm := armed_apt == di
+		var pulse := (0.88 if a_arm else \
+			0.72 + 0.26 * sin(t * 2.2 + float(di) * 0.7)) * fade_a
+		_outline_alpha(dd, pulse)
+		_outline_visible(dd, hero_level == 3 and not opening \
+			and act_kind == "" and not done_a and not orange_on \
+			and fade_a > 0.02)
+	for di in click_dots.size():
+		var cd: Dictionary = click_dots[di]
+		var armed := armed_dot == String(cd["id"])
+		var keep_c := armed or pending_dot == String(cd["id"])
+		var fade_c := _dot_fade(absf(hero_x - float(cd["stand"])), keep_c)
+		var pulse2 := (0.72 + 0.28 * sin(t * (5.0 if armed else 2.6) \
+			+ float(di) * 0.7)) * fade_c
+		(cd["mat"] as StandardMaterial3D).albedo_color.a = pulse2
+		(cd["node"] as MeshInstance3D).scale = Vector3.ONE * \
+			(((1.05 + 0.35 * pulse2) if armed else (0.85 + 0.30 * pulse2)) \
+			* (0.55 + 0.45 * fade_c))
+		var dot_ok := true
+		if String(cd["id"]) == "battle":
+			dot_ok = story_dead and p14_stage >= 5 and not battle_done \
+				and not battle_active
+		if String(cd["id"]) == "office_in":
+			dot_ok = story_dead and p14_stage >= 5 and battle_done and not battle_active
+		if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
+			dot_ok = false
+		if String(cd["action"]) == "office_loot" and office_loot.has(String(cd["id"])):
+			dot_ok = false  # 搜刮完撤点(v24规则)
+		if String(cd["id"]) == "office_shortcut_unlock" and office_shortcut:
+			dot_ok = false
+		(cd["node"] as MeshInstance3D).visible = not pano and dot_ok \
+			and int(cd["level"]) == hero_level and fade_c > 0.02
+	var nearest_clue := 999.0
+	var nearest_dir := 0
+	for pd in p13_dots:
+		var done := _p13_dot_done(String(pd["id"]))
+		if done:
+			if p13_armed == String(pd["id"]): p13_armed = ""
+			if p13_pending == String(pd["id"]): p13_pending = ""
+		var parmed := not done and p13_armed == String(pd["id"])
+		var keep_p := parmed or (not done and p13_pending == String(pd["id"]))
+		var cdist := absf(hero_x - float(pd["stand"]))
+		var fade_p := _dot_fade(cdist, keep_p)
+		# v25 橙色涟漪点慢闪，与白涟漪点区分；处理完消失（v24规则）
+		var pp := (0.95 if parmed else \
+			0.82 + 0.18 * sin(t * 2.2)) * fade_p
+		_outline_alpha(pd, pp)
+		_outline_visible(pd, story_dead and hero_level == 3 and not done \
+			and act_kind == "" and fade_p > 0.02)
+		if story_dead and not done and cdist < nearest_clue:
+			nearest_clue = cdist
+			nearest_dir = 1 if float(pd["stand"]) > hero_x else -1
+	if clue_hint_label:
+		# 找不到线索时的弱提示：方向+距离，不占画面、不剧透内容
+		if story_dead and hero_level == 3 and not exam_active \
+				and nearest_clue < 900.0:
+			clue_hint_label.visible = true
+			if nearest_clue > 3.4:
+				clue_hint_label.text = "◇ 线索在%s · 约 %.0f 米" % \
+					["东边 →" if nearest_dir > 0 else "← 西边", nearest_clue]
+			elif p13_armed != "":
+				clue_hint_label.text = "◇ 再点橙色涟漪点查看"
+			else:
+				clue_hint_label.text = "◇ 橙色涟漪点是线索 · 走近点物件"
+		else:
+			clue_hint_label.visible = false
+	if hero_blood_spr:
+		hero_blood_spr.visible = hero_wounded and not p14_bandaged and hero_custom == "" and hero.visible
+		hero_blood_spr.position = hero.position + Vector3(0, 0, 0.04)
+		hero_blood_spr.flip_h = hero.flip_h
+	if hero_wounded and not p14_bandaged and hero_level == 3 and not opening \
+			and absf(hero_x - blood_trail_x) > 0.8:
+		blood_trail_x = hero_x  # 带伤行走滴血留痕
+		_floor_decal(damage_root, "blood-pool", hero_x - APT_X, 0.9,
+			Vector2(0.34, 0.20), sin(t * 7.0) * 0.6, 0.048)
+	if woman_outlines.size() > 0:
+		var fade_w := _dot_fade(absf(hero_x - (woman_x - 0.78)), woman_armed)
+		var wp := (0.88 if woman_armed else \
+			0.72 + 0.26 * sin(t * 2.2)) * fade_w
+		_sprite_outline_sync(woman_outlines, wp, false and hero_level == 3 \
+			and opening_phase == 9 and not story_dead and fade_w > 0.02)
+	# v25 尸体橙涟漪点副本跟随映月帧（遗体处理后改描血迹，见 _outline_visible）
+	for pd2 in p13_dots:
+		if String(pd2["id"]) == "corpse":
+			_sprite_outline_sync(pd2.get("sprite_outlines", []), 1.0, false, true)
+	if click_marker and click_marker_t > 0.0:
+		click_marker_t = maxf(click_marker_t - 0.016, 0.0)
+		var mm := click_marker.material_override as StandardMaterial3D
+		mm.albedo_color.a = click_marker_t / 0.6 * 0.9
+		click_marker.scale = Vector3.ONE * (1.6 - click_marker_t)
+		click_marker.visible = click_marker_t > 0.0
+	var indoor_target := 1.0 if hero_level in [3, 4] else 0.0
+	indoor_factor = lerpf(indoor_factor, indoor_target, 0.16)
+	_apply_indoor_transition()
+	_update_audio_mix(0.016)
+
+func _process(delta: float) -> void:
+	if p3demo:
+		p3_node.process_demo(delta)
+	elif shot_name != "":
+		shot_frame += 1
+		_set_state(fixed_t)
+		if shot_frame == 16:
+			get_viewport().get_texture().get_image().save_png("res://" + shot_name + ".png")
+			DirAccess.make_dir_recursive_absolute("res://capture")
+			fg_vp_ref.get_texture().get_image().save_png("res://capture/fg_" + shot_name + ".png")
+		if shot_frame > 18:
+			get_tree().quit()
+	elif camdemo:
+		demo_frame += 1
+		var tt := demo_frame / 10.0
+		_set_state(tt)
+		if demo_frame >= 6 and demo_frame <= 55:
+			var img := get_viewport().get_texture().get_image()
+			DirAccess.make_dir_recursive_absolute("res://capture")
+			img.save_png("res://capture/camframe_%03d.png" % (demo_frame - 5))
+			if demo_frame == 11:
+				img.save_png("res://cam1.png")
+			if demo_frame == 30:
+				img.save_png("res://cam2.png")
+				fg_vp_ref.get_texture().get_image().save_png("res://capture/fg_cam2.png")
+			if demo_frame == 50:
+				img.save_png("res://cam3.png")
+		if demo_frame > 56:
+			get_tree().quit()
+	elif demo:
+		demo_frame += 1
+		_set_state(demo_frame / 10.0)
+		if demo_frame >= 6 and demo_frame <= 155:
+			var img := get_viewport().get_texture().get_image()
+			DirAccess.make_dir_recursive_absolute("res://capture")
+			img.save_png("res://capture/frame_%03d.png" % (demo_frame - 5))
+			if demo_frame == 81:
+				img.save_png("res://preview.png")
+				fg_vp_ref.get_texture().get_image().save_png("res://capture/debug_fg.png")
+				refl_vp_ref.get_texture().get_image().save_png("res://capture/debug_refl.png")
+		if demo_frame > 156:
+			get_tree().quit()
+	elif fgdemo:
+		demo_frame += 1
+		_set_state(demo_frame / 10.0)
+		if demo_frame >= 6 and demo_frame <= 55:
+			DirAccess.make_dir_recursive_absolute("res://capture")
+			get_viewport().get_texture().get_image().save_png(
+				"res://capture/fgframe_%03d.png" % (demo_frame - 5))
+		if demo_frame > 56:
+			get_tree().quit()
+	elif ambientdemo:
+		demo_frame += 1
+		_set_state(AMBIENT_T0 + demo_frame / 10.0)
+		if demo_frame >= 6 and demo_frame <= 205:
+			DirAccess.make_dir_recursive_absolute("res://capture")
+			get_viewport().get_texture().get_image().save_png(
+				"res://capture/ambframe_%03d.png" % (demo_frame - 5))
+		if demo_frame > 206:
+			get_tree().quit()
+	elif trafficdemo:
+		demo_frame += 1
+		_set_state(TRAFFIC_T0 + demo_frame / 10.0)
+		if demo_frame >= 6 and demo_frame <= 125:
+			DirAccess.make_dir_recursive_absolute("res://capture")
+			get_viewport().get_texture().get_image().save_png(
+				"res://capture/trframe_%03d.png" % (demo_frame - 5))
+		if demo_frame > 126:
+			get_tree().quit()
+	elif skylinedemo:
+		demo_frame += 1
+		_set_state(SKYLINE_T0 + demo_frame / 10.0)
+		if demo_frame >= 6 and demo_frame <= 165:
+			DirAccess.make_dir_recursive_absolute("res://capture")
+			get_viewport().get_texture().get_image().save_png(
+				"res://capture/skyframe_%03d.png" % (demo_frame - 5))
+		if demo_frame > 166:
+			get_tree().quit()
+	elif apttest:
+		_run_apttest()
+	elif aptdemo:
+		_run_aptdemo()
+	elif safedemo or alleydemo:
+		_run_scripted_demo()
+	elif looptest:
+		_run_looptest()
+	elif clicktest:
+		_run_clicktest()
+	elif clickdemo:
+		_run_clickdemo()
+	elif p14test:
+		_run_p14test()
+	elif p14demo:
+		_run_p14demo(delta)
+	elif v22demo:
+		_run_v22demo()
+	elif v23demo:
+		_run_v23demo()
+	elif v24demo:
+		_run_v24demo()
+	elif v25demo:
+		_run_v25demo()
+	elif grouptest or battletest:
+		_run_grouptest()
+	elif battlevisualdemo:
+		_run_battlevisualdemo(delta)
+	elif officetest:
+		_run_officetest()
+	elif officedemo:
+		_run_officedemo(delta)
+	elif p21ddemo:
+		_run_p21ddemo(delta)
+	elif weatherdemo:
+		_run_weatherdemo(delta)
+	elif stancedemo:
+		_run_stancedemo(delta)
+	elif guarddemo:
+		_run_guarddemo(delta)
+	elif p2demo:
+		_run_p2demo(delta)
+	elif groupdemo or battledemo:
+		_run_groupdemo(delta)
+	elif interactdemo:
+		_run_interactdemo(delta)
+	elif rundemo:
+		_run_rundemo(delta)
+	elif audiotest:
+		_run_audiotest()
+	elif openingtest:
+		_run_openingtest()
+	elif v15demo:
+		_run_v15demo()
+	elif openingdemo:
+		_run_openingdemo()
+	elif stairdemo:
+		# 廢樓楼梯上下行验证：街道->进门上楼->二层->下楼回街道
+		demo_frame += 1
+		if demo_frame == 1:
+			hero_level = 0
+			hero_x = 25.5
+			hero_zoff = 0.0
+			_apply_level_visibility()
+		var sdir := 1.0 if demo_frame < 95 else -1.0
+		_move_hero(sdir * delta * 2.3)
+		cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+		_set_state(t_now + delta)
+		if demo_frame >= 6 and demo_frame % 2 == 0:
+			DirAccess.make_dir_recursive_absolute("res://capture")
+			get_viewport().get_texture().get_image().save_png(
+				"res://capture/stairframe_%03d.png" % (demo_frame / 2))
+		if demo_frame == 34:
+			get_viewport().get_texture().get_image().save_png("res://stairs-v4.png")
+		if demo_frame > 190:
+			print("STAIRDEMO DONE x=", hero_x, " level=", hero_level,
+				" floor=", hero_floor)
+			get_tree().quit()
+	elif loopdemo:
+		loop_frame += 1
+		if loop_frame == 1:
+			hero_level = 0
+			hero_x = -27.0
+			hero_zoff = 0.0
+			_apply_level_visibility()
+		var dir := 1.0 if hero_level < 2 else -1.0
+		if hero_level == 2 and not door_open and hero_x < -36.5:
+			_open_door()
+		_move_hero(dir * delta * 13.0)
+		cam_floor = hero_floor
+		_set_state(t_now + delta)
+		if loop_frame % 2 == 0:
+			DirAccess.make_dir_recursive_absolute("res://capture")
+			get_viewport().get_texture().get_image().save_png(
+				"res://capture/loopframe_%03d.png" % (loop_frame / 2))
+		if hero_level == 0 and loop_frame > 60 and abs(hero_x - MANHOLE_X) < 0.2:
+			print("LOOPDEMO DONE frames=", loop_frame)
+			get_tree().quit()
+		if loop_frame > 2400:
+			print("LOOPDEMO TIMEOUT x=", hero_x, " level=", hero_level)
+			get_tree().quit()
+	else:
+		_bt_street_update()
+		if battle_active:
+			_update_battle(delta)
+			cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+			_set_state(t_now + delta)
+			return
+		if opening:
+			_update_opening(delta)
+			cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+			_set_state(t_now + delta)
+			return
+		_update_action(delta)
+		_office_tick(delta)
+		_p14_tick(delta)
+		if exam_active and _open_lines_tick(delta, 3.2):
+			exam_active = false
+			if pending_choice != "":
+				_show_choices()
+		if dlg_t > 0.0 and not exam_active:
+			dlg_t -= delta
+			if dlg_t <= 0.0 and dlg_panel:
+				dlg_panel.visible = false
+				if dlg_hint:
+					dlg_hint.visible = false
+				if caption_label:
+					caption_label.visible = true
+		if woman_talk_t > 0.0:
+			woman_talk_t -= delta
+			woman_frame = "woman-sitface-%d" % (1 + int(t_now * 3.0) % 2)
+			if woman_talk_t <= 0.0:
+				woman_frame = "woman-sitface-0"
+		var move := 0.0
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			move -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			move += 1.0
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) or touch_z < 0.0:
+			_move_hero_z(-delta * 2.0)
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or touch_z > 0.0:
+			_move_hero_z(delta * 2.0)
+		if touch_move != 0.0:
+			move = touch_move
+		if hero_seated and (move != 0.0 or nav_has):
+			_start_stand()
+		if hero_stand_t > 0.0:
+			hero_stand_t -= delta
+			var k := clampf(1.0 - hero_stand_t / 0.55, 0.0, 1.0)
+			hero_custom_y = 0.10 * (1.0 - k)
+			hero_custom_z = lerpf(-1.08, 0.9, k * k)
+			if hero_stand_t <= 0.0:
+				hero_seated = false
+				hero_custom = ""
+				hero_custom_z = -999.0
+				hero_custom_y = 0.0
+				hero.shaded = true
+		elif move != 0.0:
+			_cancel_nav()
+			hero_running = Input.is_key_pressed(KEY_SHIFT)
+			_move_hero(move * delta * _hero_speed() * (1.9 if hero_running else 1.0))
+		else:
+			_nav_step(delta)
+		if Input.is_key_pressed(KEY_E) or touch_e:
+			touch_e = false
+			_try_interact()
+		if Input.is_key_pressed(KEY_R):
+			door_open = false
+			_apply_door()
+			_save_door()
+		cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+		_set_state(t_now + delta)
+
+# ================= 美术标杆段（夜莺旅馆+相邻店铺，约14米） =================
+func _mat_tex(n: String, rough := 0.85, metal := 0.0, uv := Vector3.ONE,
+		tint := Color.WHITE) -> StandardMaterial3D:
+	var m := mat_albedo(n, rough, metal)
+	m.uv1_scale = uv
+	m.albedo_color = tint
+	return m
+
+func _tube(parent: Node, pts: Array, r: float, material: Material) -> void:
+	for i in range(pts.size() - 1):
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var seg := cyl(parent, (a + b) / 2.0, r, a.distance_to(b), material)
+		seg.look_at_from_position((a + b) / 2.0, b, Vector3.UP)
+		seg.rotate_object_local(Vector3.RIGHT, PI / 2)
+
+func _catenary(parent: Node, a: Vector3, b: Vector3, sag: float, r: float,
+		material: Material) -> void:
+	var pts: Array = []
+	for i in 13:
+		var t := float(i) / 12.0
+		var p := a.lerp(b, t)
+		p.y -= sin(t * PI) * sag
+		pts.append(p)
+	_tube(parent, pts, r, material)
+
+func _window_unit(parent: Node, x: float, y: float, z: float, w: float, h: float,
+		lit: Color, energy: float, curtain: int, broken := false) -> void:
+	var frame := mat_color(Color(0.16, 0.15, 0.14), 0.7, 0.2)
+	var sill := _mat_tex("bench_concrete", 0.9, 0.0, Vector3(1, 0.3, 1))
+	# 真实窗框几何：上下左右框 + 窗台 + 中棂
+	box(parent, Vector3(x, y + h / 2, z), Vector3(w + 0.14, 0.10, 0.14), frame)
+	box(parent, Vector3(x, y - h / 2 - 0.04, z + 0.05), Vector3(w + 0.24, 0.09, 0.26), sill)
+	box(parent, Vector3(x - w / 2 - 0.03, y, z), Vector3(0.10, h, 0.14), frame)
+	box(parent, Vector3(x + w / 2 + 0.03, y, z), Vector3(0.10, h, 0.14), frame)
+	box(parent, Vector3(x, y, z + 0.01), Vector3(0.055, h, 0.08), frame)
+	box(parent, Vector3(x, y + h * 0.18, z + 0.01), Vector3(w, 0.05, 0.08), frame)
+	# 玻璃：低粗糙度、微自发光（室内光），非平面色块——内有帘/暗部层次
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = lit.darkened(0.55)
+	glass.roughness = 0.12
+	glass.metallic = 0.25
+	if energy > 0.01:
+		glass.emission_enabled = true
+		glass.emission = lit
+		glass.emission_energy_multiplier = energy
+	quad(parent, Vector3(x, y, z - 0.05), Vector2(w, h), glass)
+	if curtain != 0:
+		var cm := _mat_tex("bench_cloth", 0.95, 0.0, Vector3(0.6, 1, 1),
+			Color(0.62, 0.60, 0.58))
+		var cw := w * (0.42 if curtain > 0 else 0.30)
+		var cx := x + (w / 2 - cw / 2) * signf(curtain)
+		box(parent, Vector3(cx, y, z - 0.015), Vector3(cw, h * 0.96, 0.03), cm)
+	if broken:
+		var board := box(parent, Vector3(x, y - 0.1, z + 0.06),
+			Vector3(w * 1.05, 0.16, 0.04), mat_color(Color(0.34, 0.26, 0.18), 0.9))
+		board.rotation.z = deg_to_rad(14)
+
+func _balcony(parent: Node, x: float, y: float, z: float, w: float) -> void:
+	var conc := _mat_tex("bench_concrete", 0.9)
+	var iron := _mat_tex("bench_rust", 0.55, 0.55, Vector3(1, 0.2, 1))
+	box(parent, Vector3(x, y, z + 0.5), Vector3(w, 0.13, 1.05), conc)
+	box(parent, Vector3(x, y + 0.86, z + 1.0), Vector3(w, 0.055, 0.055), iron)
+	box(parent, Vector3(x, y + 0.45, z + 1.0), Vector3(w, 0.04, 0.04), iron)
+	var n := int(w / 0.16)
+	for i in n + 1:
+		box(parent, Vector3(x - w / 2 + i * 0.16, y + 0.45, z + 1.0),
+			Vector3(0.03, 0.85, 0.03), iron)
+	for sx in [-1.0, 1.0]:
+		box(parent, Vector3(x + sx * w / 2, y + 0.86, z + 0.5),
+			Vector3(0.05, 0.05, 1.0), iron)
+	# 阳台杂物：花盆/晾衣/纸箱
+	cyl(parent, Vector3(x - w / 2 + 0.3, y + 0.2, z + 0.8), 0.14, 0.26,
+		mat_color(Color(0.45, 0.26, 0.18), 0.9), L_WORLD, Vector3.ZERO, 0.17)
+	var leaf := MeshInstance3D.new()
+	var lm := SphereMesh.new()
+	lm.radius = 0.22; lm.height = 0.4
+	lm.material = mat_color(Color(0.16, 0.30, 0.18), 0.95)
+	leaf.mesh = lm
+	leaf.position = Vector3(x - w / 2 + 0.3, y + 0.48, z + 0.8)
+	parent.add_child(leaf)
+	var laundry := quad(parent, Vector3(x + w / 2 - 0.45, y + 0.55, z + 0.97),
+		Vector2(0.62, 0.7), _mat_tex("bench_cloth", 0.95, 0.0, Vector3(0.5, 0.7, 1),
+		Color(0.55, 0.62, 0.70)))
+	laundry.rotation.x = deg_to_rad(4)
+
+func _shelf_goods(parent: Node, x: float, y: float, z: float, w: float, kind: int) -> void:
+	var wood := mat_color(Color(0.30, 0.23, 0.17), 0.85)
+	for lvl in 3:
+		var sy := y + lvl * 0.52
+		box(parent, Vector3(x, sy, z), Vector3(w, 0.05, 0.34), wood)
+		var n := int(w / 0.24)
+		for i in n:
+			var gx := x - w / 2 + 0.14 + i * 0.24
+			if kind == 0:  # 麵館：罐瓶碗碟
+				var cols := [Color(0.62, 0.34, 0.18), Color(0.72, 0.62, 0.42),
+					Color(0.36, 0.48, 0.36), Color(0.66, 0.66, 0.62)]
+				cyl(parent, Vector3(gx, sy + 0.15, z), 0.075, 0.26,
+					mat_color(cols[(i + lvl) % 4], 0.35))
+				cyl(parent, Vector3(gx, sy + 0.30, z), 0.05, 0.05,
+					mat_color(Color(0.5, 0.16, 0.12), 0.5))
+			else:  # 電子維修：零件盒/小屏
+				box(parent, Vector3(gx, sy + 0.13, z), Vector3(0.19, 0.22, 0.26),
+					mat_color([Color(0.20, 0.24, 0.30), Color(0.34, 0.30, 0.24),
+						Color(0.16, 0.30, 0.34)][(i + lvl) % 3], 0.7))
+				if (i + lvl) % 3 == 0:
+					var scr := mat_color(Color(0.04, 0.08, 0.10), 0.3)
+					scr.emission_enabled = true
+					scr.emission = Color(0.45, 0.85, 1.0)
+					scr.emission_energy_multiplier = 0.55
+					quad(parent, Vector3(gx, sy + 0.14, z + 0.14), Vector2(0.14, 0.11), scr)
+
+func _hanging_lamp(parent: Node, pos: Vector3, color: Color, energy: float) -> void:
+	cyl(parent, pos + Vector3(0, 0.35, 0), 0.012, 0.7, mat_color(Color(0.05, 0.05, 0.06), 0.7))
+	cyl(parent, pos, 0.16, 0.16, _mat_tex("bench_rust", 0.5, 0.5), L_WORLD,
+		Vector3.ZERO, 0.06)
+	var bulb := mat_color(Color(0.2, 0.16, 0.1), 0.4)
+	bulb.emission_enabled = true
+	bulb.emission = color
+	bulb.emission_energy_multiplier = 2.6
+	var sph := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.07; sm.height = 0.14; sm.material = bulb
+	sph.mesh = sm
+	sph.position = pos + Vector3(0, -0.10, 0)
+	parent.add_child(sph)
+	omni(parent, pos + Vector3(0, -0.15, 0.25), color, energy, 6.5)
+
+func _build_benchmark() -> void:
+	var root := Node3D.new()
+	root.name = "Benchmark"
+	add_child(root)
+	var wall := _mat_tex("bench_wall", 0.92, 0.0, Vector3(1.6, 1.6, 1.6),
+		Color(1.28, 1.24, 1.18))
+	var wall2 := _mat_tex("bench_wall", 0.92, 0.0, Vector3(1.6, 1.6, 1.6),
+		Color(1.05, 1.10, 1.18))
+	var conc := _mat_tex("bench_concrete", 0.9)
+	var rust := _mat_tex("bench_rust", 0.58, 0.5)
+	var dark := mat_color(Color(0.07, 0.07, 0.09), 0.95)
+	# 错层立面：左店凸出 / 旅馆退后 / 右店居中，地面层留凹门廊与橱窗洞口
+	box(root, Vector3(-8.6, 5.95, -5.0), Vector3(4.8, 5.7, 1.3), wall)     # 左 y3.1..8.8 z前-4.35
+	box(root, Vector3(-3.5, 6.25, -5.45), Vector3(5.4, 6.3, 1.4), wall2)   # 旅馆 y3.1..9.4 z前-4.75
+	box(root, Vector3(1.1, 5.5, -5.1), Vector3(3.8, 4.8, 1.3), wall)       # 右 y3.1..7.9 z前-4.45
+	# 楼层腰线错层（每栋高度不同）
+	for spec in [[-8.6, 4.95, -4.28, 4.95], [-8.6, 6.85, -4.28, 4.95],
+			[-3.5, 5.25, -4.68, 5.55], [-3.5, 7.15, -4.68, 5.55],
+			[1.1, 4.85, -4.38, 3.95], [1.1, 6.55, -4.38, 3.95]]:
+		box(root, Vector3(spec[0], spec[1], spec[2]), Vector3(spec[3], 0.14, 0.22), conc)
+	# 窗户：每层大小/亮暗/窗帘/破损各异，不重复
+	var warm := Color(1.0, 0.72, 0.42)
+	var cool := Color(0.62, 0.82, 0.95)
+	_window_unit(root, -10.1, 4.05, -4.33, 0.95, 1.35, warm, 0.85, 1)
+	_window_unit(root, -8.55, 4.0, -4.33, 0.75, 1.2, cool, 0.30, -1)
+	_window_unit(root, -7.15, 4.1, -4.33, 1.05, 1.45, Color(0.1, 0.12, 0.16), 0.0, 0, true)
+	_window_unit(root, -9.7, 5.95, -4.33, 0.8, 1.25, warm, 0.55, -1)
+	_window_unit(root, -8.1, 5.9, -4.33, 1.1, 1.5, warm, 1.0, 1)
+	_window_unit(root, -6.85, 6.0, -4.33, 0.7, 1.1, Color(0.12, 0.14, 0.18), 0.0, 0)
+	_window_unit(root, -10.0, 7.8, -4.33, 0.9, 1.2, cool, 0.42, 1)
+	_window_unit(root, -8.4, 7.85, -4.33, 0.75, 1.15, warm, 0.7, 0)
+	_window_unit(root, -7.2, 7.75, -4.33, 0.95, 1.3, Color(0.1, 0.12, 0.15), 0.0, -1, true)
+	_window_unit(root, -5.45, 4.25, -4.73, 0.85, 1.4, warm, 0.95, -1)
+	_window_unit(root, -3.55, 4.3, -4.73, 1.0, 1.5, warm, 0.6, 1)
+	_window_unit(root, -1.75, 4.2, -4.73, 0.8, 1.3, cool, 0.35, 0)
+	_window_unit(root, -5.3, 6.15, -4.73, 0.95, 1.45, Color(0.11, 0.13, 0.17), 0.0, 1)
+	_window_unit(root, -3.6, 6.2, -4.73, 0.85, 1.35, warm, 1.05, -1)
+	_window_unit(root, -1.9, 6.1, -4.73, 1.05, 1.5, warm, 0.5, 1)
+	_window_unit(root, -5.5, 8.1, -4.73, 0.8, 1.25, cool, 0.5, 0)
+	_window_unit(root, -3.7, 8.15, -4.73, 0.95, 1.4, warm, 0.8, 1)
+	_window_unit(root, -2.0, 8.05, -4.73, 0.75, 1.2, Color(0.1, 0.12, 0.16), 0.0, 0, true)
+	_window_unit(root, 0.15, 4.0, -4.43, 0.85, 1.3, cool, 0.65, 1)
+	_window_unit(root, 1.75, 3.95, -4.43, 0.95, 1.4, warm, 0.45, -1)
+	_window_unit(root, 0.3, 5.75, -4.43, 1.0, 1.45, warm, 0.9, 0)
+	_window_unit(root, 1.9, 5.8, -4.43, 0.8, 1.25, Color(0.11, 0.13, 0.17), 0.0, 1)
+	_window_unit(root, 1.05, 7.25, -4.43, 1.15, 1.1, warm, 0.6, -1)
+	_balcony(root, -4.55, 5.28, -4.75, 2.0)
+	_balcony(root, -2.45, 7.18, -4.75, 1.8)
+	_balcony(root, -8.9, 6.88, -4.35, 1.9)
+	# 地面层柱墩与过梁（洞口之间）
+	for px in [-11.0, -6.25, -0.85, 3.0]:
+		box(root, Vector3(px, 1.55, -4.55), Vector3(0.42, 3.1, 0.9), wall)
+	box(root, Vector3(-4.0, 3.02, -4.5), Vector3(14.2, 0.34, 1.0), conc)
+	# 左店 麵館：凹橱窗内真实货架柜台吊灯
+	box(root, Vector3(-8.6, 1.5, -5.85), Vector3(4.4, 3.0, 0.25),
+		mat_color(Color(0.24, 0.18, 0.13), 0.95))
+	box(root, Vector3(-10.75, 1.5, -5.1), Vector3(0.25, 3.0, 1.6), dark)
+	box(root, Vector3(-6.45, 1.5, -5.1), Vector3(0.25, 3.0, 1.6), dark)
+	_shelf_goods(root, -9.3, 1.15, -5.55, 2.2, 0)
+	box(root, Vector3(-7.6, 0.62, -4.95), Vector3(1.9, 1.05, 0.7),
+		mat_color(Color(0.36, 0.27, 0.19), 0.85))
+	box(root, Vector3(-7.6, 1.18, -4.95), Vector3(2.0, 0.07, 0.8), conc)
+	for i in 3:
+		cyl(root, Vector3(-8.15 + i * 0.55, 1.30, -4.9), 0.13, 0.12,
+			mat_color(Color(0.78, 0.76, 0.72), 0.4), L_WORLD, Vector3.ZERO, 0.16)
+	_hanging_lamp(root, Vector3(-9.2, 2.45, -5.0), Color(1.0, 0.70, 0.40), 2.0)
+	_hanging_lamp(root, Vector3(-7.7, 2.45, -4.95), Color(1.0, 0.70, 0.40), 1.6)
+	var glass_m := StandardMaterial3D.new()
+	glass_m.albedo_color = Color(0.65, 0.80, 0.88, 0.16)
+	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_m.roughness = 0.08
+	glass_m.metallic = 0.3
+	quad(root, Vector3(-8.6, 1.55, -4.32), Vector2(4.15, 2.7), glass_m)
+	for mx in [-10.6, -9.55, -8.6, -7.65, -6.6]:
+		box(root, Vector3(mx, 1.55, -4.30), Vector3(0.07, 2.75, 0.07),
+			mat_color(Color(0.14, 0.13, 0.12), 0.6, 0.3))
+	# 布料篷布（斜面+波浪边小片）
+	var awn := box(root, Vector3(-8.6, 3.28, -3.85), Vector3(4.5, 0.06, 1.35),
+		_mat_tex("bench_cloth", 0.95, 0.0, Vector3(2.2, 1, 1)))
+	awn.rotation.x = deg_to_rad(17)
+	for i in 9:
+		var flap := box(root, Vector3(-10.6 + i * 0.5, 3.02, -3.28),
+			Vector3(0.46, 0.22, 0.03), _mat_tex("bench_cloth", 0.95, 0.0,
+			Vector3(0.4, 0.3, 1)))
+		flap.rotation.x = deg_to_rad(6 + (i % 3) * 4)
+	# 旅馆凹门廊：侧墙/顶棚/台阶/玻璃门/塑料帘/海报墙/吊灯
+	box(root, Vector3(-5.15, 1.5, -5.3), Vector3(0.28, 3.0, 1.9), wall2)
+	box(root, Vector3(-1.85, 1.5, -5.3), Vector3(0.28, 3.0, 1.9), wall2)
+	box(root, Vector3(-3.5, 2.92, -5.3), Vector3(3.6, 0.22, 1.9), conc)
+	box(root, Vector3(-3.5, 1.5, -6.2), Vector3(3.6, 3.0, 0.25),
+		mat_color(Color(0.20, 0.16, 0.13), 0.95))
+	for i in 3:
+		box(root, Vector3(-3.5, 0.07 + i * 0.09, -4.15 + i * 0.0 - (2 - i) * 0.28),
+			Vector3(2.6, 0.14, 0.34), conc)
+	var door_glass := glass_m.duplicate() as StandardMaterial3D
+	door_glass.albedo_color = Color(1.0, 0.78, 0.5, 0.30)
+	quad(root, Vector3(-3.95, 1.45, -6.05), Vector2(0.85, 2.5), door_glass)
+	quad(root, Vector3(-3.05, 1.45, -6.05), Vector2(0.85, 2.5), door_glass)
+	box(root, Vector3(-3.5, 1.45, -6.03), Vector3(0.08, 2.55, 0.08),
+		mat_color(Color(0.3, 0.24, 0.16), 0.5, 0.5))
+	quad(root, Vector3(-4.55, 1.5, -5.55), Vector2(0.95, 2.7),
+		_mat_tex("bench_poster", 0.95))
+	var curtain_m := StandardMaterial3D.new()
+	curtain_m.albedo_texture = load_tex("bench_curtain")
+	curtain_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	curtain_m.roughness = 0.35
+	curtain_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	quad(root, Vector3(-2.25, 1.55, -4.85), Vector2(0.85, 2.75), curtain_m)
+	_hanging_lamp(root, Vector3(-3.5, 2.55, -5.2), Color(1.0, 0.72, 0.42), 2.2)
+	# 右店 電子維修：货架/柜台/半降卷帘门（条片几何）/營業中小牌
+	box(root, Vector3(1.1, 1.5, -5.8), Vector3(3.5, 3.0, 0.25),
+		mat_color(Color(0.13, 0.17, 0.20), 0.95))
+	_shelf_goods(root, 0.55, 1.1, -5.5, 2.0, 1)
+	box(root, Vector3(2.05, 0.6, -4.95), Vector3(1.5, 1.0, 0.65),
+		mat_color(Color(0.22, 0.26, 0.30), 0.7, 0.3))
+	_hanging_lamp(root, Vector3(1.1, 2.5, -5.0), Color(0.62, 0.90, 1.0), 1.7)
+	quad(root, Vector3(1.1, 1.5, -4.42), Vector2(3.3, 2.7), glass_m)
+	for i in 6:
+		box(root, Vector3(1.1, 2.78 - i * 0.13, -4.36), Vector3(3.35, 0.11, 0.05), rust)
+	cyl(root, Vector3(1.1, 2.92, -4.36), 0.11, 3.35, rust, L_WORLD, Vector3(0, 0, PI / 2))
+	var open_m := mat_emissive_tex("bench_sign_open", 1.5)
+	quad(root, Vector3(2.35, 1.85, -4.38), Vector2(0.72, 0.27), open_m)
+	# V2 招牌：左店改旅馆接待橱窗、右店改診所（原麵館/電子維修招牌撤下）
+	var noodle_m := mat_emissive_tex("v2_reception", 1.35)
+	box(root, Vector3(-8.6, 3.62, -4.22), Vector3(1.55, 0.68, 0.14),
+		mat_color(Color(0.16, 0.11, 0.08), 0.7))
+	quad(root, Vector3(-8.6, 3.62, -4.14), Vector2(1.4, 0.55), noodle_m)
+	var elec_m := mat_emissive_tex("v2_clinic", 1.5)
+	box(root, Vector3(1.1, 3.55, -4.30), Vector3(1.85, 0.66, 0.12),
+		mat_color(Color(0.08, 0.14, 0.18), 0.6, 0.3))
+	quad(root, Vector3(1.1, 3.55, -4.23), Vector2(1.7, 0.55), elec_m)
+	# 旅馆竖招牌悬挂式（支架+链条），接管霓虹闪烁
+	neon_mat = mat_emissive_tex("bench_sign_hotel", 2.1)
+	var sign_box := box(root, Vector3(-5.85, 5.7, -3.95), Vector3(0.86, 3.5, 0.34),
+		mat_color(Color(0.10, 0.07, 0.11), 0.6, 0.4))
+	quad(root, Vector3(-5.85, 5.7, -3.77), Vector2(0.72, 3.35), neon_mat)
+	var sign_back := quad(root, Vector3(-5.85, 5.7, -4.13), Vector2(0.72, 3.35), neon_mat)
+	sign_back.rotation.y = PI
+	for sy in [7.15, 4.25]:
+		_tube(root, [Vector3(-5.85, sy, -4.1), Vector3(-5.85, sy + 0.12, -4.72)],
+			0.03, rust)
+	neon_light.position = Vector3(-5.85, 5.6, -3.2)
+	# V2：雜貨竖牌/當舖立式灯箱撤下（當舖灯箱原挡 RISTORANTE 门前）
+	# 排气管/风机/外露电缆/电表箱
+	_tube(root, [Vector3(-6.35, 0.2, -4.25), Vector3(-6.35, 6.4, -4.25),
+		Vector3(-6.05, 6.85, -4.05)], 0.11, rust)
+	_tube(root, [Vector3(2.85, 0.2, -4.3), Vector3(2.85, 5.2, -4.3)], 0.085, rust)
+	cyl(root, Vector3(-6.9, 3.55, -4.28), 0.30, 0.22, rust, L_WORLD, Vector3(PI / 2, 0, 0))
+	for i in 4:
+		var blade := box(root, Vector3(-6.9, 3.55, -4.15), Vector3(0.5, 0.09, 0.03),
+			mat_color(Color(0.2, 0.2, 0.22), 0.6, 0.5))
+		blade.rotation.z = i * PI / 4.0
+	var wire := mat_color(Color(0.04, 0.04, 0.05), 0.8)
+	_catenary(root, Vector3(-11.0, 7.6, -4.2), Vector3(-5.9, 8.3, -4.55), 0.55, 0.025, wire)
+	_catenary(root, Vector3(-5.9, 8.3, -4.55), Vector3(0.2, 7.4, -4.3), 0.7, 0.025, wire)
+	_catenary(root, Vector3(0.2, 7.4, -4.3), Vector3(3.0, 6.6, -4.25), 0.45, 0.022, wire)
+	_catenary(root, Vector3(-6.35, 5.4, -4.22), Vector3(-8.6, 3.95, -4.18), 0.35, 0.02, wire)
+	_catenary(root, Vector3(2.85, 4.6, -4.28), Vector3(1.1, 3.9, -4.26), 0.3, 0.02, wire)
+	for mx in [-6.55, 2.62]:
+		box(root, Vector3(mx, 1.85, -4.32), Vector3(0.52, 0.72, 0.20), rust)
+		cyl(root, Vector3(mx - 0.12, 1.98, -4.20), 0.09, 0.04,
+			mat_color(Color(0.78, 0.78, 0.74), 0.35), L_WORLD, Vector3(PI / 2, 0, 0))
+		cyl(root, Vector3(mx + 0.13, 1.98, -4.20), 0.09, 0.04,
+			mat_color(Color(0.78, 0.78, 0.74), 0.35), L_WORLD, Vector3(PI / 2, 0, 0))
+		box(root, Vector3(mx, 1.66, -4.20), Vector3(0.36, 0.16, 0.03),
+			mat_color(Color(0.72, 0.68, 0.55), 0.8))
+	# 旧空调（锈）+ 滴水管
+	for spec in [[-2.2, 3.4]]:  # 标杆段空调 3->1
+		box(root, Vector3(spec[0], spec[1], -4.18), Vector3(0.78, 0.58, 0.44), rust)
+		cyl(root, Vector3(spec[0], spec[1], -3.94), 0.20, 0.05,
+			mat_color(Color(0.10, 0.11, 0.13), 0.7), L_WORLD, Vector3(PI / 2, 0, 0))
+		_tube(root, [Vector3(spec[0] + 0.3, spec[1] - 0.29, -4.1),
+			Vector3(spec[0] + 0.34, 0.25, -4.05)], 0.022,
+			mat_color(Color(0.55, 0.56, 0.54), 0.6))
+	# 街道设施：消防栓/垃圾桶/轮胎/纸箱瓶罐/水桶扫帚
+	var hyd := mat_color(Color(0.62, 0.20, 0.14), 0.55, 0.3)
+	cyl(root, Vector3(-6.15, 0.42, -2.75), 0.16, 0.72, hyd, L_WORLD, Vector3.ZERO, 0.13)
+	var dome := MeshInstance3D.new()
+	var dm2 := SphereMesh.new()
+	dm2.radius = 0.15; dm2.height = 0.26; dm2.material = hyd
+	dome.mesh = dm2
+	dome.position = Vector3(-6.15, 0.82, -2.75)
+	root.add_child(dome)
+	cyl(root, Vector3(-6.15, 0.55, -2.52), 0.07, 0.18, rust, L_WORLD, Vector3(PI / 2, 0, 0))
+	cyl(root, Vector3(-5.95, 0.55, -2.75), 0.06, 0.16, rust, L_WORLD, Vector3(0, 0, PI / 2))
+	for spec in [[-1.35, Color(0.20, 0.30, 0.24)], [2.75, Color(0.28, 0.28, 0.32)]]:
+		cyl(root, Vector3(spec[0], 0.46, -2.85), 0.31, 0.92,
+			mat_color(spec[1], 0.6, 0.4), L_WORLD, Vector3.ZERO, 0.35)
+		cyl(root, Vector3(spec[0], 0.95, -2.85), 0.37, 0.07, rust)
+	for i in 3:
+		var tyre := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.20; tm.outer_radius = 0.34
+		tm.material = mat_color(Color(0.05, 0.05, 0.06), 0.95)
+		tyre.mesh = tm
+		tyre.position = Vector3(-10.55, 0.17 + i * 0.27, -2.95)
+		tyre.rotation.x = PI / 2
+		tyre.rotation.z = i * 0.35
+		root.add_child(tyre)
+	for i in 4:
+		var card := box(root, Vector3(-0.55 + (i % 2) * 0.55, 0.26 + (i / 2) * 0.5, -3.0),
+			Vector3(0.52, 0.46, 0.48), mat_color(Color(0.52, 0.42, 0.30), 0.95))
+		card.rotation.y = i * 0.28
+	for i in 5:
+		cyl(root, Vector3(-6.75 + i * 0.17, 0.16, -2.62), 0.045, 0.3,
+			mat_color([Color(0.2, 0.42, 0.3), Color(0.5, 0.36, 0.16),
+				Color(0.3, 0.4, 0.5)][i % 3], 0.25))
+	cyl(root, Vector3(-2.0, 0.24, -2.7), 0.20, 0.44,
+		mat_color(Color(0.24, 0.38, 0.52), 0.6), L_WORLD, Vector3.ZERO, 0.24)
+	_tube(root, [Vector3(-1.78, 0.05, -2.78), Vector3(-1.62, 1.25, -3.05)],
+		0.025, mat_color(Color(0.45, 0.34, 0.2), 0.9))
+	box(root, Vector3(-1.80, 0.14, -2.76), Vector3(0.09, 0.3, 0.16),
+		mat_color(Color(0.62, 0.52, 0.3), 0.95))
+	# 立面洗墙光：灯光真实照亮墙/设施/地面（非发光面板）
+	omni(root, Vector3(-8.6, 3.6, -2.4), Color(1.0, 0.72, 0.44), 2.6, 10.0)
+	omni(root, Vector3(-3.5, 3.8, -2.6), Color(1.0, 0.62, 0.55), 2.2, 10.0)
+	omni(root, Vector3(1.1, 3.5, -2.4), Color(0.60, 0.88, 1.0), 2.2, 9.0)
+
+# ================= 第一街区店铺定位 V2 =================
+# 只换门面/招牌/入口/摊位：实体店各自真实凹门廊门洞（暂不做室内，
+# W 在店门前走入一小步到门槛内，S 退回行走带），中意混居招牌。
+func _mat_goods(n: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets_p0/shop_goods/" + n + ".png")
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.roughness = 0.85
+	m.emission_enabled = true
+	m.emission_texture = m.albedo_texture
+	m.emission = Color.WHITE
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.emission_energy_multiplier = 0.35
+	return m
+
+func _door_porch(root: Node, door_x: float, light: Color, leaf_col: Color) -> void:
+	# 凹门廊：两侧门垛向街面突出、过梁、内暗部、半开门扇、门槛台阶
+	var jamb := _mat_tex("bench_wall", 0.92, 0.0, Vector3(0.5, 1.4, 0.5),
+		Color(0.82, 0.80, 0.78))
+	var conc := _mat_tex("bench_concrete", 0.9)
+	for sx in [-0.66, 0.66]:
+		box(root, Vector3(door_x + sx, 1.38, -4.24), Vector3(0.20, 2.76, 0.74), jamb)
+	box(root, Vector3(door_x, 2.86, -4.24), Vector3(1.52, 0.24, 0.74), jamb)
+	# 内暗部后墙（微透室内暖光，读作真实进深而非贴图）
+	var inner := mat_color(Color(0.16, 0.12, 0.09), 0.95)
+	inner.emission_enabled = true
+	inner.emission = light
+	inner.emission_energy_multiplier = 0.38
+	quad(root, Vector3(door_x, 1.38, -4.60), Vector2(1.16, 2.76), inner)
+	box(root, Vector3(door_x, 2.72, -4.42), Vector3(1.16, 0.10, 0.4),
+		mat_color(Color(0.10, 0.09, 0.09), 0.95))
+	# 半开门扇（铰链在左门垛，向内开）
+	var pivot := Node3D.new()
+	pivot.position = Vector3(door_x - 0.54, 0.0, -4.48)
+	pivot.rotation.y = deg_to_rad(-38)
+	root.add_child(pivot)
+	box(pivot, Vector3(0.52, 1.32, 0), Vector3(1.04, 2.60, 0.07),
+		mat_color(leaf_col, 0.65, 0.15))
+	var dglass := StandardMaterial3D.new()
+	dglass.albedo_color = Color(light.r, light.g, light.b, 0.42)
+	dglass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dglass.roughness = 0.10
+	dglass.emission_enabled = true
+	dglass.emission = light
+	dglass.emission_energy_multiplier = 0.5
+	quad(pivot, Vector3(0.52, 1.82, 0.045), Vector2(0.72, 1.05), dglass)
+	box(pivot, Vector3(0.52, 1.82, 0.05), Vector3(0.05, 1.08, 0.03),
+		mat_color(Color(0.12, 0.11, 0.10), 0.6, 0.4))
+	var knob := MeshInstance3D.new()
+	var ksm := SphereMesh.new()
+	ksm.radius = 0.045; ksm.height = 0.09
+	ksm.material = mat_color(Color(0.72, 0.60, 0.32), 0.3, 0.9)
+	knob.mesh = ksm
+	knob.position = Vector3(0.94, 1.05, 0.09)
+	pivot.add_child(knob)
+	# 门槛 + 台阶
+	box(root, Vector3(door_x, 0.10, -4.05), Vector3(1.45, 0.20, 0.85), conc)
+	box(root, Vector3(door_x, 0.035, -3.62), Vector3(1.65, 0.07, 0.42), conc)
+	_hanging_lamp(root, Vector3(door_x, 2.62, -4.18), light, 1.5)
+
+func _shopfront(root: Node, x: float, w: float, sign_tex: String, sign_w: float,
+		light: Color, kind: String, door_side: float, goods: String,
+		panel: Color) -> void:
+	# 店面底板（压在立面地面层）+ 橱窗（货物图在玻璃深处）+ 招牌 + 雨棚
+	box(root, Vector3(x, 1.58, -4.54), Vector3(w, 3.16, 0.16),
+		mat_color(panel.lightened(0.30), 0.88))
+	var door_x := x  # 坐标锚点即门洞中心
+	var win_w := clampf(w - 2.2, 1.0, 1.85)
+	var win_x := x + door_side * (0.82 + win_w / 2.0)  # door_side=橱窗侧
+	# 橱窗：内衬货物图 + 玻璃 + 窗框竖棂 + 窗台
+	if goods != "":
+		quad(root, Vector3(win_x, 1.45, -4.50), Vector2(win_w, 2.15), _mat_goods(goods))
+	else:
+		quad(root, Vector3(win_x, 1.45, -4.50), Vector2(win_w, 2.15),
+			mat_color(Color(0.10, 0.12, 0.15), 0.9))
+	var glass_m := StandardMaterial3D.new()
+	glass_m.albedo_color = Color(0.65, 0.80, 0.88, 0.15)
+	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_m.roughness = 0.08
+	glass_m.metallic = 0.3
+	quad(root, Vector3(win_x, 1.45, -4.40), Vector2(win_w + 0.07, 2.25), glass_m)
+	var frame := mat_color(Color(0.13, 0.12, 0.11), 0.6, 0.35)
+	for mx in [-win_w / 2.0, -win_w / 6.0, win_w / 6.0, win_w / 2.0]:
+		box(root, Vector3(win_x + mx, 1.45, -4.38), Vector3(0.07, 2.32, 0.07), frame)
+	box(root, Vector3(win_x, 2.60, -4.38), Vector3(win_w + 0.17, 0.09, 0.09), frame)
+	box(root, Vector3(win_x, 0.30, -4.34), Vector3(win_w + 0.25, 0.10, 0.22),
+		_mat_tex("bench_concrete", 0.9))
+	_door_porch(root, door_x, light, panel.darkened(0.25))
+	# 招牌横匾（尺寸/年代各异）+ 雨棚
+	var sm := mat_emissive_tex(sign_tex, 1.95)
+	box(root, Vector3(x, 3.42, -4.38), Vector3(sign_w + 0.16, 0.86, 0.16),
+		mat_color(Color(0.09, 0.08, 0.09), 0.65, 0.3))
+	quad(root, Vector3(x, 3.42, -4.29), Vector2(sign_w, 0.74), sm)
+	var awn := box(root, Vector3(x, 3.02, -4.02), Vector3(w * 0.94, 0.06, 1.05),
+		_mat_tex("bench_cloth", 0.95, 0.0, Vector3(2.4, 1, 1),
+			Color(panel.r * 1.9, panel.g * 1.9, panel.b * 1.9)))
+	awn.rotation.x = deg_to_rad(15)
+	omni(root, Vector3(x, 2.3, -3.45), light, 2.3, 7.5)
+	_shop_props(root, x, door_x, win_x, kind, light)
+
+func _shop_props(root: Node, x: float, door_x: float, win_x: float,
+		kind: String, light: Color) -> void:
+	var wood := mat_color(Color(0.34, 0.26, 0.18), 0.85)
+	var metal := mat_color(Color(0.34, 0.37, 0.42), 0.45, 0.6)
+	if kind == "apt":
+		# 信箱墙 + 门禁面板 + A 牌
+		for i in 6:
+			box(root, Vector3(win_x - 0.55 + (i % 3) * 0.55, 1.15 + (i / 3) * 0.42, -4.40),
+				Vector3(0.48, 0.36, 0.10), metal)
+			box(root, Vector3(win_x - 0.55 + (i % 3) * 0.55, 1.24 + (i / 3) * 0.42, -4.34),
+				Vector3(0.30, 0.035, 0.03), mat_color(Color(0.08, 0.08, 0.09), 0.6))
+		var inter := mat_color(Color(0.10, 0.12, 0.14), 0.4, 0.4)
+		inter.emission_enabled = true
+		inter.emission = Color(0.5, 0.9, 0.7)
+		inter.emission_energy_multiplier = 0.8
+		box(root, Vector3(door_x + 0.95, 1.45, -4.42), Vector3(0.22, 0.42, 0.08), inter)
+	elif kind == "repair":
+		# 待修自行车（两轮+车架管）+ 轮胎堆 + 工具箱
+		var tyre_m := mat_color(Color(0.05, 0.05, 0.06), 0.95)
+		for wx in [win_x - 0.55, win_x + 0.55]:
+			var tyre := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.24; tm.outer_radius = 0.34; tm.material = tyre_m
+			tyre.mesh = tm
+			tyre.position = Vector3(wx, 0.36, -3.85)
+			root.add_child(tyre)
+		_tube(root, [Vector3(win_x - 0.55, 0.36, -3.85), Vector3(win_x, 0.78, -3.85),
+			Vector3(win_x + 0.55, 0.36, -3.85)], 0.03, metal)
+		_tube(root, [Vector3(win_x, 0.78, -3.85), Vector3(win_x + 0.42, 0.92, -3.85)],
+			0.03, metal)
+		box(root, Vector3(door_x - 1.15, 0.22, -3.85), Vector3(0.62, 0.4, 0.4),
+			mat_color(Color(0.55, 0.20, 0.14), 0.6, 0.3))
+	elif kind == "bar":
+		# 街边小圆桌+凳（避开门洞）+ 窗内瓶架光
+		for tx in [x - 1.75, x + 1.85]:
+			cyl(root, Vector3(tx, 0.72, -3.62), 0.42, 0.05,
+				mat_color(Color(0.62, 0.60, 0.56), 0.4, 0.5))
+			cyl(root, Vector3(tx, 0.36, -3.62), 0.04, 0.72, metal)
+			cyl(root, Vector3(tx + 0.62, 0.26, -3.45), 0.19, 0.52, wood)
+			cyl(root, Vector3(tx - 0.15, 0.82, -3.62), 0.05, 0.14,
+				mat_color(Color(0.85, 0.80, 0.72), 0.35))
+	elif kind == "ristorante":
+		# 菜单 A 字牌 + 餐桌椅 + 盆栽
+		var menu := box(root, Vector3(door_x - 1.05, 0.48, -3.70),
+			Vector3(0.58, 0.92, 0.05), wood)
+		menu.rotation.x = deg_to_rad(-12)
+		quad(root, Vector3(door_x - 1.05, 0.52, -3.64), Vector2(0.46, 0.72),
+			_mat_tex("bench_poster", 0.95))
+		cyl(root, Vector3(x + 1.45, 0.70, -3.62), 0.48, 0.05,
+			mat_color(Color(0.70, 0.66, 0.60), 0.6))
+		cyl(root, Vector3(x + 1.45, 0.35, -3.62), 0.05, 0.70, wood)
+		cyl(root, Vector3(x - 1.65, 0.28, -3.80), 0.24, 0.52,
+			mat_color(Color(0.45, 0.26, 0.18), 0.9), L_WORLD, Vector3.ZERO, 0.30)
+	elif kind == "alimentari":
+		# 门口蔬果/食品货箱堆
+		var crate_m := mat_albedo("crate", 0.9)
+		for i in 4:
+			var cr := box(root, Vector3(x - 1.35 + (i % 2) * 0.72, 0.32 + (i / 2) * 0.6, -3.78),
+				Vector3(0.66, 0.56, 0.6), crate_m)
+			cr.rotation.y = i * 0.22
+			box(root, Vector3(x - 1.35 + (i % 2) * 0.72, 0.64 + (i / 2) * 0.6, -3.78),
+				Vector3(0.58, 0.10, 0.52),
+				mat_color([Color(0.62, 0.30, 0.14), Color(0.36, 0.52, 0.20),
+					Color(0.72, 0.56, 0.22), Color(0.56, 0.22, 0.20)][i], 0.85))
+	elif kind == "lavanderia":
+		# 橱窗内一排洗衣机（圆门）+ 晾衣
+		for i in 3:
+			var mx := win_x - 0.62 + i * 0.62
+			box(root, Vector3(mx, 0.62, -4.42), Vector3(0.56, 1.05, 0.14),
+				mat_color(Color(0.62, 0.66, 0.70), 0.45, 0.3))
+			cyl(root, Vector3(mx, 0.68, -4.33), 0.20, 0.05,
+				mat_color(Color(0.10, 0.16, 0.22), 0.15, 0.4),
+				L_WORLD, Vector3(PI / 2, 0, 0))
+		var cloth := quad(root, Vector3(door_x + 1.05, 1.85, -4.30),
+			Vector2(0.62, 0.85), _mat_tex("bench_cloth", 0.95, 0.0,
+				Vector3(0.5, 0.7, 1), Color(0.62, 0.72, 0.85)))
+		cloth.rotation.x = deg_to_rad(4)
+	elif kind == "tabacchi":
+		# 意式蓝牌下海报 + 报刊架
+		quad(root, Vector3(win_x - 0.55, 1.55, -4.36), Vector2(0.62, 0.9),
+			_mat_tex("bench_poster", 0.95))
+		for i in 3:
+			box(root, Vector3(x + 1.55, 0.35 + i * 0.34, -3.80),
+				Vector3(0.72, 0.06, 0.42), metal)
+			box(root, Vector3(x + 1.55, 0.48 + i * 0.34, -3.82),
+				Vector3(0.64, 0.22, 0.36),
+				mat_color([Color(0.72, 0.68, 0.60), Color(0.55, 0.62, 0.72),
+					Color(0.70, 0.55, 0.45)][i], 0.9))
+
+func _stall_props_v2(root: Node, variant: String) -> void:
+	var metal := mat_color(Color(0.40, 0.43, 0.48), 0.35, 0.8)
+	if variant == "ramen":
+		# 拉麵：大汤锅蒸汽 + 面碗排 + 食材盒
+		cyl(root, Vector3(-0.78, 1.34, 0.35), 0.36, 0.38, metal)
+		cyl(root, Vector3(-0.78, 1.56, 0.35), 0.30, 0.06,
+			mat_color(Color(0.72, 0.58, 0.38), 0.5))
+		_steam(root, Vector3(-0.78, 1.78, 0.35))
+		for i in 4:
+			cyl(root, Vector3(0.05 + i * 0.40, 1.24, 0.62), 0.13, 0.11,
+				mat_color(Color(0.80, 0.78, 0.74), 0.35), L_WORLD, Vector3.ZERO, 0.16)
+			box(root, Vector3(0.05 + i * 0.40, 1.22, 0.18), Vector3(0.34, 0.14, 0.36),
+				mat_color([Color(0.36, 0.52, 0.20), Color(0.66, 0.30, 0.16),
+					Color(0.74, 0.62, 0.40), Color(0.56, 0.24, 0.22)][i], 0.8))
+	elif variant == "jianbing":
+		# 煎餅：鏊子圆盘 + 面糊摊 + 鸡蛋筐 + 酱料瓶
+		cyl(root, Vector3(-0.55, 1.30, 0.38), 0.42, 0.16,
+			mat_color(Color(0.16, 0.15, 0.15), 0.55, 0.5))
+		cyl(root, Vector3(-0.55, 1.40, 0.38), 0.36, 0.03,
+			mat_color(Color(0.82, 0.70, 0.46), 0.7))
+		_steam(root, Vector3(-0.55, 1.62, 0.38))
+		box(root, Vector3(0.55, 1.26, 0.45), Vector3(0.62, 0.20, 0.5),
+			mat_albedo("crate", 0.9))
+		for i in 6:
+			var egg := MeshInstance3D.new()
+			var em := SphereMesh.new()
+			em.radius = 0.055; em.height = 0.13
+			em.material = mat_color(Color(0.85, 0.76, 0.64), 0.6)
+			egg.mesh = em
+			egg.position = Vector3(0.38 + (i % 3) * 0.17, 1.40, 0.36 + (i / 3) * 0.18)
+			root.add_child(egg)
+		for i in 3:
+			cyl(root, Vector3(1.05, 1.30, 0.20 + i * 0.22), 0.05, 0.24,
+				mat_color([Color(0.55, 0.18, 0.12), Color(0.30, 0.22, 0.14),
+					Color(0.62, 0.44, 0.18)][i], 0.4))
+	elif variant == "chiavi":
+		# 配鎖：钥匙串挂板 + 锁芯排 + 小机床
+		box(root, Vector3(-0.55, 1.72, -0.28), Vector3(1.25, 1.05, 0.06),
+			mat_color(Color(0.20, 0.24, 0.30), 0.7))
+		for r in 3:
+			for i in 6:
+				var kx := -1.05 + i * 0.20
+				var ky := 2.05 - r * 0.32
+				cyl(root, Vector3(kx, ky, -0.22), 0.035, 0.03,
+					mat_color(Color(0.78, 0.70, 0.42), 0.3, 0.9),
+					L_WORLD, Vector3(PI / 2, 0, 0))
+				box(root, Vector3(kx, ky - 0.09, -0.22), Vector3(0.035, 0.13, 0.02),
+					mat_color(Color(0.72, 0.74, 0.78), 0.3, 0.9))
+		box(root, Vector3(0.72, 1.34, 0.35), Vector3(0.78, 0.34, 0.55), metal)
+		cyl(root, Vector3(0.72, 1.62, 0.35), 0.16, 0.22,
+			mat_color(Color(0.55, 0.20, 0.14), 0.5, 0.4), L_WORLD, Vector3(0, 0, PI / 2))
+		for i in 4:
+			box(root, Vector3(-0.85 + i * 0.34, 1.24, 0.62), Vector3(0.26, 0.16, 0.3),
+				mat_color(Color(0.62, 0.52, 0.30), 0.4, 0.7))
+	elif variant == "castagne":
+		# 烤栗子：炭炉 + 栗子堆 + 纸袋
+		cyl(root, Vector3(-0.55, 1.05, 0.40), 0.44, 0.85,
+			mat_color(Color(0.14, 0.13, 0.13), 0.6, 0.5), L_WORLD, Vector3.ZERO, 0.36)
+		var coals := mat_color(Color(0.30, 0.10, 0.04), 0.9)
+		coals.emission_enabled = true
+		coals.emission = Color(1.0, 0.42, 0.12)
+		coals.emission_energy_multiplier = 1.6
+		cyl(root, Vector3(-0.55, 1.50, 0.40), 0.34, 0.06, coals)
+		_steam(root, Vector3(-0.55, 1.72, 0.40))
+		for i in 10:
+			var nut := MeshInstance3D.new()
+			var nm := SphereMesh.new()
+			nm.radius = 0.055; nm.height = 0.10
+			nm.material = mat_color(Color(0.36, 0.20, 0.10), 0.45)
+			nut.mesh = nm
+			nut.position = Vector3(0.35 + (i % 5) * 0.15, 1.24 + (i / 5) * 0.09,
+				0.42 + (i % 2) * 0.14)
+			root.add_child(nut)
+		for i in 3:
+			var bag := box(root, Vector3(1.08, 1.32, 0.22 + i * 0.24),
+				Vector3(0.20, 0.34, 0.16), mat_color(Color(0.68, 0.56, 0.40), 0.95))
+			bag.rotation.z = deg_to_rad(-8 + i * 7)
+	elif variant == "frutta":
+		# 蔬果：多层筐架红绿橙
+		for lvl in 2:
+			for i in 4:
+				var bx := -1.02 + i * 0.68
+				var by := 1.28 + lvl * 0.52
+				box(root, Vector3(bx, by, 0.42 - lvl * 0.16), Vector3(0.62, 0.24, 0.52),
+					mat_albedo("crate", 0.9))
+				box(root, Vector3(bx, by + 0.16, 0.42 - lvl * 0.16),
+					Vector3(0.56, 0.12, 0.46),
+					mat_color([Color(0.68, 0.22, 0.14), Color(0.38, 0.58, 0.20),
+						Color(0.85, 0.52, 0.16), Color(0.55, 0.68, 0.24),
+						Color(0.72, 0.36, 0.42), Color(0.88, 0.72, 0.24),
+						Color(0.30, 0.50, 0.26), Color(0.78, 0.28, 0.18)][lvl * 4 + i], 0.75))
+
+func _build_street_v2() -> void:
+	var root := Node3D.new()
+	root.name = "StreetV2"
+	add_child(root)
+	# A 公寓入口（安全屋唯一入口）/ 修理 / BAR / 診所门 / RISTORANTE /
+	# ALIMENTARI / LAVANDERIA / TABACCHI；夜鶯旅館保留标杆凹门廊。
+	_shopfront(root, -28.6, 4.6, "v2_apt", 0.72, Color(1.0, 0.78, 0.52),
+		"apt", -1.0, "", Color(0.30, 0.27, 0.24))
+	_shopfront(root, -23.8, 4.4, "v2_repair", 1.7, Color(0.55, 1.0, 0.70),
+		"repair", -1.0, "goods_repair", Color(0.16, 0.24, 0.20))
+	_shopfront(root, -13.6, 4.8, "v2_bar", 1.8, Color(1.0, 0.72, 0.42),
+		"bar", 1.0, "goods_drinks", Color(0.30, 0.20, 0.14))
+	# 診所：标杆右店橱窗保留，只补真实门洞（门在 x=1.9）
+	_door_porch(root, 1.9, Color(0.55, 0.92, 1.0), Color(0.16, 0.30, 0.34))
+	_shopfront(root, 4.35, 3.7, "v2_ristorante", 3.1, Color(1.0, 0.62, 0.40),
+		"ristorante", 1.0, "goods_noodle", Color(0.32, 0.20, 0.15))
+	_shopfront(root, 12.9, 3.3, "v2_alimentari", 3.1, Color(0.70, 1.0, 0.68),
+		"alimentari", -1.0, "goods_grocery", Color(0.17, 0.28, 0.19))
+	_shopfront(root, 16.3, 3.3, "v2_lavanderia", 3.0, Color(0.55, 0.88, 1.0),
+		"lavanderia", -1.0, "", Color(0.18, 0.26, 0.34))
+	_shopfront(root, 23.2, 4.4, "v2_tabacchi", 2.9, Color(0.65, 0.82, 1.0),
+		"tabacchi", 1.0, "goods_supply", Color(0.14, 0.22, 0.42))
+	# 旅馆门廊门槛补强（门洞 x=-3.5，招牌锚点 x=-5.35 仅保留一块）
+	box(root, Vector3(-3.5, 0.06, -3.95), Vector3(2.4, 0.12, 0.7),
+		_mat_tex("bench_concrete", 0.9))
+
+# ================= 五场景闭环灰盒 =================
+func _label3d(parent: Node, text: String, pos: Vector3, color := Color(0.9, 0.92, 0.95)) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.position = pos
+	l.font_size = 96
+	l.pixel_size = 0.006
+	l.modulate = color
+	l.outline_size = 12
+	l.outline_modulate = Color(0.02, 0.02, 0.03, 0.9)
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.no_depth_test = true
+	l.render_priority = 10
+	parent.add_child(l)
+
+func _build_loop() -> void:
+	var root := Node3D.new()
+	root.name = "LoopGreybox"
+	loop_root_ref = root
+	add_child(root)
+	var conc := _mat_tex("bench_concrete", 0.92, 0.0, Vector3(3, 1, 1))
+	var wallm := _mat_tex("bench_wall", 0.94, 0.0, Vector3(2.4, 1.2, 1),
+		Color(0.72, 0.74, 0.78))
+	var rust := _mat_tex("bench_rust", 0.6, 0.5)
+	var dark := mat_color(Color(0.09, 0.09, 0.11), 0.95)
+	var warm_wall := mat_color(Color(0.34, 0.27, 0.20), 0.95)
+	# ---- 安全屋 x[-46,-37] 室内（剖面：无前墙） ----
+	var old_safe := Node3D.new()  # V2：西端临时安全屋门/室内删除（隐藏），捷径逻辑保留
+	old_safe.visible = false
+	root.add_child(old_safe)
+	box(old_safe, Vector3(-41.5, -0.06, -1.2), Vector3(9.4, 0.12, 4.6), conc)
+	box(old_safe, Vector3(-41.5, 1.7, -3.45), Vector3(9.4, 3.6, 0.3), warm_wall)
+	box(old_safe, Vector3(-41.5, 3.55, -1.2), Vector3(9.4, 0.25, 4.6), dark)
+	box(old_safe, Vector3(-46.1, 1.7, -1.2), Vector3(0.3, 3.6, 4.6), wallm)
+	# 东墙：门洞 z[-1.85,-0.55]，其余封死；门可开合（E）
+	box(old_safe, Vector3(-37.0, 1.7, -2.72), Vector3(0.3, 3.6, 1.75), wallm)
+	box(old_safe, Vector3(-37.0, 1.7, 0.30), Vector3(0.3, 3.6, 1.7), wallm)
+	box(old_safe, Vector3(-37.0, 3.05, -1.2), Vector3(0.3, 1.1, 1.35), wallm)
+	safe_door_pivot = Node3D.new()
+	safe_door_pivot.position = Vector3(-37.0, 0.0, -1.85)
+	old_safe.add_child(safe_door_pivot)
+	var door_mat := mat_color(Color(0.30, 0.22, 0.16), 0.8)
+	box(safe_door_pivot, Vector3(0, 1.25, 0.65), Vector3(0.09, 2.5, 1.3), door_mat)
+	box(safe_door_pivot, Vector3(0.07, 1.85, 0.65), Vector3(0.04, 0.55, 0.6),
+		mat_color(Color(0.85, 0.62, 0.34), 0.35))  # 门上小窗透暖光
+	var knob := MeshInstance3D.new()
+	var ksm := SphereMesh.new()
+	ksm.radius = 0.055; ksm.height = 0.11
+	ksm.material = mat_color(Color(0.7, 0.58, 0.3), 0.3, 0.9)
+	knob.mesh = ksm
+	knob.position = Vector3(0.12, 1.05, 1.18)
+	safe_door_pivot.add_child(knob)
+	# 前墙（z=1.15）：独立室内围合，带窗；主角进屋后淡化以便观看（剖面惯例）
+	safe_front_mat = StandardMaterial3D.new()
+	safe_front_mat.albedo_texture = load_tex("bench_wall")
+	safe_front_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	safe_front_mat.uv1_scale = Vector3(2.4, 1.2, 1)
+	safe_front_mat.albedo_color = Color(0.78, 0.76, 0.74, 1.0)
+	safe_front_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	safe_front_mat.roughness = 0.94
+	box(old_safe, Vector3(-44.6, 1.7, 1.15), Vector3(3.2, 3.6, 0.28), safe_front_mat)
+	box(old_safe, Vector3(-38.4, 1.7, 1.15), Vector3(3.2, 3.6, 0.28), safe_front_mat)
+	box(old_safe, Vector3(-41.5, 0.55, 1.15), Vector3(3.0, 1.1, 0.28), safe_front_mat)
+	box(old_safe, Vector3(-41.5, 3.05, 1.15), Vector3(3.0, 1.1, 0.28), safe_front_mat)
+	safe_win_mat = mat_color(Color(0.95, 0.72, 0.42, 0.92), 0.2)
+	safe_win_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	safe_win_mat.emission_enabled = true
+	safe_win_mat.emission = Color(1.0, 0.72, 0.42)
+	safe_win_mat.emission_energy_multiplier = 0.55
+	quad(old_safe, Vector3(-41.5, 2.05, 1.13), Vector2(2.9, 0.95), safe_win_mat)
+	box(old_safe, Vector3(-41.5, 2.05, 1.17), Vector3(0.07, 1.0, 0.07), dark)
+	box(old_safe, Vector3(-41.5, 2.05, 1.17), Vector3(2.95, 0.07, 0.07), dark)
+	# 安全屋后景楼体（遮远景碎块，建立街区围合）
+	box(old_safe, Vector3(-41.5, 4.6, -8.5), Vector3(13.0, 9.2, 3.0), wallm)
+	omni(old_safe, Vector3(-41.5, 2.3, -0.6), Color(1.0, 0.74, 0.46), 2.6, 7.5)
+	# 室内补件：地毯/储物架/收音机/墙面海报
+	box(old_safe, Vector3(-41.3, 0.03, -1.3), Vector3(3.4, 0.05, 1.9),
+		mat_color(Color(0.42, 0.24, 0.20), 0.98))
+	for i in 3:
+		box(old_safe, Vector3(-45.55, 0.7 + i * 0.62, -2.4), Vector3(0.55, 0.06, 1.7),
+			mat_color(Color(0.36, 0.27, 0.19), 0.9))
+		box(old_safe, Vector3(-45.55, 0.92 + i * 0.62, -2.75), Vector3(0.4, 0.38, 0.5),
+			mat_color(Color(0.5, 0.42, 0.3), 0.9))
+	box(old_safe, Vector3(-39.3, 0.72, -2.8), Vector3(0.55, 0.34, 0.3),
+		mat_color(Color(0.24, 0.20, 0.17), 0.7))
+	quad(old_safe, Vector3(-40.6, 2.15, -3.28), Vector2(1.1, 1.45),
+		_mat_tex("bench_poster", 0.95))
+	box(old_safe, Vector3(-44.3, 1.7, -3.0), Vector3(0.25, 3.6, 1.2), wallm)  # 捷径隔墙留门
+	box(old_safe, Vector3(-44.3, 3.15, -1.2), Vector3(0.25, 0.8, 4.6), wallm)
+	# 家具：床/桌/柜/台灯
+	box(old_safe, Vector3(-42.6, 0.32, -2.7), Vector3(2.2, 0.5, 1.0),
+		mat_color(Color(0.30, 0.34, 0.42), 0.95))
+	box(old_safe, Vector3(-43.4, 0.62, -2.7), Vector3(0.55, 0.16, 0.7),
+		mat_color(Color(0.72, 0.70, 0.66), 0.95))
+	box(old_safe, Vector3(-39.6, 0.45, -2.8), Vector3(1.5, 0.08, 0.8),
+		mat_color(Color(0.36, 0.27, 0.19), 0.9))
+	for lx in [-40.25, -38.95]:
+		box(old_safe, Vector3(lx, 0.22, -2.8), Vector3(0.08, 0.45, 0.7), dark)
+	box(old_safe, Vector3(-38.2, 1.0, -3.0), Vector3(0.9, 2.0, 0.55),
+		mat_color(Color(0.28, 0.22, 0.17), 0.9))
+	_hanging_lamp(old_safe, Vector3(-41.0, 2.7, -1.6), Color(1.0, 0.74, 0.46), 2.4)
+	_label3d(old_safe, "安全屋", Vector3(-41.5, 3.15, -3.2), Color(1.0, 0.85, 0.62))
+	# 捷径栅门（安全屋侧，未开启时锁闭）
+	shortcut_gate = Node3D.new()
+	shortcut_gate.position = Vector3(-44.3, 0, -1.2)
+	old_safe.add_child(shortcut_gate)
+	for i in 7:
+		box(shortcut_gate, Vector3(0, 1.35, -0.95 + i * 0.32), Vector3(0.06, 2.7, 0.06), rust)
+	box(shortcut_gate, Vector3(0, 2.55, 0), Vector3(0.08, 0.1, 2.1), rust)
+	box(shortcut_gate, Vector3(0, 0.25, 0), Vector3(0.08, 0.1, 2.1), rust)
+	# ---- 废楼 x[28,40]：门洞进楼、楼梯上行（室内外转换+高差） ----
+	box(root, Vector3(34, 4.4, -3.6), Vector3(12.5, 9.2, 0.35), wallm)
+	# 西墙真实门洞：z[-2.25,-0.55] y[0,2.4] 开口与楼梯通行带对齐
+	box(root, Vector3(28.2, 2.2, -2.95), Vector3(0.35, 4.6, 1.4), wallm)
+	box(root, Vector3(28.2, 2.2, 0.15), Vector3(0.35, 4.6, 1.4), wallm)
+	box(root, Vector3(28.2, 3.55, -1.4), Vector3(0.35, 2.3, 1.7), wallm)  # 门楣
+	box(root, Vector3(28.2, 4.9, -1.6), Vector3(0.35, 3.4, 4.2), wallm)
+	box(root, Vector3(34, 3.29, -1.6), Vector3(12.5, 0.22, 4.4), conc)   # 二层楼板顶3.4
+	box(root, Vector3(34, 6.9, -1.6), Vector3(12.5, 0.25, 4.4), dark)    # 破屋顶
+	# 连续实体楼梯 x29.6-37.6：17级等高0.2/踏面0.47，实体至地面不悬空，
+	# 首级顶0.2、末级顶3.4与二层楼板齐平；主角脚高按踏步走(_floor_y)
+	box(root, Vector3(28.9, 0.01, -1.4), Vector3(1.5, 0.02, 1.9), conc)  # 入口地面
+	for i in 17:
+		var top := 0.2 * float(i + 1)
+		box(root, Vector3(29.6 + (i + 0.5) * 0.4706, top / 2.0, -1.4),
+			Vector3(0.48, top, 1.7), conc)
+		box(root, Vector3(29.6 + (i + 0.5) * 0.4706, top - 0.015, -0.53),
+			Vector3(0.48, 0.03, 0.05), dark)  # 踏步前缘压暗读形
+	for rz in [-0.5, -2.3]:  # 两侧扶手：立柱落踏步+斜扶手
+		_tube(root, [Vector3(29.7, 1.05, rz), Vector3(37.5, 4.35, rz)], 0.035, rust)
+		for i in range(0, 17, 3):
+			var px := 29.6 + (i + 0.5) * 0.4706
+			_tube(root, [Vector3(px, 0.2 * float(i + 1), rz),
+				Vector3(px, 0.2 * float(i + 1) + 0.92, rz)], 0.028, rust)
+	for i in 6:  # 碎石杂物
+		var rub := box(root, Vector3(29.3 + i * 1.7, 0.18, -2.7 + (i % 3) * 0.5),
+			Vector3(0.55, 0.36, 0.5), conc)
+		rub.rotation = Vector3(i * 0.2, i * 0.7, 0.1)
+	_window_unit(root, 31.5, 5.4, -3.38, 1.0, 1.5, Color(0.12, 0.14, 0.18), 0.0, 0, true)
+	_window_unit(root, 35.5, 5.5, -3.38, 1.1, 1.6, Color(0.62, 0.82, 0.95), 0.28, 1)
+	_window_unit(root, 38.3, 5.35, -3.38, 0.85, 1.35, Color(0.11, 0.13, 0.17), 0.0, -1)
+	omni(root, Vector3(33.5, 2.6, -0.6), Color(0.62, 0.76, 1.0), 2.2, 9.0)  # 楼梯间冷光读踏步
+	_label3d(root, "廢樓", Vector3(34, 6.45, -3.3), Color(0.75, 0.84, 0.95))
+	# ---- 屋顶天桥 x[40,48] ----
+	box(root, Vector3(44, 3.32, -1.6), Vector3(8.4, 0.22, 3.6), conc)
+	for i in 17:
+		box(root, Vector3(40.2 + i * 0.48, 3.95, 0.05), Vector3(0.04, 1.05, 0.04), rust)
+	box(root, Vector3(44, 4.5, 0.05), Vector3(8.2, 0.06, 0.06), rust)
+	cyl(root, Vector3(42.2, 4.35, -2.7), 0.85, 1.8, rust)  # 屋顶水箱
+	# 远景地标塔（屋顶高度可见红光）
+	var lm := mat_color(Color(0.05, 0.07, 0.11), 1.0)
+	box(root, Vector3(46, 8.0, -24), Vector3(6.5, 17, 5), lm)
+	var strip := mat_color(Color(0.08, 0.03, 0.03), 0.5)
+	strip.emission_enabled = true
+	strip.emission = Color(1.0, 0.30, 0.22)
+	strip.emission_energy_multiplier = 3.4
+	box(root, Vector3(46, 12.5, -21.4), Vector3(0.85, 10, 0.2), strip)
+	# ---- 下行楼梯 x[48,56] 3.4 -> -3.6 ----
+	box(root, Vector3(52, 1.2, -3.6), Vector3(8.6, 9.6, 0.35), wallm)
+	# 连续实体下行楼梯 x48-55.6：28级等高0.25，顶3.4接天桥、底-3.6接地下
+	for i in 28:
+		var dtop := 3.4 - 0.25 * float(i + 1)
+		box(root, Vector3(48.0 + (i + 0.5) * 0.2714, (dtop - 3.6) / 2.0, -1.4),
+			Vector3(0.28, dtop + 3.6, 1.7), conc)
+	for rz2 in [-0.5, -2.3]:
+		_tube(root, [Vector3(48.1, 4.3, rz2), Vector3(55.5, -2.7, rz2)], 0.035, rust)
+		for i in range(0, 28, 4):
+			var px2 := 48.0 + (i + 0.5) * 0.2714
+			var py2 := 3.4 - 0.25 * float(i + 1)
+			_tube(root, [Vector3(px2, py2, rz2), Vector3(px2, py2 + 0.92, rz2)],
+				0.028, rust)
+	omni(root, Vector3(52, 0.6, -1.2), Color(0.6, 0.72, 0.92), 1.0, 8.0)
+	# ---- 地下通道（剖面层，level2 时显示） ----
+	tunnel_root = Node3D.new()
+	tunnel_root.name = "Underground"
+	root.add_child(tunnel_root)
+	box(tunnel_root, Vector3(8, -3.72, 0.6), Vector3(98, 0.16, 4.6),
+		_mat_tex("bench_concrete", 0.35, 0.0, Vector3(16, 1, 1),
+		Color(0.95, 0.98, 1.02)))
+	box(tunnel_root, Vector3(8, -2.1, -1.75), Vector3(98, 3.4, 0.35),
+		_mat_tex("bench_wall", 0.94, 0.0, Vector3(8, 1.2, 1), Color(1.15, 1.12, 1.08)))
+	for seg in [[-24, 32], [16, 30], [51, 12]]:  # 顶棚留天窗缺口 x[31,46] 近地标侧
+		box(tunnel_root, Vector3(seg[0], -0.48, 0.6), Vector3(seg[1], 0.3, 4.6), dark)
+	for px in range(-36, 55, 8):
+		box(tunnel_root, Vector3(float(px), -2.1, 2.55), Vector3(0.42, 3.3, 0.42), conc)
+	_tube(tunnel_root, [Vector3(-39, -1.05, -1.45), Vector3(55, -1.05, -1.45)], 0.14, rust)
+	_tube(tunnel_root, [Vector3(-39, -1.42, -1.45), Vector3(55, -1.42, -1.45)], 0.09,
+		mat_color(Color(0.3, 0.34, 0.4), 0.45, 0.6))
+	box(tunnel_root, Vector3(8, -3.60, 2.15), Vector3(96, 0.07, 0.55),
+		mat_color(Color(0.10, 0.16, 0.20), 0.12, 0.2))  # 排水渠水面
+	for lx in range(-36, 53, 8):
+		_hanging_lamp(tunnel_root, Vector3(float(lx), -0.95, 0.4),
+			Color(1.0, 0.66, 0.34), 3.2)
+	# 天窗红光（地标塔光透入）
+	var shaft := mat_color(Color(0.1, 0.02, 0.02), 1.0)
+	shaft.emission_enabled = true
+	shaft.emission = Color(1.0, 0.30, 0.22)
+	shaft.emission_energy_multiplier = 1.6
+	quad(tunnel_root, Vector3(44, -0.2, -1.5), Vector2(5.5, 1.1), shaft)
+	omni(tunnel_root, Vector3(44, -1.2, 0.2), Color(1.0, 0.36, 0.26), 1.6, 9.0)
+	_label3d(tunnel_root, "地下通道", Vector3(8, -0.92, -1.2), Color(0.90, 0.93, 0.97))
+	# 后巷竖井汇合点（夜市中段后巷通到此处，第二条路线）
+	box(tunnel_root, Vector3(ALLEY_X, -0.55, -1.35), Vector3(1.5, 0.25, 0.9), dark)
+	for i in 9:
+		box(tunnel_root, Vector3(ALLEY_X, -3.35 + i * 0.33, -1.35),
+			Vector3(0.62, 0.05, 0.08), rust)
+	for sx in [-0.34, 0.34]:
+		_tube(tunnel_root, [Vector3(ALLEY_X + sx, -3.6, -1.35),
+			Vector3(ALLEY_X + sx, -0.6, -1.35)], 0.03, rust)
+	omni(tunnel_root, Vector3(ALLEY_X, -1.4, -0.6), Color(1.0, 0.72, 0.44), 1.3, 6.0)
+	# 铁门捷径 x=-39（只能从地下侧开启）
+	box(tunnel_root, Vector3(-39.6, -2.1, -1.2), Vector3(0.35, 3.4, 1.4), wallm)
+	box(tunnel_root, Vector3(-39.6, -0.75, 1.6), Vector3(0.35, 0.7, 3.2), wallm)
+	iron_door = Node3D.new()
+	iron_door.position = Vector3(-39.6, -3.6, 0.15)
+	tunnel_root.add_child(iron_door)
+	box(iron_door, Vector3(0, 1.35, 0.85), Vector3(0.14, 2.7, 1.7), rust)
+	for i in 4:
+		box(iron_door, Vector3(0.10, 0.45 + i * 0.62, 0.85), Vector3(0.06, 0.14, 1.6), dark)
+	var wheel := MeshInstance3D.new()
+	var wm := TorusMesh.new()
+	wm.inner_radius = 0.20; wm.outer_radius = 0.30
+	wm.material = rust
+	wheel.mesh = wm
+	wheel.position = Vector3(0.22, 1.35, 0.85)
+	wheel.rotation.y = PI / 2
+	iron_door.add_child(wheel)
+	_label3d(tunnel_root, "鐵門 · 另一側開啟", Vector3(-39.6, -0.95, -1.5),
+		Color(1.0, 0.80, 0.55))
+	# 捷径楼梯 x[-44.5,-39.6] 上升回安全屋
+	# 连续实体捷径楼梯 x-39.6..-44.5：15级等高0.24，底-3.6接地下、顶0接公寓
+	for i in 15:
+		var stop := -3.6 + 0.24 * float(i + 1)
+		box(tunnel_root, Vector3(-39.6 - (i + 0.5) * 0.3267, (stop - 3.6) / 2.0, 0.9),
+			Vector3(0.34, stop + 3.6, 1.9), conc)
+	for rz3 in [0.02, 1.78]:
+		_tube(tunnel_root, [Vector3(-39.7, -2.45, rz3),
+			Vector3(-44.4, 0.9, rz3)], 0.035, rust)
+		for i in range(0, 15, 3):
+			var px3 := -39.6 - (i + 0.5) * 0.3267
+			var py3 := -3.6 + 0.24 * float(i + 1)
+			_tube(tunnel_root, [Vector3(px3, py3, rz3),
+				Vector3(px3, py3 + 0.92, rz3)], 0.028, rust)
+	# 阴井盖竖井（地下侧）：梯子+井口微光，出口通街道最左端路面
+	for sx2 in [-0.30, 0.30]:
+		_tube(tunnel_root, [Vector3(-44.85 + sx2, -0.1, 0.15),
+			Vector3(-44.85 + sx2, 0.55, 0.15)], 0.03, rust)
+	for i in 4:
+		box(tunnel_root, Vector3(-44.85, -0.02 + i * 0.17, 0.15),
+			Vector3(0.62, 0.045, 0.06), rust)
+	var shaft_glow := mat_color(Color(0.10, 0.12, 0.16), 0.6)
+	shaft_glow.emission_enabled = true
+	shaft_glow.emission = Color(0.55, 0.68, 0.95)
+	shaft_glow.emission_energy_multiplier = 0.9
+	cyl(tunnel_root, Vector3(-44.85, 0.62, 0.15), 0.52, 0.05, shaft_glow)
+	omni(tunnel_root, Vector3(-43.8, -1.0, 0.6), Color(0.65, 0.78, 1.0), 2.0, 8.0)
+	_label3d(tunnel_root, "陰井蓋出口", Vector3(-43.4, -0.55, -1.2),
+		Color(0.85, 0.90, 0.97))
+	tunnel_root.visible = false
+	# 街道最左端阴井盖（行走带旁 z=0.9，不挡路/不碰停泊delivery z-2.85..-0.95）
+	var mh_metal := mat_color(Color(0.30, 0.32, 0.36), 0.45, 0.65)
+	var mh_dark := mat_color(Color(0.02, 0.025, 0.035), 0.95)
+	cyl(root, Vector3(MANHOLE_X, 0.025, 0.9), 0.64, 0.05, mh_metal)
+	cyl(root, Vector3(MANHOLE_X, 0.045, 0.9), 0.53, 0.03, mh_dark)  # 井口黑洞
+	manhole_cover = Node3D.new()
+	manhole_cover.position = Vector3(MANHOLE_X, 0, 0.9)
+	root.add_child(manhole_cover)
+	cyl(manhole_cover, Vector3(0, 0.075, 0), 0.56, 0.07, mh_metal)
+	for i in 3:
+		box(manhole_cover, Vector3(0, 0.115, -0.28 + i * 0.28),
+			Vector3(0.78, 0.015, 0.07), mh_dark)  # 井盖防滑槽
+	cyl(manhole_cover, Vector3(0.34, 0.12, 0), 0.07, 0.03, mh_dark)  # 提手孔
+	var mh_ring := mat_color(Color(0.45, 0.38, 0.25), 0.5)
+	mh_ring.emission_enabled = true
+	mh_ring.emission = Color(1.0, 0.72, 0.42)
+	mh_ring.emission_energy_multiplier = 0.55
+	cyl(root, Vector3(MANHOLE_X, 0.055, 0.9), 0.66, 0.02, mh_ring)  # 井口暖边读形
+	omni(root, Vector3(MANHOLE_X, 1.3, 1.8), Color(1.0, 0.74, 0.46), 0.9, 4.5)
+
+func _hero_z() -> float:
+	if hero_level == 4:
+		return 0.2  # 办公楼通行带(道具/车辆在后侧 z<0)
+	if hero_level == 3:
+		return 0.9  # 公寓前侧连续通行带
+	if hero_level == 2:
+		return lerpf(1.0, -1.1, clamp((-42.0 - hero_x) / 2.5, 0.0, 1.0)) \
+			if hero_x < -42.0 else 1.0
+	if hero_level == 1:
+		return -1.4
+	return hero_zoff  # V2 店门凹门廊走入深度
+
+func _floor_y() -> float:
+	if hero_level == 4:
+		return OFF_FLOOR_Y[clampi(office_floor, 0, 3)]
+	if hero_level == 0 or hero_level == 3:
+		return 0.0  # 街道/安全屋公寓同为地面层（缺此分支曾落入地下-3.6）
+	if hero_level == 1:
+		# 脚高=所在踏步顶面，上下楼贴台阶不飘不陷
+		if hero_x < 29.6:
+			return 0.0
+		if hero_x < 37.6:
+			return minf((floor((hero_x - 29.6) / 0.4706) + 1.0) * 0.2, 3.4)
+		if hero_x < 48.0:
+			return 3.4
+		if hero_x < 55.6:
+			return maxf(3.4 - (floor((hero_x - 48.0) / 0.2714) + 1.0) * 0.25, -3.6)
+		return -3.6
+	if hero_x >= -39.6:
+		return -3.6
+	if hero_x > -44.5:
+		return minf(-3.6 + (floor((-39.6 - hero_x) / 0.3267) + 1.0) * 0.24, 0.0)
+	return 0.0
+
+func _zone_name() -> String:
+	if hero_level == 4:
+		return "廢棄辦公樓 · " + OFF_FLOOR_NAME[clampi(office_floor, 0, 3)]
+	if hero_level == 3:
+		var lx := hero_x - APT_X
+		if lx < 1.6: return "安全屋 · 玄关"
+		if lx < 3.7: return "安全屋 · 卫生间"
+		if lx < 6.6: return "安全屋 · 厨房"
+		if lx < 9.5: return "安全屋 · 起居"
+		if lx < 12.4: return "安全屋 · 卧室"
+		return "安全屋 · 露台"
+	if hero_level == 2:
+		return "地下通道" if hero_x > -39.6 else "捷徑樓梯 → 安全屋"
+	if hero_level == 1:
+		if hero_x < 38.0:
+			return "廢樓 · 樓梯上行"
+		if hero_x < 48.0:
+			return "屋頂天橋"
+		return "下行樓梯 → 地下"
+	return "夜市 · 西端陰井蓋" if hero_x < -30.4 else "夜市"
+
+func _apply_level_visibility() -> void:
+	var under := hero_level == 2
+	var in_apt := hero_level == 3
+	var in_office := hero_level == 4
+	if apt_root:
+		apt_root.visible = in_apt
+	if office_root:
+		office_root.visible = in_office
+	if loop_root_ref:
+		loop_root_ref.visible = not in_apt and not in_office
+	if rain_ref:
+		rain_ref.visible = not in_apt and not in_office
+	if dust_ref:
+		dust_ref.visible = not in_apt and not in_office
+	if tunnel_root:
+		tunnel_root.visible = under and not in_apt
+	for n in street_nodes:
+		if n is Node3D or n is GPUParticles3D:
+			(n as Node3D).visible = not under and not in_apt and not in_office
+	for n in npcs:
+		(n["spr"] as Node3D).visible = not under and not in_apt and not in_office
+		(n["blob"] as Node3D).visible = not under and not in_apt and not in_office
+	if fg_walker:
+		fg_walker.visible = not under and not in_apt and not in_office
+	for g in office_guards:
+		var gv: bool = in_office and not bool(g["defeated"]) and int(g["floor"]) == office_floor
+		(g["spr"] as Node3D).visible = gv
+		(g["blob"] as Node3D).visible = gv
+	if woman:
+		var corpse_gone := story_dead and corpse_handled
+		woman.visible = in_apt and not corpse_gone
+		woman_blob.visible = in_apt and not corpse_gone
+	for wo in woman_outlines:
+		(wo as Sprite3D).visible = false  # v25 近显由 _set_state 按距离决定
+	if zone_label:
+		zone_label.text = _zone_name()
+	for cd in click_dots:
+		(cd["node"] as MeshInstance3D).visible = false  # 近显见 _set_state
+
+func _move_hero(dx: float) -> void:
+	hero_dir = int(sign(dx)) if dx != 0.0 else hero_dir
+	var nx := hero_x + dx
+	if hero_level == 4:
+		hero_x = clamp(nx, OFF_X + 0.6, OFF_X + OFF_W - 0.6)
+	elif hero_level == 3:
+		hero_x = clamp(nx, APT_X + 0.45, APT_X + 17.0)
+	elif hero_level == 0:
+		if hero_zoff < -0.35:
+			nx = hero_x  # 在凹门廊内先退回行走带再横移，不穿门垛
+		nx = clamp(nx, -32.8, 29.2)  # 街道西界=A楼西端（西端临时门已删）
+		hero_x = nx
+		if hero_x >= 29.1:
+			hero_level = 1
+		elif false:
+			hero_level = 2
+	elif hero_level == 1:
+		nx = clamp(nx, 28.6, 55.9)
+		hero_x = nx
+		if hero_x <= 28.7:
+			hero_level = 0
+			hero_x = 28.6
+		elif hero_x >= 55.8:
+			hero_level = 2
+	else:
+		if not door_open:
+			nx = max(nx, -38.9)  # 铁门未开：地下侧也须先按 E 开门
+		nx = clamp(nx, -45.6, 55.9)
+		hero_x = nx
+		if hero_x <= -44.5:
+			hero_level = 0  # 捷径楼梯上行从街道最左端阴井盖出来（不通公寓）
+			hero_x = MANHOLE_X
+			hero_zoff = 0.0
+			if nav_has and nav_x < -44.0:
+				nav_has = false  # 已从阴井盖爬出，导航目标达成
+			print("UNDERGROUND -> STREET MANHOLE")
+		elif hero_x >= 55.8:
+			hero_level = 1
+	hero_floor = _floor_y()
+	_apply_level_visibility()
+
+func _try_open_door() -> void:
+	if hero_level == 2 and not door_open and hero_x < -35.0 and hero_x > -40.5:
+		_open_door()
+
+func _open_door() -> void:
+	door_open = true
+	_apply_door()
+	_save_door()
+	print("IRON DOOR OPENED from underground side")
+
+func _apply_door() -> void:
+	if iron_door:
+		iron_door.rotation.y = deg_to_rad(-102) if door_open else 0.0
+	if shortcut_gate:
+		shortcut_gate.visible = not door_open
+	if manhole_cover:  # 打开状态存档保留：盖滑开露出井口
+		manhole_cover.position.x = MANHOLE_X + (0.92 if door_open else 0.0)
+	_apply_level_visibility()
+
+func _save_door() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("loop", "door_open", door_open)
+	cfg.save("user://nightingale_loop.cfg")
+
+func _load_door() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://nightingale_loop.cfg") == OK:
+		door_open = bool(cfg.get_value("loop", "door_open", false))
+	_apply_door()
+
+func _run_looptest() -> void:
+	var fails := 0
+	door_open = false
+	_apply_door()
+	# 1 安全屋侧打不开：公寓西栅门未开时 E 只出街道、不下捷径
+	hero_level = 3; hero_x = APT_X + 0.5
+	_try_interact()
+	if hero_level == 2:
+		fails += 1; print("FAIL shortcut locked from apartment")
+	# 2 夜市→废楼上行高差
+	hero_level = 0; hero_x = 28.0
+	_move_hero(2.0)
+	_move_hero(8.0)
+	if hero_level != 1 or hero_floor < 3.0:
+		fails += 1; print("FAIL ruin climb level=", hero_level, " floor=", hero_floor)
+	# 3 屋顶→下行→地下
+	_move_hero(20.0)
+	if hero_level != 2 or hero_floor > -3.4:
+		fails += 1; print("FAIL underground level=", hero_level, " floor=", hero_floor)
+	# 4 地下侧未开门被铁门挡
+	hero_x = -36.0
+	_move_hero(-10.0)
+	if hero_x < -38.91:
+		fails += 1; print("FAIL iron door blocks x=", hero_x)
+	# 5 地下侧开门→走通从街道最左阴井盖出来（不通公寓）
+	_try_open_door()
+	if not door_open:
+		fails += 1; print("FAIL open door")
+	_move_hero(-10.0)
+	if hero_level != 0 or abs(hero_x - MANHOLE_X) > 0.1:
+		fails += 1; print("FAIL manhole exit level=", hero_level, " x=", hero_x)
+	# 6 开启后双向：街道阴井盖 E 可下地下；公寓不再通捷径
+	_try_interact()
+	if hero_level != 2:
+		fails += 1; print("FAIL manhole bidirectional level=", hero_level)
+	hero_level = 3; hero_x = APT_X + 0.5
+	_try_interact()
+	if hero_level != 0:
+		fails += 1; print("FAIL apartment no shortcut level=", hero_level)
+	# 7 存档保留
+	door_open = false; _save_door(); _load_door()
+	if door_open:
+		fails += 1; print("FAIL save false")
+	door_open = true; _save_door(); _load_door()
+	if not door_open:
+		fails += 1; print("FAIL save true")
+	# 8 公寓门：街道 E 进公寓，玄关 E 出街道
+	hero_level = 0; hero_x = APT_DOOR_X
+	_try_interact()
+	if hero_level != 3:
+		fails += 1; print("FAIL enter apartment level=", hero_level)
+	hero_x = APT_X + 0.85
+	_try_interact()
+	if hero_level != 0:
+		fails += 1; print("FAIL exit apartment level=", hero_level)
+	# 9 后巷第二路线：夜市中段 -> 地下汇合 -> 爬回
+	hero_level = 0; hero_x = ALLEY_X
+	_try_interact()
+	if hero_level != 2 or hero_floor > -3.4:
+		fails += 1; print("FAIL alley to underground level=", hero_level)
+	_move_hero(6.0)
+	if hero_level != 2:
+		fails += 1; print("FAIL alley merge walk level=", hero_level)
+	hero_x = ALLEY_X
+	_try_interact()
+	if hero_level != 0:
+		fails += 1; print("FAIL alley return level=", hero_level)
+	# 10 后巷到地下后铁门捷径仍有效（door_open 已开）
+	hero_level = 0; hero_x = ALLEY_X
+	_try_interact()
+	hero_x = -36.0
+	_move_hero(-10.0)
+	if hero_level != 0 or abs(hero_x - MANHOLE_X) > 0.1:
+		fails += 1; print("FAIL alley+manhole return level=", hero_level, " x=", hero_x)
+	# 11 V2 店门走入：RISTORANTE 门前 W 入门槛、门廊内横移被挡、S 退回
+	hero_level = 0; hero_x = 4.35; hero_zoff = 0.0
+	_move_hero_z(-10.0)
+	if hero_zoff > -3.9:
+		fails += 1; print("FAIL shop door step-in zoff=", hero_zoff)
+	_move_hero(2.0)
+	if abs(hero_x - 4.35) > 0.01:
+		fails += 1; print("FAIL porch x blocked x=", hero_x)
+	_move_hero_z(10.0)
+	if hero_zoff != 0.0:
+		fails += 1; print("FAIL porch step-out zoff=", hero_zoff)
+	hero_x = 0.0
+	_move_hero_z(-10.0)
+	if hero_zoff != 0.0:
+		fails += 1; print("FAIL no wall clip away from door zoff=", hero_zoff)
+	print("LOOPTEST ", "PASS" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+# ================= 后巷入口（夜市中段，第二条路线） =================
+func _build_alley_street() -> void:
+	# 不起眼窄巷口：无招牌、货箱油桶半遮、深处微光，通往地下通道竖井汇合。
+	var root := Node3D.new()
+	root.name = "AlleyEntrance"
+	add_child(root)
+	var dark := mat_color(Color(0.035, 0.04, 0.05), 0.98)
+	var wallm := _mat_tex("bench_wall", 0.94, 0.0, Vector3(1.2, 1.2, 1),
+		Color(0.55, 0.56, 0.60))
+	# 巷道凹口（压在立面前读作洞口）+ 两侧墙向内收
+	quad(root, Vector3(ALLEY_X, 1.45, -4.52), Vector2(1.35, 2.9), dark)
+	box(root, Vector3(ALLEY_X - 0.78, 1.5, -4.35), Vector3(0.22, 3.0, 0.65), wallm)
+	box(root, Vector3(ALLEY_X + 0.78, 1.5, -4.35), Vector3(0.22, 3.0, 0.65), wallm)
+	box(root, Vector3(ALLEY_X, 3.02, -4.35), Vector3(1.8, 0.28, 0.7), wallm)
+	# 深处微光 + 湿台阶
+	var glow := mat_color(Color(0.2, 0.14, 0.08), 0.6)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.70, 0.40)
+	glow.emission_energy_multiplier = 1.1
+	quad(root, Vector3(ALLEY_X + 0.25, 1.7, -4.50), Vector2(0.34, 0.5), glow)
+	omni(root, Vector3(ALLEY_X, 1.6, -3.9), Color(1.0, 0.72, 0.44), 0.85, 4.5)
+	box(root, Vector3(ALLEY_X, 0.10, -4.05), Vector3(1.3, 0.2, 0.7),
+		_mat_tex("bench_concrete", 0.4))
+	# 杂物半遮：货箱叠 + 油桶 + 垃圾袋
+	var crate_m := mat_albedo("crate", 0.9)
+	box(root, Vector3(ALLEY_X - 0.95, 0.42, -3.75), Vector3(0.8, 0.8, 0.8), crate_m)
+	var top := box(root, Vector3(ALLEY_X - 0.88, 1.12, -3.8), Vector3(0.62, 0.6, 0.62), crate_m)
+	top.rotation.y = 0.35
+	cyl(root, Vector3(ALLEY_X + 0.95, 0.46, -3.7), 0.31, 0.92,
+		mat_color(Color(0.24, 0.34, 0.30), 0.55, 0.4))
+	var bag := MeshInstance3D.new()
+	var bm := SphereMesh.new()
+	bm.radius = 0.34; bm.height = 0.62
+	bm.material = mat_color(Color(0.08, 0.09, 0.10), 0.35, 0.1)
+	bag.mesh = bm
+	bag.position = Vector3(ALLEY_X + 0.62, 0.30, -3.55)
+	bag.scale = Vector3(1.0, 0.85, 1.0)
+	root.add_child(bag)
+	# 垂落电缆横过巷口上方（低调）
+	_catenary(root, Vector3(ALLEY_X - 1.6, 3.6, -4.2), Vector3(ALLEY_X + 1.7, 3.45, -4.2),
+		0.32, 0.02, mat_color(Color(0.04, 0.04, 0.05), 0.8))
+
+# ================= 声场（程序音效 + 总线滤波） =================
+func _noise_wav(seconds: float, brown: bool, hum: float) -> AudioStreamWAV:
+	var rate := 22050
+	var frames := int(seconds * rate)
+	var data := PackedByteArray()
+	data.resize(frames * 2)
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 777
+	var last := 0.0
+	for i in frames:
+		var w := rng2.randf_range(-1.0, 1.0)
+		last = last * (0.94 if brown else 0.55) + w * (0.06 if brown else 0.45)
+		var v := last * (2.6 if brown else 1.15) + sin(TAU * 50.0 * i / rate) * hum
+		# 循环接缝淡入淡出
+		var fade := minf(1.0, minf(i, frames - i) / 2205.0)
+		var s16 := int(clampf(v * fade, -1.0, 1.0) * 32767.0)
+		data.encode_s16(i * 2, s16)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = data
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = frames
+	return wav
+
+func _build_audio() -> void:
+	# 室外：雨声/市声底噪（粉噪）经低通总线；进屋后截止频率压低=闷静。
+	# 室内：低频房间底噪+50Hz 嗡鸣，进屋后淡入。全部程序生成，无外部素材。
+	var bus := AudioServer.bus_count
+	AudioServer.add_bus(bus)
+	AudioServer.set_bus_name(bus, "Outside")
+	rain_filter = AudioEffectLowPassFilter.new()
+	rain_filter.cutoff_hz = 9000.0
+	AudioServer.add_bus_effect(bus, rain_filter)
+	# v15 沙沙声根因：程序粉噪/棕噪是3秒循环且首尾各0.1秒淡入淡出，
+	# 每3秒音量归零一次=断断续续；叠在S1真实街声上更违和。宁缺毋滥：
+	# 两层程序噪声全部删除（不播放），只留S1城市底声/人声/室内底噪。
+	rain_player = AudioStreamPlayer.new()
+	rain_player.stream = _noise_wav(3.0, false, 0.0)
+	rain_player.bus = "Outside"
+	rain_player.volume_db = -60.0
+	add_child(rain_player)
+	room_player = AudioStreamPlayer.new()
+	room_player.stream = _noise_wav(3.0, true, 0.05)
+	room_player.volume_db = -60.0
+	add_child(room_player)
+	_build_audio_s1s2()
+
+func _apply_indoor_transition() -> void:
+	# 光线/声场/空间过渡：indoor_factor 0=街道 1=安全屋室内，渐变插值
+	var f := indoor_factor
+	var bc := battle_cam
+	if bc > 0.001 and not battle_mats_collected:
+		_collect_battle_mats()
+	for e in battle_emissives:  # 招牌高亮压暗（背景退后，人物不靠白光）
+		(e[0] as StandardMaterial3D).emission_energy_multiplier = \
+			float(e[1]) * lerpf(1.0, 0.58, bc)
+	for e in battle_lights:
+		(e[0] as OmniLight3D).light_energy = float(e[1]) * lerpf(1.0, 0.68, bc)
+	if env_ref:
+		# 战斗背景：降饱和/对比/曝光、雾增厚做轻微景深感；人物精灵靠侧光描边补偿
+		env_ref.adjustment_saturation = lerpf(1.10, 0.78, bc)
+		env_ref.adjustment_contrast = lerpf(1.13, 1.00, bc)
+		env_ref.glow_intensity = lerpf(0.44, 0.20, bc)
+		env_ref.glow_strength = lerpf(0.64, 0.38, bc)
+		env_ref.ambient_light_color = Color(0.30, 0.38, 0.55).lerp(
+			Color(0.42, 0.30, 0.20), f)  # 室内压环境光, 靠灯具光池塑形(重光影)
+		env_ref.ambient_light_energy = lerpf(0.52, 0.46, f)
+		var rain_w := 1.0 if battle_weather == "rain" else 0.0
+		env_ref.fog_density = lerpf(lerpf(0.011, 0.002, f), lerpf(0.010, 0.020, rain_w), bc)
+		env_ref.tonemap_exposure = lerpf(lerpf(1.12, 0.96, f), lerpf(0.98, 0.90, rain_w), bc)
+		if rain_ref:
+			rain_ref.visible = battle_active and battle_weather == "rain" or (not battle_active and f < 0.5)
+			# 发射器按4米量化跟随 + amount只在变化时写: 每帧改amount会重置粒子,
+			# 每帧跟相机x会让雨丝整体横跳, 两者都是满屏闪烁源
+			var rx := cam.position.x if cam else BT_ARENA_X
+			rain_ref.position.x = floorf(rx / 4.0) * 4.0 + 2.0
+			var want_amt := 900 if (battle_active and battle_weather == "rain") else 420
+			if rain_ref.amount != want_amt:
+				rain_ref.amount = want_amt
+		env_ref.background_color = Color(0.012, 0.02, 0.038).lerp(
+			Color(0.05, 0.035, 0.02), f)
+	if safe_front_mat:
+		safe_front_mat.albedo_color.a = lerpf(1.0, 0.13, f)
+	if safe_win_mat:
+		safe_win_mat.albedo_color.a = lerpf(0.92, 0.07, f)
+		safe_win_mat.emission_energy_multiplier = lerpf(0.55, 0.05, f)
+	if rain_filter:
+		rain_filter.cutoff_hz = lerpf(9000.0, 420.0, f)
+	if rain_player:
+		rain_player.volume_db = -60.0  # v15 已删程序沙沙层
+	if room_player:
+		room_player.volume_db = -60.0
+	if safe_door_pivot:
+		safe_door_pivot.rotation.y = lerpf(safe_door_pivot.rotation.y,
+			deg_to_rad(-104) if safe_door_open else 0.0, 0.14)
+
+func _collect_battle_mats() -> void:
+	battle_mats_collected = true
+	var seen := {}
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n is OmniLight3D and n != bt_light:
+			var li := n as OmniLight3D
+			if li.light_energy > 0.05 and absf(li.global_position.x - bt_arena_x) < 16.0:
+				battle_lights.append([li, li.light_energy])
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for si in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(si)
+				if m is StandardMaterial3D:
+					var sm := m as StandardMaterial3D
+					if sm.emission_enabled and sm.emission_energy_multiplier > 0.7 \
+							and sm != neon_mat and not tv_mats.has(sm) \
+							and not seen.has(sm.get_instance_id()):
+						seen[sm.get_instance_id()] = true
+						battle_emissives.append([sm, sm.emission_energy_multiplier])
+
+func _near_shop_door() -> bool:
+	if hero_level != 0:
+		return false
+	for dx in SHOP_DOORS:
+		if abs(hero_x - float(dx)) < 0.62:
+			return true
+	return false
+
+func _move_hero_z(dz: float) -> void:
+	# 店门前 W 走入凹门廊一小步（至门槛内 z=-3.95），S 退回；非门前不可穿墙
+	if hero_level != 0:
+		return
+	if dz < 0.0 and not _near_shop_door():
+		return
+	hero_zoff = clampf(hero_zoff + dz, -3.95, 0.0)
+
+func _try_interact() -> void:
+	# E：安全屋门 / 后巷进出 / 铁门（地下侧）
+	if hero_level == 0 and abs(hero_x - APT_DOOR_X) < 1.2:
+		safe_door_open = true
+		hero_level = 3
+		hero_x = APT_X + 0.85
+		hero_floor = 0.0
+		_apply_level_visibility()
+		print("ENTER APARTMENT from street door")
+	elif hero_level == 3 and hero_x < APT_X + 1.3:
+		hero_level = 0
+		hero_x = APT_DOOR_X
+		hero_zoff = 0.0
+		hero_floor = 0.0
+		_apply_level_visibility()
+		print("EXIT APARTMENT to street")
+	elif hero_level == 0 and abs(hero_x - MANHOLE_X) < 1.1 and door_open:
+		hero_level = 2  # 阴井盖已从地下打开：E 爬梯下地下
+		hero_x = -44.3
+		hero_floor = _floor_y()
+		_apply_level_visibility()
+		print("STREET MANHOLE -> UNDERGROUND")
+	elif hero_level == 0 and abs(hero_x - ALLEY_X) < 1.1:
+		hero_level = 2
+		hero_floor = _floor_y()
+		_apply_level_visibility()
+		print("ALLEY -> UNDERGROUND x=", hero_x)
+	elif hero_level == 2 and abs(hero_x - ALLEY_X) < 1.1:
+		hero_level = 0
+		hero_floor = 0.0
+		_apply_level_visibility()
+		print("ALLEY -> NIGHT MARKET x=", hero_x)
+	else:
+		_try_open_door()
+
+func _run_scripted_demo() -> void:
+	# safedemo：街道→开门→进安全屋室内（光线/声场过渡）；alleydemo：夜市→后巷→地下汇合
+	demo_frame += 1
+	var f := demo_frame
+	if safedemo:
+		if f == 1:
+			hero_level = 0; hero_x = -25.0; safe_door_open = false
+		if f == 16:
+			_try_interact()  # A楼门 E 进公寓
+		if f < 16:
+			_move_hero(-0.23)
+		elif f >= 34 and f < 62:
+			_move_hero(0.23)
+	elif alleydemo:
+		if f == 1:
+			hero_level = 0; hero_x = 0.6
+		if f == 30:
+			_try_interact()  # E 进后巷
+		if f < 30:
+			_move_hero(0.20)
+		elif f >= 38 and f < 72:
+			_move_hero(0.23)
+	cam_floor = lerpf(cam_floor, hero_floor, 0.12)
+	_set_state(f / 10.0)
+	if f >= 6:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		var prefix := "safeframe" if safedemo else "alleyframe"
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/%s_%03d.png" % [prefix, f - 5])
+	if safedemo and f == 70:
+		get_viewport().get_texture().get_image().save_png("res://safehouse.png")
+	if alleydemo and f == 24:
+		get_viewport().get_texture().get_image().save_png("res://alley.png")
+	if f > 78:
+		print("SCRIPTED DEMO DONE ", "safe" if safedemo else "alley",
+			" x=", hero_x, " level=", hero_level, " indoor=", indoor_factor)
+		get_tree().quit()
+
+# ================= 安全屋公寓（Hao layout.png 严格布置） =================
+# 14.5m宽 × 3.6m深 × 净高2.7m，六区自左至右：
+# 玄关0-1.6 / 卫生间1.6-3.7 / 厨房餐桌3.7-6.6 / 起居书桌6.6-9.5 /
+# 卧室9.5-12.4 / 阳台12.4-14.5。独立室内区域 x[100,114.5]，
+# 前墙剖开、家具后侧、主角前侧连续通行带≥1.1m、门口≥0.9m。
+# 白点16个（游戏内无编号无常驻文字），点击自动走位转向；
+# 本批只验收空间与通行，人物交互动作下一批。
+const APT_X := 100.0
+var apt_root: Node3D
+var apt_dots: Array = []  # v25 {pos,stand,face,rect,outlines,omats,ocol,orange_id}
+var apt_furn_refs := {}  # v25 互动物件实体引用（描边复制网格用）
+var apt_target := -1.0
+var apt_face := 1
+var aptdemo := false
+var apttest := false
+var rain_ref: GPUParticles3D
+var dust_ref: GPUParticles3D
+var loop_root_ref: Node3D
+
+func _apt_emissive(c: Color, e: float) -> StandardMaterial3D:
+	var m := mat_color(c, 0.5)
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = e
+	return m
+
+func _pbr_mat(name: String, uv := Vector3.ONE, tint := Color.WHITE,
+		rough_mul := 1.0) -> StandardMaterial3D:
+	var base := "res://assets_p0/materials/" + name + "/"
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(base + "albedo.png")
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = load(base + "normal_gl.png")  # OpenGL Y+
+	m.roughness_texture = load(base + "roughness.png")
+	m.roughness = rough_mul
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.uv1_scale = uv
+	return m
+
+func _furn(parent: Node, name: String, x: float, z: float, scale_f := 2.0,
+		rot_y := 0.0, y := 0.0, desat := 0.35) -> Node3D:
+	# 家具等比放大1.18: x/z 在此放大, y 由 apt_root.scale.y=1.18 统一放大
+	var inst := _glb_instance("res://assets_p0/furniture/" + name + ".glb")
+	inst.position = Vector3(APT_X + x, y, z)
+	inst.rotation.y = rot_y
+	inst.scale = Vector3(scale_f * 1.18, scale_f, scale_f * 1.18)
+	parent.add_child(inst)
+	_tune_glb(inst, L_WORLD, desat, 0.66, Color(0.72, 0.70, 0.68))
+	return inst
+
+# ================= v25 安全屋描边（Hao 定：白色涟漪点慢闪代替白点） =================
+# 家具真轮廓：复制网格+法线外扩着色器（背面剔除正面，只露轮廓边）；
+# 无实体/贴花物件：边框或放大光晕副本。点击判物件矩形（+手指余量），
+# 处理完描边消失（v24 规则）；橙色涟漪点=线索/搜查，与白涟漪点区分，
+# 同物件橙涟漪点在场时白涟漪点让位。街道白点暂不变。
+const OUTLINE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_front, blend_mix, depth_draw_never;
+uniform vec4 col : source_color = vec4(1.0);
+uniform float width = 0.034;
+void vertex() { VERTEX += NORMAL * width; }
+void fragment() { ALBEDO = col.rgb; ALPHA = col.a; }
+"""
+
+func _outline_shader_mat(col: Color) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = OUTLINE_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("col", col)
+	m.render_priority = 10
+	return m
+
+func _outline_std_mat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.render_priority = 10
+	return m
+
+func _outline_meshes(node: Node, mat: Material, out: Array) -> void:
+	var targets: Array = []
+	_collect_meshes(node, targets)
+	for mi in targets:
+		var dup := MeshInstance3D.new()
+		dup.mesh = (mi as MeshInstance3D).mesh
+		dup.material_override = mat
+		dup.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dup.layers = L_WORLD
+		dup.visible = false
+		(mi as MeshInstance3D).add_child(dup)
+		out.append(dup)
+
+func _collect_meshes(node: Node, out: Array) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh:
+		out.append(node)
+	for c in node.get_children():
+		_collect_meshes(c, out)
+
+func _outline_frame(spec: Array, mat: Material, out: Array) -> void:
+	# spec=[cx(公寓内), cy, w, h, z] 竖直边框；spec[5]=true 时平躺地面
+	var cx: float = spec[0]; var cy: float = spec[1]
+	var w: float = spec[2]; var h: float = spec[3]; var z: float = spec[4]
+	var flat: bool = spec.size() > 5 and bool(spec[5])
+	var th := 0.035
+	var edges := [
+		[Vector3(APT_X + cx, cy + h / 2.0, z), Vector3(w + th, th, th)],
+		[Vector3(APT_X + cx, cy - h / 2.0, z), Vector3(w + th, th, th)],
+		[Vector3(APT_X + cx - w / 2.0, cy, z), Vector3(th, h, th)],
+		[Vector3(APT_X + cx + w / 2.0, cy, z), Vector3(th, h, th)]]
+	if flat:  # 地面边框：cy 为地面高度，h 为纵深
+		edges = [
+			[Vector3(APT_X + cx, cy, z - h / 2.0), Vector3(w + th, th, th)],
+			[Vector3(APT_X + cx, cy, z + h / 2.0), Vector3(w + th, th, th)],
+			[Vector3(APT_X + cx - w / 2.0, cy, z), Vector3(th, th, h)],
+			[Vector3(APT_X + cx + w / 2.0, cy, z), Vector3(th, th, h)]]
+	for e in edges:
+		var b := box(apt_root, e[0], e[1], mat)
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.visible = false
+		out.append(b)
+
+func _outline_halo(src: MeshInstance3D, mat: Material, out: Array,
+		scale_f := 1.45, dz := -0.012, dy := 0.0) -> void:
+	# 贴花描边：同贴花放大副本垫底，只露一圈光晕边
+	var dup := MeshInstance3D.new()
+	dup.mesh = src.mesh
+	dup.material_override = mat
+	dup.transform = src.transform
+	dup.scale = src.scale * scale_f
+	dup.position += Vector3(0, dy, dz)
+	dup.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dup.layers = L_WORLD
+	dup.visible = false
+	src.get_parent().add_child(dup)
+	out.append(dup)
+
+func _make_outlines(refs: Array, frames: Array, col: Color,
+		frame_refs: Array = []) -> Dictionary:
+	# 网格轮廓描边 + 紧贴 AABB 的描边框双层：部分 GLB 是开放网格，
+	# 单靠倒 hull 描边会缺边，框保证物件轮廓一眼可辨、方便点。
+	var nodes: Array = []
+	var mats: Array = []
+	if refs.size() > 0:
+		var sm := _outline_shader_mat(col)
+		mats.append(sm)
+		for r in refs:
+			if r is Node:
+				_outline_meshes(r, sm, nodes)
+	var all_frames := frames.duplicate()
+	var frs: Array = frame_refs if frame_refs.size() > 0 else refs
+	for r in frs:
+		if not (r is Node):
+			continue
+		var bb := AABB()
+		var first := true
+		var ms: Array = []
+		_collect_meshes(r, ms)
+		for mi in ms:
+			var ga: AABB = (mi as MeshInstance3D).global_transform \
+				* (mi as MeshInstance3D).get_aabb()
+			bb = ga if first else bb.merge(ga)
+			first = false
+		if not first and bb.size.x > 0.03 and bb.size.y > 0.03:
+			all_frames.append([bb.get_center().x - APT_X,
+				bb.get_center().y, bb.size.x + 0.05, bb.size.y + 0.05,
+				bb.end.z + 0.03])
+	if all_frames.size() > 0:
+		var fm := _outline_std_mat(col)
+		mats.append(fm)
+		for f in all_frames:
+			_outline_frame(f, fm, nodes)
+	return {"nodes": nodes, "mats": mats}
+
+func _make_ripple(pos: Vector3, col: Color) -> Dictionary:
+	# 白点水涟漪提示(替代白线描边): 中心小点 + 两圈扩散涟漪环, 线索用橙色同理
+	var nodes: Array = []
+	var mats: Array = []
+	var cm := _outline_std_mat(Color(col.r, col.g, col.b, 0.95))
+	mats.append(cm)
+	var dot := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.045; sm.height = 0.09; sm.radial_segments = 12; sm.rings = 6
+	sm.material = cm
+	dot.mesh = sm
+	dot.position = pos
+	dot.scale = Vector3(1, 1, 0.35)
+	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dot.layers = L_WORLD
+	dot.visible = false
+	dot.set_meta("ripple", 0)
+	add_child(dot)
+	nodes.append(dot)
+	for k in 2:
+		var rm := _outline_std_mat(Color(col.r, col.g, col.b, 0.6))
+		mats.append(rm)
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.085; tm.outer_radius = 0.105
+		tm.rings = 28; tm.ring_segments = 6
+		tm.material = rm
+		ring.mesh = tm
+		ring.position = pos
+		ring.rotation.x = PI / 2.0  # 环面朝镜头
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.layers = L_WORLD
+		ring.visible = false
+		ring.set_meta("ripple", k + 1)
+		ring.set_meta("rmat", rm)
+		add_child(ring)
+		nodes.append(ring)
+	return {"nodes": nodes, "mats": mats}
+
+func _outline_alpha(d: Dictionary, a: float) -> void:
+	var col: Color = d.get("ocol", Color.WHITE)
+	for m in d.get("omats", []):
+		if m is ShaderMaterial:
+			(m as ShaderMaterial).set_shader_parameter("col",
+				Color(col.r, col.g, col.b, a))
+		elif m is StandardMaterial3D:
+			(m as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, a)
+	for sp in d.get("sprite_outlines", []):
+		(sp as Sprite3D).modulate = Color(col.r, col.g, col.b, a)
+	# 涟漪扩散: 两圈错相放大淡出, 中心点呼吸
+	var now := Time.get_ticks_msec() / 1000.0
+	for n in d.get("outlines", []):
+		var node := n as Node3D
+		if not node.has_meta("ripple"):
+			continue
+		var k := int(node.get_meta("ripple"))
+		if k == 0:
+			var bs := 1.0 + 0.18 * sin(now * 3.2)
+			node.scale = Vector3(bs, bs, 0.35)
+		else:
+			var ph := fmod(now * 0.55 + float(k - 1) * 0.5, 1.0)
+			var sc := 0.7 + ph * 2.1
+			node.scale = Vector3(sc, sc, 1.0)
+			(node.get_meta("rmat") as StandardMaterial3D).albedo_color = \
+				Color(col.r, col.g, col.b, a * (1.0 - ph) * 0.85)
+
+func _outline_visible(d: Dictionary, vis: bool) -> void:
+	for n in d.get("outlines", []):
+		var node := n as Node3D
+		var v := vis
+		if node.has_meta("kind"):
+			# 尸体描边：遗体在描映月，处理后改描血迹，清血后全消失
+			if String(node.get_meta("kind")) == "woman" and corpse_handled:
+				v = false
+			if String(node.get_meta("kind")) == "blood" and not corpse_handled:
+				v = false
+		node.visible = v
+
+func _sprite_outlines(col: Color) -> Array:
+	var out: Array = []
+	for off in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1),
+			Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+		var sp := Sprite3D.new()
+		sp.pixel_size = 0.012
+		sp.offset = Vector2(-4, 0)
+		sp.shaded = false
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sp.layers = L_WORLD
+		sp.modulate = col
+		sp.visible = false
+		sp.set_meta("off", off * 0.034)
+		add_child(sp)
+		out.append(sp)
+	return out
+
+func _sprite_outline_sync(copies: Array, alpha: float, vis: bool,
+		geometry_only := false) -> void:
+	if not woman:
+		return
+	for sp in copies:
+		var s3 := sp as Sprite3D
+		s3.texture = woman.texture
+		s3.flip_h = woman.flip_h
+		s3.pixel_size = woman.pixel_size
+		s3.offset = woman.offset
+		var off: Vector2 = s3.get_meta("off")
+		s3.position = woman.position + Vector3(off.x, off.y, -0.02)
+		if not geometry_only:
+			s3.modulate.a = alpha
+			s3.visible = vis and woman.visible
+
+func _screen_rect(rect: Vector4, z: float) -> Rect2:
+	# 物件世界矩形 -> 屏幕矩形（手指余量 20px，方便点物件本身）
+	var a := cam.unproject_position(Vector3(APT_X + rect.x - rect.z / 2.0,
+		rect.y - rect.w / 2.0, z))
+	var b := cam.unproject_position(Vector3(APT_X + rect.x + rect.z / 2.0,
+		rect.y + rect.w / 2.0, z))
+	var r := Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)),
+		Vector2(absf(b.x - a.x), absf(b.y - a.y)))
+	return r.grow(20.0)
+
+func _apt_dot(stand: float, face: int, rect: Vector4, z: float,
+		refs: Array = [], frames: Array = [], orange_id := "",
+		frame_refs: Array = []) -> void:
+	var made := _make_ripple(Vector3(APT_X + rect.x, rect.y * 1.18, z + 0.55),
+		Color(1, 1, 1))  # 白点涟漪, 不再白线描边
+	apt_dots.append({"pos": Vector3(APT_X + rect.x, rect.y, z),
+		"stand": APT_X + stand, "face": face, "rect": rect, "z": z,
+		"outlines": made["nodes"], "omats": made["mats"],
+		"ocol": Color(1, 1, 1), "orange_id": orange_id,
+		"sprite_outlines": []})
+
+func _build_apartment() -> void:
+	apt_root = Node3D.new()
+	apt_root.name = "Apartment"
+	apt_root.scale.y = 1.18  # 室内建筑/家具等比放大: 层高2.7->3.19, 人物不再比家具大
+	add_child(apt_root)
+	var plaster := _pbr_mat("interior_worn_plaster", Vector3(4.5, 1, 1),
+		Color(0.80, 0.74, 0.66))
+	var plaster_cool := _pbr_mat("interior_worn_plaster", Vector3(1.2, 1, 1),
+		Color(0.82, 0.90, 0.98))
+	var wood_floor := _pbr_mat("interior_wood_floor", Vector3(5, 1.4, 1),
+		Color(0.72, 0.66, 0.60))
+	var tile := _pbr_mat("bathroom_blue_tile", Vector3(1.4, 1, 1),
+		Color(0.62, 0.74, 0.84))
+	# 地砖专用：砖格更小、色压暗偏灰蓝、湿面低粗糙反光（与墙砖区分）
+	var floor_tile := _pbr_mat("bathroom_blue_tile", Vector3(3.2, 2.6, 1),
+		Color(0.46, 0.56, 0.66), 0.42)
+	var conc := _mat_tex("bench_concrete", 0.9)
+	var dark := mat_color(Color(0.10, 0.10, 0.12), 0.95)
+	# 地面：木地板全屋 + 卫生间瓷砖段 + 阳台混凝土段
+	box(apt_root, Vector3(APT_X + 6.2, -0.05, 0), Vector3(12.4, 0.1, 3.6), wood_floor)
+	# 卫生间防水地砖段：与木地板齐平（顶面 y=0.012 微高防溢水），
+	# 两侧门口石材门槛分界、淋浴/池前湿痕反光、地漏、墙脚踢脚砖
+	box(apt_root, Vector3(APT_X + 2.65, -0.004, 0), Vector3(2.1, 0.032, 3.6),
+		floor_tile)
+	var stone := mat_color(Color(0.32, 0.33, 0.36), 0.55)
+	for tx in [1.6, 3.7]:  # 门槛：门口段 z[-0.25,1.8]，挡水+材质分界
+		box(apt_root, Vector3(APT_X + tx, 0.016, 0.78),
+			Vector3(0.16, 0.032, 2.05), stone)
+	box(apt_root, Vector3(APT_X + 2.65, 0.05, -1.70), Vector3(2.1, 0.10, 0.05),
+		floor_tile)  # 后墙踢脚砖
+	var bath_wet := StandardMaterial3D.new()
+	bath_wet.albedo_color = Color(0.62, 0.78, 0.95, 0.16)
+	bath_wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bath_wet.roughness = 0.05
+	bath_wet.metallic = 0.1
+	for spec in [[2.45, -0.55, 1.15, 1.5], [3.05, -0.75, 0.85, 0.95],
+			[2.85, 0.15, 0.7, 0.8]]:  # 淋浴前/池前/门口湿痕
+		var wq := quad(apt_root, Vector3(APT_X + spec[0], 0.016, spec[1]),
+			Vector2(spec[2], spec[3]), bath_wet)
+		wq.rotation.x = -PI / 2.0
+	var drain_m := mat_color(Color(0.16, 0.17, 0.19), 0.35)
+	drain_m.metallic = 0.7
+	var drain := MeshInstance3D.new()
+	var dcyl := CylinderMesh.new()
+	dcyl.top_radius = 0.075
+	dcyl.bottom_radius = 0.075
+	dcyl.height = 0.012
+	dcyl.material = drain_m
+	drain.mesh = dcyl
+	drain.position = Vector3(APT_X + 2.30, 0.016, -0.42)  # 淋浴区地漏
+	drain.layers = L_WORLD
+	apt_root.add_child(drain)
+	for i in 4:  # 地漏格栅
+		box(apt_root, Vector3(APT_X + 2.30, 0.023, -0.465 + i * 0.03),
+			Vector3(0.11, 0.004, 0.012), stone)
+	# 大露台板：x12.4-17.4 向东扩、向镜头加深至z=3.4，下方高空悬挑
+	box(apt_root, Vector3(APT_X + 14.9, -0.10, 0.8), Vector3(5.0, 0.2, 5.2), conc)
+	for i in 6:  # 木地板条
+		box(apt_root, Vector3(APT_X + 14.9, 0.012, -1.35 + i * 0.86),
+			Vector3(4.9, 0.025, 0.78), wood_floor)
+	# 后墙（净高2.7）+ 卫生间瓷砖墙面 + 天花（后半，剖面）
+	box(apt_root, Vector3(APT_X + 6.2, 1.35, -1.85), Vector3(12.4, 2.7, 0.18), plaster)
+	box(apt_root, Vector3(APT_X + 2.65, 1.35, -1.74), Vector3(2.1, 2.7, 0.06), tile)
+	box(apt_root, Vector3(APT_X + 6.2, 2.78, -0.9), Vector3(12.4, 0.16, 1.9), dark)
+	# 西墙（玄关，捷径栅门在西端）/ 阳台东端无墙
+	box(apt_root, Vector3(APT_X - 0.05, 1.35, -0.9), Vector3(0.18, 2.7, 1.9), plaster)
+	# 隔断：卫生间两侧、卧室西侧——后段封死，前侧留≥0.9m门口，真实门洞
+	for px in [1.6, 3.7, 9.5]:
+		box(apt_root, Vector3(APT_X + px, 1.35, -1.05), Vector3(0.14, 2.7, 1.6),
+			plaster_cool if px < 4.0 else plaster)
+		box(apt_root, Vector3(APT_X + px, 2.5, 0.65), Vector3(0.14, 0.4, 1.5),
+			plaster_cool if px < 4.0 else plaster)
+	# 前墙剖开：仅两端短墙 + 起居/卧室窗框竖棂（不挡通行与观看）
+	box(apt_root, Vector3(APT_X + 0.35, 1.35, 1.82), Vector3(0.7, 2.7, 0.16), plaster)
+	for wx in [6.7, 9.4, 9.6, 12.3]:
+		box(apt_root, Vector3(APT_X + wx, 1.35, 1.82), Vector3(0.12, 2.7, 0.14), dark)
+	box(apt_root, Vector3(APT_X + 8.05, 2.62, 1.82), Vector3(2.8, 0.16, 0.14), dark)
+	box(apt_root, Vector3(APT_X + 10.95, 2.62, 1.82), Vector3(2.8, 0.16, 0.14), dark)
+	# 窗台剖切降至0.32m：不再遮住沙发/床等家具下半部（Hao 21:45判床不见）
+	box(apt_root, Vector3(APT_X + 8.05, 0.16, 1.82), Vector3(2.8, 0.32, 0.14), plaster)
+	box(apt_root, Vector3(APT_X + 10.95, 0.16, 1.82), Vector3(2.8, 0.32, 0.14), plaster)
+	var win_glass := StandardMaterial3D.new()
+	win_glass.albedo_color = Color(0.55, 0.75, 0.95, 0.13)
+	win_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	win_glass.roughness = 0.08
+	quad(apt_root, Vector3(APT_X + 8.05, 1.47, 1.80), Vector2(2.7, 2.2), win_glass)
+	quad(apt_root, Vector3(APT_X + 10.95, 1.47, 1.80), Vector2(2.7, 2.2), win_glass)
+	# 窗外冷色霓虹城市背景（起居/卧室窗 + 阳台远望共用）
+	var city := mat_color(Color(0.055, 0.075, 0.11), 1.0)
+	var city2 := mat_color(Color(0.04, 0.055, 0.085), 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for spec in [[4.0, 9.0, -18.0], [8.5, 12.0, -20.0], [13.0, 10.0, -17.0],
+			[17.5, 13.0, -19.0], [21.5, 9.0, -16.0]]:
+		box(apt_root, Vector3(APT_X + spec[0], spec[1] / 2.0 - 7.0, spec[2]),
+			Vector3(5.2, spec[1], 3.0), city if int(spec[0]) % 2 == 0 else city2)
+		for w in 26:
+			if rng.randf() < 0.45:
+				continue
+			var warm := rng.randf() < 0.7
+			var wm := _apt_emissive(Color(1.0, 0.72, 0.42) if warm
+				else Color(0.55, 0.85, 1.0), rng.randf_range(0.30, 0.75))
+			quad(apt_root, Vector3(APT_X + spec[0] + rng.randf_range(-2.3, 2.3),
+				rng.randf_range(-6.0, spec[1] - 7.5), spec[2] + 1.53),
+				Vector2(0.20, 0.30), wm)
+	# 地标塔红光（阳台可见）
+	var strip := mat_color(Color(0.08, 0.03, 0.03), 0.5)
+	strip.emission_enabled = true
+	strip.emission = Color(1.0, 0.30, 0.22)
+	strip.emission_energy_multiplier = 1.5
+	box(apt_root, Vector3(APT_X + 19.5, 5.0, -16.5), Vector3(0.32, 8.0, 0.2), strip)
+	# 阳台下方街道车辆（远景小车，冷光）
+	var street_car := _glb_instance("res://assets_p0/vehicles/sedan.glb")
+	street_car.position = Vector3(APT_X + 23.0, -8.6, -11.0)
+	street_car.rotation.y = PI / 2.0
+	street_car.scale = Vector3(1.20, 1.12, 1.725)
+	apt_root.add_child(street_car)
+	_tune_glb(street_car, L_WORLD, 0.5, 0.5, Color(0.7, 0.76, 0.88))
+	omni(apt_root, Vector3(APT_X + 15.2, 2.0, 1.4), Color(0.45, 0.65, 1.0), 1.5, 8.0)
+	# ---- 01 玄关：入户门/鞋柜/挂衣架/门禁 ----
+	apt_furn_refs["doorway"] = _furn(apt_root, "doorway_front", 0.30, -1.62, 1.9)
+	apt_furn_refs["shoe"] = _furn(apt_root, "kitchen_cabinet_drawer", 1.02, -1.18, 1.25)  # 鞋柜
+	apt_furn_refs["coat"] = _furn(apt_root, "coat_rack_standing", 0.22, -1.35, 1.9)
+	box(apt_root, Vector3(APT_X + 1.02, 1.35, -1.72), Vector3(0.16, 0.24, 0.05),
+		_apt_emissive(Color(0.4, 1.0, 0.75), 1.2))  # 门禁小屏
+	omni(apt_root, Vector3(APT_X + 0.8, 2.3, -0.4), Color(1.0, 0.76, 0.5), 1.8, 5.0)
+	# ---- 02 卫生间：淋浴/马桶/水槽/镜子（冷白私密） ----
+	apt_furn_refs["shower"] = _furn(apt_root, "shower", 2.59, -0.67, 1.65)
+	apt_furn_refs["toilet"] = _furn(apt_root, "toilet", 2.62, -1.74, 1.7)
+	apt_furn_refs["sink_bath"] = _furn(apt_root, "bathroom_sink", 3.16, -1.25, 1.55, 0.0, 0.63)
+	apt_furn_refs["mirror"] = _furn(apt_root, "bathroom_mirror", 3.19, -1.68, 1.55, 0.0, 1.25)
+	omni(apt_root, Vector3(APT_X + 2.65, 2.45, -0.5), Color(0.85, 0.93, 1.0), 1.7, 5.0)
+	# ---- 03 厨房/餐桌：冰箱/洗备/灶台/吊柜/餐桌椅 ----
+	apt_furn_refs["fridge"] = _furn(apt_root, "kitchen_fridge", 3.78, -1.18, 1.95)
+	apt_furn_refs["sink_k"] = _furn(apt_root, "kitchen_sink", 4.68, -0.90, 1.9)
+	apt_furn_refs["stove"] = _furn(apt_root, "kitchen_stove", 5.56, -0.90, 1.9)
+	_furn(apt_root, "kitchen_cabinet_upper", 4.68, -1.32, 1.9, 0.0, 1.72)
+	_furn(apt_root, "kitchen_cabinet_upper", 5.56, -1.32, 1.9, 0.0, 1.72)
+	_furn(apt_root, "kitchen_microwave", 4.80, -1.25, 1.7, 0.0, 0.94)
+	apt_furn_refs["table_dine"] = _furn(apt_root, "table", 4.95, 0.0, 1.9)
+	_furn(apt_root, "chair", 5.53, -0.62, 1.9, PI)  # v19 椅在桌后不遮传教士
+	apt_chair_e = _furn(apt_root, "chair", 6.33, -0.62, 1.9, PI)
+	omni(apt_root, Vector3(APT_X + 5.1, 2.4, -0.5), Color(1.0, 0.74, 0.46), 2.0, 6.0)
+	# ---- 04 起居/书桌：沙发/电视/桌PC/收音机/地毯/落地灯 ----
+	_furn(apt_root, "rug_rectangle", 6.85, -0.35, 1.15)
+	apt_furn_refs["sofa"] = _furn(apt_root, "lounge_sofa", 6.65, -1.11, 1.45)
+	_furn(apt_root, "side_table", 8.10, -1.30, 1.05)
+	apt_furn_refs["tv"] = _furn(apt_root, "television_modern", 8.38, -1.38, 1.15, 0.0, 0.40)
+	# 电视开着：屏幕自发光（节目画面色块随时间切换，见 _set_state），
+	# 冷光溢到沙发/地面，与电视闷声对应
+	tv_screen_mat = StandardMaterial3D.new()
+	tv_screen_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tv_screen_mat.albedo_color = Color(0.55, 0.68, 0.92)
+	tv_screen_mat.emission_enabled = true
+	tv_screen_mat.emission = Color(0.55, 0.68, 0.92)
+	tv_screen_mat.emission_energy_multiplier = 1.6
+	quad(apt_root, Vector3(APT_X + 8.38, 0.66, -1.30), Vector2(0.72, 0.44),
+		tv_screen_mat)
+	tv_light = omni(apt_root, Vector3(APT_X + 8.38, 0.75, -0.85),
+		Color(0.55, 0.68, 0.95), 0.55, 3.2, false, false)
+	apt_furn_refs["desk"] = _furn(apt_root, "desk", 8.62, -1.27, 1.2)
+	apt_furn_refs["screen"] = _furn(apt_root, "computer_screen", 8.82, -1.42, 1.3, 0.0, 0.46)
+	apt_furn_refs["keyboard"] = _furn(apt_root, "computer_keyboard", 8.90, -1.12, 1.3, 0.0, 0.46)
+	_furn(apt_root, "chair_desk", 9.35, -0.32, 1.5, PI)
+	_furn(apt_root, "radio", 8.12, -1.08, 1.1, 0.0, 0.40)
+	_furn(apt_root, "lamp_round_floor", 6.62, -0.95, 1.9)
+	_furn(apt_root, "books", 8.62, -1.12, 1.4, 0.3, 0.46)
+	omni(apt_root, Vector3(APT_X + 8.0, 2.35, -0.4), Color(1.0, 0.74, 0.48), 1.9, 6.5)
+	# ---- 05 卧室：衣柜/单人床/床头柜台灯（低暖光） ----
+	apt_furn_refs["wardrobe"] = _furn(apt_root, "bookcase_closed_doors", 9.62, -1.28, 1.85)  # 衣柜替代
+	# 床：GLB原点不在中心（AABB x[0.385,0.956] z[-1.125,0]，枕头在z=-1.03端）。
+	# 旧摆法(11.05,-1.05,rot90°)整床落到z[-2.95,-1.81]后墙外=Hao问"床呢"根因。
+	# 现按包围盒对齐：床x[10.42,12.16] z[-1.72,-0.84]，床头西、贴后墙。
+	apt_furn_refs["bed"] = _furn(apt_root, "bed_single", 12.16, -0.25, 1.55, PI / 2.0)
+	apt_furn_refs["pillow"] = _furn(apt_root, "pillow", 10.55, -1.10, 1.2, 0.2, 0.50)
+	apt_furn_refs["cabinet_bed"] = _furn(apt_root, "cabinet_bed_drawer", 12.18, -1.50, 1.05)
+	apt_furn_refs["lamp_table"] = _furn(apt_root, "lamp_round_table", 12.34, -1.52, 1.3, 0.0, 0.28)
+	_furn(apt_root, "cardboard_box_closed", 9.70, -0.35, 1.6, 0.4)
+	omni(apt_root, Vector3(APT_X + 11.2, 1.9, -0.6), Color(1.0, 0.68, 0.40), 1.35, 5.5)
+	# ---- 06 大露台（高楼）：推拉门/栏杆/小桌椅/盆栽/晾衣/烟灰缸 ----
+	# 卧室与露台之间推拉门（x=12.4）：后段墙+固定玻璃+滑开的玻璃扇，
+	# 开口在前侧 z[0.75,1.8] 与通行带对齐，室内外连续通行
+	box(apt_root, Vector3(APT_X + 12.4, 1.35, -1.28), Vector3(0.14, 2.7, 1.05), plaster)
+	box(apt_root, Vector3(APT_X + 12.4, 2.52, 0.65), Vector3(0.14, 0.36, 2.5), dark)
+	box(apt_root, Vector3(APT_X + 12.4, 0.03, 0.65), Vector3(0.18, 0.06, 2.5), dark)
+	var slide_glass := StandardMaterial3D.new()
+	slide_glass.albedo_color = Color(0.55, 0.78, 0.95, 0.20)
+	slide_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	slide_glass.roughness = 0.06
+	var sg1 := quad(apt_root, Vector3(APT_X + 12.36, 1.22, -0.28), Vector2(1.0, 2.3), slide_glass)
+	sg1.rotation.y = PI / 2.0
+	var sg2 := quad(apt_root, Vector3(APT_X + 12.50, 1.22, 0.28), Vector2(1.0, 2.3), slide_glass)
+	sg2.rotation.y = PI / 2.0
+	for pz in [-0.78, 0.22, 0.78]:
+		box(apt_root, Vector3(APT_X + 12.43, 1.22, pz), Vector3(0.07, 2.3, 0.07), dark)
+	# 露台后墙：本栋外立面延续（邻户窗+空调外机），非平地围墙
+	box(apt_root, Vector3(APT_X + 14.9, 1.35, -1.92), Vector3(5.0, 2.7, 0.18), plaster_cool)
+	quad(apt_root, Vector3(APT_X + 15.9, 1.55, -1.81), Vector2(1.1, 1.2),
+		_apt_emissive(Color(1.0, 0.72, 0.42), 0.5))
+	box(apt_root, Vector3(APT_X + 15.9, 1.55, -1.84), Vector3(1.24, 1.34, 0.05), dark)
+	box(apt_root, Vector3(APT_X + 13.3, 0.55, -1.62), Vector3(0.85, 0.62, 0.35),
+		mat_color(Color(0.55, 0.57, 0.60), 0.6, 0.3))  # 空调外机
+	# 栏杆：前(z=3.32)/东(x=17.38)/西回折(x=12.42)，立柱+上下横杆
+	var rail := mat_color(Color(0.32, 0.36, 0.42), 0.5, 0.55)
+	for i in 11:
+		box(apt_root, Vector3(APT_X + 12.45 + i * 0.49, 0.55, 3.32),
+			Vector3(0.04, 1.1, 0.04), rail)
+	for i in 11:
+		box(apt_root, Vector3(APT_X + 17.38, 0.55, -1.75 + i * 0.51),
+			Vector3(0.04, 1.1, 0.04), rail)
+	for i in 4:
+		box(apt_root, Vector3(APT_X + 12.42, 0.55, 1.9 + i * 0.47),
+			Vector3(0.04, 1.1, 0.04), rail)
+	box(apt_root, Vector3(APT_X + 14.9, 1.12, 3.32), Vector3(5.0, 0.06, 0.09), rail)
+	box(apt_root, Vector3(APT_X + 14.9, 0.58, 3.32), Vector3(5.0, 0.04, 0.05), rail)
+	box(apt_root, Vector3(APT_X + 17.38, 1.12, 0.8), Vector3(0.09, 0.06, 5.2), rail)
+	box(apt_root, Vector3(APT_X + 17.38, 0.58, 0.8), Vector3(0.05, 0.04, 5.2), rail)
+	box(apt_root, Vector3(APT_X + 12.42, 1.12, 2.6), Vector3(0.09, 0.06, 1.5), rail)
+	# 凉棚柱+前梁+串灯（暖光小灯泡，露台生活感）
+	for px in [12.55, 17.25]:
+		box(apt_root, Vector3(APT_X + px, 1.25, 3.22), Vector3(0.09, 2.5, 0.09), dark)
+	box(apt_root, Vector3(APT_X + 14.9, 2.52, 3.22), Vector3(4.8, 0.09, 0.09), dark)
+	_catenary(apt_root, Vector3(APT_X + 12.6, 2.45, 3.2),
+		Vector3(APT_X + 17.2, 2.45, 3.2), 0.35, 0.012, dark)
+	for i in 9:
+		var fx := 12.85 + i * 0.51
+		var fy := 2.45 - 0.35 * 4.0 * (float(i) / 8.0) * (1.0 - float(i) / 8.0) - 0.07
+		terrace_bulbs.append(box(apt_root, Vector3(APT_X + fx, fy, 3.2),
+			Vector3(0.07, 0.09, 0.07), _apt_emissive(Color(1.0, 0.72, 0.40), 1.6)))
+	terrace_lights.append(omni(apt_root, Vector3(APT_X + 14.9, 2.1, 2.6),
+		Color(1.0, 0.70, 0.42), 1.9, 7.0))
+	for lx2 in [13.4, 14.9, 16.4]:  # 串灯真实光池（不只是装饰点）
+		terrace_lights.append(omni(apt_root, Vector3(APT_X + lx2, 2.15, 3.0),
+			Color(1.0, 0.72, 0.42), 0.95, 3.6))
+	# 小桌椅/凳/烟灰缸/盆栽/地毯
+	box(apt_root, Vector3(APT_X + 15.5, 0.02, 1.9), Vector3(2.7, 0.03, 1.9),
+		_mat_tex("bench_cloth", 0.95, 0.0, Vector3(1, 1, 1), Color(0.42, 0.36, 0.34)))
+	_furn(apt_root, "table", 15.15, 1.55, 1.35)
+	_furn(apt_root, "chair", 14.55, 1.95, 1.6, PI / 2.0)
+	_furn(apt_root, "chair", 16.15, 1.95, 1.6, -PI / 2.0)
+	_furn(apt_root, "stool_bar", 16.75, 2.75, 1.9)
+	cyl(apt_root, Vector3(APT_X + 15.62, 0.72, 1.95), 0.07, 0.05,
+		mat_color(Color(0.45, 0.47, 0.5), 0.4, 0.7))  # 烟灰缸（桌上）
+	_furn(apt_root, "potted_plant", 12.80, 2.85, 1.9)
+	_furn(apt_root, "potted_plant", 17.0, 2.85, 2.2)
+	_furn(apt_root, "potted_plant", 16.95, -1.25, 1.7)
+	# 晾衣架贴后墙：两杆+横杆+衣物
+	_tube(apt_root, [Vector3(APT_X + 13.1, 0.0, -1.35),
+		Vector3(APT_X + 13.1, 1.55, -1.35)], 0.025, rail)
+	_tube(apt_root, [Vector3(APT_X + 14.7, 0.0, -1.35),
+		Vector3(APT_X + 14.7, 1.55, -1.35)], 0.025, rail)
+	_tube(apt_root, [Vector3(APT_X + 13.1, 1.55, -1.35),
+		Vector3(APT_X + 14.7, 1.55, -1.35)], 0.02, rail)
+	for i in 3:
+		var cloth := quad(apt_root, Vector3(APT_X + 13.4 + i * 0.45, 1.18, -1.35),
+			Vector2(0.38, 0.68), _mat_tex("bench_cloth", 0.95, 0.0,
+			Vector3(0.4, 0.7, 1), [Color(0.55, 0.62, 0.70), Color(0.70, 0.60, 0.50),
+			Color(0.45, 0.55, 0.48)][i]))
+		cloth.rotation.x = deg_to_rad(3 + i * 2)
+	# 露台板悬挑结构：前缘饰带+斜撑入下方立面（下方是空的）
+	box(apt_root, Vector3(APT_X + 14.9, -0.30, 3.38), Vector3(5.0, 0.38, 0.12), dark)
+	box(apt_root, Vector3(APT_X + 17.42, -0.30, 0.8), Vector3(0.12, 0.38, 5.2), dark)
+	for bx in [13.0, 14.9, 16.8]:
+		_tube(apt_root, [Vector3(APT_X + bx, -0.35, 3.25),
+			Vector3(APT_X + bx, -2.6, -1.7)], 0.05, rail)
+	# ---- 生活痕迹：海报/照片/杯子/衣物/电线/杂物 ----
+	# 海报/照片：旧bench_poster是招租告示拼贴，低分辨率下像怪脸，已换
+	box(apt_root, Vector3(APT_X + 7.3, 1.95, -1.76), Vector3(0.93, 1.23, 0.04), dark)
+	quad(apt_root, Vector3(APT_X + 7.3, 1.95, -1.73), Vector2(0.85, 1.15),
+		mat_albedo("apt_poster_city", 0.95))
+	box(apt_root, Vector3(APT_X + 11.4, 2.0, -1.76), Vector3(0.78, 1.03, 0.04), dark)
+	quad(apt_root, Vector3(APT_X + 11.4, 2.0, -1.73), Vector2(0.7, 0.95),
+		mat_albedo("apt_photo_lake", 0.95))
+	for spec in [[6.15, 0.66, -0.45], [9.25, 0.52, -1.15], [12.24, 0.34, -1.42]]:
+		cyl(apt_root, Vector3(APT_X + spec[0], spec[1], spec[2]), 0.04, 0.09,
+			mat_color(Color(0.78, 0.76, 0.72), 0.4))
+	var shirt := quad(apt_root, Vector3(APT_X + 7.0, 0.85, -0.95),
+		Vector2(0.5, 0.6), _mat_tex("bench_cloth", 0.95, 0.0, Vector3(0.5, 0.6, 1),
+		Color(0.60, 0.52, 0.44)))
+	shirt.rotation.x = deg_to_rad(-18)
+	_catenary(apt_root, Vector3(APT_X + 8.6, 0.75, -1.6),
+		Vector3(APT_X + 9.3, 0.15, -1.55), 0.16, 0.014,
+		mat_color(Color(0.05, 0.05, 0.06), 0.8))
+	_furn(apt_root, "trashcan", 3.30, -0.45, 1.6)
+	_furn(apt_root, "cardboard_box_closed", 0.15, -0.55, 1.9, -0.3)
+	# 建筑外环境：住高楼——本栋立面自公寓下方直落十余米，
+	# 露台外下方高空虚空：雾层/低层屋顶/远处街道灯火车流，禁平地贴阳台
+	var facade := _pbr_mat("facade_grey_plaster", Vector3(6, 2, 1),
+		Color(0.42, 0.44, 0.50))
+	box(apt_root, Vector3(APT_X + 8.0, 4.6, -2.4), Vector3(23.0, 3.6, 0.3), facade)
+	box(apt_root, Vector3(APT_X - 1.6, 1.35, -0.9), Vector3(3.0, 2.7, 0.3), facade)
+	box(apt_root, Vector3(APT_X + 18.9, 1.35, -0.9), Vector3(2.6, 2.7, 0.3), facade)
+	for wx in [-1.8, 18.8]:
+		for wy in [0.9, 1.9]:
+			quad(apt_root, Vector3(APT_X + wx, wy, -0.72), Vector2(0.7, 0.9),
+				_apt_emissive(Color(1.0, 0.72, 0.42), 0.55))
+	for wx in [1.5, 5.0, 8.5, 12.0, 15.5]:
+		quad(apt_root, Vector3(APT_X + wx, 4.7, -2.22), Vector2(0.8, 1.0),
+			_apt_emissive(Color(0.75, 0.82, 0.95), 0.35))
+	# 本栋立面下坠 v5：立面齐露台前缘(z=3.30)与公寓剖面前缘(z=1.82)向下连续多层，
+	# 窗格小+楼板线+空调+排水管，微自发光保证暗部可读，不再是悬浮发光方块
+	var facade_low := _pbr_mat("facade_grey_plaster", Vector3(8, 6, 1),
+		Color(0.50, 0.54, 0.62))
+	facade_low.emission_enabled = true
+	facade_low.emission = Color(0.10, 0.12, 0.17)
+	facade_low.emission_energy_multiplier = 0.55
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 97
+	# 两段下坠立面：[中心x, 宽, z]
+	for fseg in [[15.0, 9.6, 3.30], [5.6, 13.6, 1.82]]:
+		box(apt_root, Vector3(APT_X + fseg[0], -8.2, fseg[2]),
+			Vector3(fseg[1], 15.8, 0.3), facade_low)
+		for row in 5:  # 五层下坠，层高2.85透视收分靠真实透视
+			var wy := -1.95 - row * 2.85
+			box(apt_root, Vector3(APT_X + fseg[0], wy + 1.18, fseg[2] + 0.17),
+				Vector3(fseg[1], 0.10, 0.05), mat_color(Color(0.20, 0.23, 0.29), 0.9))
+			var ncol := int(fseg[1] / 1.55)
+			for col in ncol:
+				var wx: float = fseg[0] - fseg[1] / 2.0 + 0.85 + col * 1.55
+				# 窗框+玻璃：多数暗窗，少数暖/冷亮窗且亮度克制
+				box(apt_root, Vector3(APT_X + wx, wy, fseg[2] + 0.16),
+					Vector3(0.66, 0.92, 0.04), mat_color(Color(0.13, 0.15, 0.19), 0.7))
+				var lit := rng2.randf()
+				var glass_m: Material
+				if lit < 0.20:
+					glass_m = _apt_emissive(Color(1.0, 0.70, 0.40), rng2.randf_range(0.22, 0.4))
+				elif lit < 0.28:
+					glass_m = _apt_emissive(Color(0.55, 0.80, 0.95), rng2.randf_range(0.16, 0.3))
+				else:
+					glass_m = mat_color(Color(0.07, 0.10, 0.15), 0.25, 0.4)
+				quad(apt_root, Vector3(APT_X + wx, wy, fseg[2] + 0.19),
+					Vector2(0.54, 0.80), glass_m)
+				box(apt_root, Vector3(APT_X + wx, wy, fseg[2] + 0.20),
+					Vector3(0.04, 0.80, 0.02), mat_color(Color(0.13, 0.15, 0.19), 0.7))
+				if rng2.randf() < 0.30:  # 空调外机稀疏挂窗下
+					box(apt_root, Vector3(APT_X + wx + 0.42, wy - 0.68, fseg[2] + 0.28),
+						Vector3(0.52, 0.38, 0.24), mat_color(Color(0.42, 0.45, 0.48), 0.65, 0.3))
+		for px2 in [fseg[0] - fseg[1] / 2.0 + 0.35, fseg[0] + fseg[1] / 2.0 - 0.35]:
+			cyl(apt_root, Vector3(APT_X + px2, -8.2, fseg[2] + 0.24), 0.05, 15.8,
+				mat_color(Color(0.24, 0.27, 0.32), 0.6, 0.4))  # 排水立管
+	# 露台地面与室内区分：户外灰蓝地砖（低粗糙潮湿反光）+排水口+湿痕
+	var terrace_tile := _pbr_mat("bathroom_blue_tile", Vector3(5, 5, 1),
+		Color(0.52, 0.58, 0.66), 0.38)
+	box(apt_root, Vector3(APT_X + 14.9, 0.012, 0.8), Vector3(5.0, 0.025, 5.2),
+		terrace_tile)
+	cyl(apt_root, Vector3(APT_X + 16.9, 0.03, 3.0), 0.11, 0.02,
+		mat_color(Color(0.16, 0.17, 0.19), 0.4, 0.7))  # 地漏
+	var wet := StandardMaterial3D.new()
+	wet.albedo_color = Color(0.05, 0.08, 0.12, 0.45)
+	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wet.roughness = 0.08
+	box(apt_root, Vector3(APT_X + 14.2, 0.028, 2.5), Vector3(2.2, 0.006, 1.3), wet)
+	# 雾层分层（横向薄雾，越低越浓，栏杆外保留天空负空间）
+	for fspec in [[-3.4, 0.045], [-6.8, 0.075], [-11.0, 0.11]]:
+		var fogm := StandardMaterial3D.new()
+		fogm.albedo_color = Color(0.55, 0.65, 0.82, fspec[1])
+		fogm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fogm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		box(apt_root, Vector3(APT_X + 16.0, fspec[0], -12.0),
+			Vector3(72.0, 0.06, 34.0), fogm)
+	# 低层屋顶剪影（远低于露台、退到后方）
+	for rspec in [[24.0, -7.5, -14.0, 7.0], [30.0, -9.5, -18.0, 8.0],
+			[25.0, -11.0, -22.0, 9.0]]:
+		box(apt_root, Vector3(APT_X + rspec[0], rspec[1] - 2.5, rspec[2]),
+			Vector3(rspec[3], 5.0, 6.0), mat_color(Color(0.030, 0.040, 0.062), 1.0))
+		box(apt_root, Vector3(APT_X + rspec[0] + 1.4, rspec[1] + 0.3, rspec[2]),
+			Vector3(0.9, 0.6, 0.9), dark)
+		for w2 in 10:
+			if rng2.randf() < 0.55:
+				continue
+			quad(apt_root, Vector3(APT_X + rspec[0] + rng2.randf_range(-2.8, 2.8),
+				rspec[1] - rng2.randf_range(1.0, 4.0), rspec[2] + 3.03),
+				Vector2(0.16, 0.22), _apt_emissive(Color(1.0, 0.72, 0.42), 0.35))
+	box(apt_root, Vector3(APT_X + 30.0, -6.8, -18.0), Vector3(0.10, 0.10, 0.10),
+		_apt_emissive(Color(1.0, 0.25, 0.2), 1.6))  # 屋顶红航标
+	# 远下方城市（y=-16）：细小光点+街道光带，禁止大方块
+	box(apt_root, Vector3(APT_X + 16.0, -16.2, -18.0), Vector3(76.0, 0.2, 44.0),
+		mat_color(Color(0.016, 0.022, 0.036), 1.0))
+	for az in [-10.0, -17.0, -25.0]:
+		box(apt_root, Vector3(APT_X + 16.0, -16.05, az), Vector3(72.0, 0.03, 0.35),
+			_apt_emissive(Color(1.0, 0.66, 0.34), 0.13))
+	for ax in [0.0, 12.0, 24.0, 36.0]:
+		box(apt_root, Vector3(APT_X + ax, -16.05, -18.0), Vector3(0.35, 0.03, 40.0),
+			_apt_emissive(Color(0.75, 0.82, 0.95), 0.15))
+	for i in 260:
+		var warm3 := rng2.randf() < 0.75
+		var sz := rng2.randf_range(0.05, 0.10)
+		box(apt_root, Vector3(APT_X + rng2.randf_range(-14.0, 46.0), -16.0,
+			rng2.randf_range(-36.0, -4.0)), Vector3(sz, 0.04, sz),
+			_apt_emissive(Color(1.0, 0.72, 0.42) if warm3
+			else Color(0.55, 0.85, 1.0), rng2.randf_range(0.4, 0.9)))
+	for i in 7:
+		var streak := box(apt_root, Vector3(APT_X + 10.0, -15.95,
+			[-9.7, -10.3, -16.7, -17.3, -24.7, -25.3, -16.7][i]),
+			Vector3(0.8, 0.05, 0.10),
+			_apt_emissive(Color(1.0, 0.92, 0.78) if i % 2 == 0
+			else Color(1.0, 0.30, 0.22), 1.3))
+		below_cars.append({"node": streak, "off": i * 4.3,
+			"sp": 1.1 + 0.35 * (i % 3)})
+	# 露台对面园景（v6 重做）：涂鸦融进整面砖墙——砖纹透漆/剥落/水痕
+	# (gen_graffiti_v6.py)，无自发光；粉/绿墙灯近距掠射真实衰减，
+	# 近灯亮远处暗；管线/窗/空调真实遮挡涂鸦并投局部阴影
+	var opp := mat_color(Color(0.10, 0.10, 0.12), 0.95)
+	box(apt_root, Vector3(APT_X + 24.5, -4.15, -9.5), Vector3(10.0, 13.1, 6.0), opp)
+	var graf_m := StandardMaterial3D.new()
+	graf_m.albedo_texture = load_tex("graffiti_wall")
+	graf_m.albedo_color = Color(0.88, 0.90, 0.96)  # 压进夜景，不抢
+	graf_m.normal_enabled = true
+	graf_m.normal_texture = load_tex("graffiti_wall_n")
+	graf_m.normal_scale = 0.85
+	graf_m.roughness = 0.96
+	graf_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	quad(apt_root, Vector3(APT_X + 24.5, -3.85, -6.47), Vector2(10.0, 12.5), graf_m)
+	var trim_m := mat_color(Color(0.16, 0.17, 0.20), 0.85)
+	box(apt_root, Vector3(APT_X + 24.5, 2.48, -6.38), Vector3(10.3, 0.22, 0.45), trim_m)  # 女儿墙压顶
+	box(apt_root, Vector3(APT_X + 24.5, -6.55, -6.40), Vector3(10.1, 0.16, 0.28), trim_m)  # 楼层腰线
+	# 排水立管（穿过涂鸦头发，粉灯下投长影）+ 管卡
+	var pipe_m := mat_color(Color(0.20, 0.22, 0.26), 0.55, 0.45)
+	for px3 in [22.2, 27.85]:
+		cyl(apt_root, Vector3(APT_X + px3, -3.9, -6.30), 0.07, 12.6, pipe_m)
+		for py3 in [1.6, -1.8, -5.2, -8.4]:
+			box(apt_root, Vector3(APT_X + px3, py3, -6.38), Vector3(0.20, 0.07, 0.16), trim_m)
+	# 窗（右窗切进头发、左下窗微暖光）+ 窗台，真实遮挡漆面
+	for wspec in [[28.45, -0.45, 0.0], [20.35, -5.45, 1.0]]:
+		box(apt_root, Vector3(APT_X + wspec[0], wspec[1], -6.40),
+			Vector3(0.98, 1.34, 0.14), mat_color(Color(0.13, 0.14, 0.17), 0.7))
+		var wglass: Material = _apt_emissive(Color(1.0, 0.68, 0.38), 0.30) \
+			if wspec[2] > 0.5 else mat_color(Color(0.05, 0.08, 0.12), 0.22, 0.45)
+		quad(apt_root, Vector3(APT_X + wspec[0], wspec[1], -6.32), Vector2(0.82, 1.18), wglass)
+		box(apt_root, Vector3(APT_X + wspec[0], wspec[1], -6.30),
+			Vector3(0.045, 1.18, 0.04), trim_m)
+		box(apt_root, Vector3(APT_X + wspec[0], wspec[1] - 0.74, -6.33),
+			Vector3(1.12, 0.09, 0.30), trim_m)
+	# 空调外机 + 通风口（压住涂鸦下缘）
+	box(apt_root, Vector3(APT_X + 26.9, -5.75, -6.22), Vector3(0.92, 0.68, 0.42),
+		mat_color(Color(0.34, 0.36, 0.39), 0.65, 0.3))
+	for gi in 4:
+		box(apt_root, Vector3(APT_X + 26.9, -5.95 + gi * 0.14, -6.00),
+			Vector3(0.78, 0.045, 0.03), trim_m)
+	box(apt_root, Vector3(APT_X + 20.65, -2.85, -6.42), Vector3(0.55, 0.55, 0.10), trim_m)
+	# 墙面垂缆（分段下垂，横切涂鸦上部）
+	var cable_pts := [Vector2(19.6, 1.15), Vector2(22.0, 0.72), Vector2(24.5, 0.60),
+		Vector2(27.0, 0.78), Vector2(29.4, 1.25)]
+	for ci in cable_pts.size() - 1:
+		var pa2: Vector2 = cable_pts[ci]
+		var pb2: Vector2 = cable_pts[ci + 1]
+		var mid2 := (pa2 + pb2) * 0.5
+		box(apt_root, Vector3(APT_X + mid2.x, mid2.y, -6.28),
+			Vector3(pa2.distance_to(pb2), 0.035, 0.035),
+			mat_color(Color(0.05, 0.05, 0.06), 0.8), L_WORLD,
+			Vector3(0, 0, atan2(pb2.y - pa2.y, pb2.x - pa2.x)))
+	# 粉/绿墙灯：灯具实体在墙上，掠射打墙——近灯亮、远处衰减暗
+	for lspec in [[20.75, 2.05, Color(1.0, 0.36, 0.60), 11.5, 14.0, 44.0,
+			Vector3(APT_X + 25.2, -2.6, -6.5), true],
+			[28.85, -4.95, Color(0.32, 1.0, 0.58), 6.5, 11.0, 40.0,
+			Vector3(APT_X + 24.6, -2.2, -6.5), false]]:
+		var lx3: float = lspec[0]
+		var ly3: float = lspec[1]
+		var lcol: Color = lspec[2]
+		box(apt_root, Vector3(APT_X + lx3, ly3 + 0.12, -6.42), Vector3(0.16, 0.30, 0.10), trim_m)
+		var arm3 := cyl(apt_root, Vector3(APT_X + lx3, ly3 + 0.22, -5.35), 0.03, 2.15, pipe_m)
+		arm3.rotation.x = PI / 2
+		cyl(apt_root, Vector3(APT_X + lx3, ly3 + 0.10, -4.30), 0.17, 0.16,
+			mat_color(Color(0.10, 0.10, 0.11), 0.5, 0.5), L_WORLD, Vector3.ZERO, 0.07)
+		box(apt_root, Vector3(APT_X + lx3, ly3, -4.30), Vector3(0.13, 0.07, 0.13),
+			_apt_emissive(lcol, 2.6))  # 只有灯泡本身发光
+		var wspot := SpotLight3D.new()
+		wspot.light_color = lcol
+		wspot.light_energy = lspec[3]
+		wspot.spot_range = lspec[4]
+		wspot.spot_angle = lspec[5]
+		wspot.spot_attenuation = 1.7
+		wspot.shadow_enabled = lspec[7]
+		apt_root.add_child(wspot)
+		wspot.look_at_from_position(Vector3(APT_X + lx3, ly3, -4.30), lspec[6])
+		light_registry.append(wspot)
+	box(apt_root, Vector3(APT_X + 21.0, 3.15, -7.2), Vector3(0.9, 1.6, 0.9),
+		mat_color(Color(0.24, 0.18, 0.16), 0.9))  # 烟囱
+	box(apt_root, Vector3(APT_X + 21.0, 4.02, -7.2), Vector3(1.1, 0.18, 1.1), dark)
+	chimney_smoke = GPUParticles3D.new()
+	chimney_smoke.amount = 26
+	chimney_smoke.lifetime = 6.5
+	chimney_smoke.preprocess = 6.0
+	chimney_smoke.position = Vector3(APT_X + 21.0, 4.18, -7.2)
+	var spm := ParticleProcessMaterial.new()
+	spm.direction = Vector3(0.35, 1, 0)
+	spm.spread = 14.0
+	spm.initial_velocity_min = 0.55
+	spm.initial_velocity_max = 0.95
+	spm.gravity = Vector3(0.16, 0.10, 0)  # 随风飘散
+	spm.scale_min = 0.7
+	spm.scale_max = 2.2
+	spm.color = Color(0.70, 0.74, 0.82, 0.52)
+	chimney_smoke.process_material = spm
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.85, 0.85)
+	var sm2 := StandardMaterial3D.new()
+	sm2.albedo_texture = load_tex("blob")
+	sm2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm2.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm2.vertex_color_use_as_albedo = true
+	sq.material = sm2
+	chimney_smoke.draw_pass_1 = sq
+	apt_root.add_child(chimney_smoke)
+	# v25 搜查物件实体（占位，专属形象后补）：映月包/手机/药柜
+	# 此前只有橙点无实体，描边须有物件可描
+	var bag_g := Node3D.new()
+	bag_g.position = Vector3(APT_X + 6.30, 0.02, -0.45)  # 地上靠沙发, 不再是沙发上红盒子
+	apt_root.add_child(bag_g)
+	box(bag_g, Vector3(0, 0.11, 0), Vector3(0.34, 0.22, 0.14),
+		mat_color(Color(0.16, 0.12, 0.14), 0.6))
+	box(bag_g, Vector3(0, 0.23, 0.02), Vector3(0.36, 0.05, 0.15),
+		mat_color(Color(0.24, 0.18, 0.20), 0.55))
+	var handle := MeshInstance3D.new()
+	var htm := TorusMesh.new()
+	htm.inner_radius = 0.11; htm.outer_radius = 0.145
+	htm.material = mat_color(Color(0.20, 0.07, 0.10), 0.5)
+	handle.mesh = htm
+	handle.position = Vector3(0, 0.26, 0)
+	handle.scale = Vector3(0.8, 0.8, 0.8)
+	handle.layers = L_WORLD
+	bag_g.add_child(handle)
+	apt_furn_refs["bag"] = bag_g
+	var phone_g := Node3D.new()
+	phone_g.position = Vector3(APT_X + 9.25, 0.80, -1.02)
+	phone_g.rotation.x = deg_to_rad(-62)
+	apt_root.add_child(phone_g)
+	box(phone_g, Vector3.ZERO, Vector3(0.17, 0.34, 0.025),
+		mat_color(Color(0.06, 0.06, 0.08), 0.35, 0.4))
+	box(phone_g, Vector3(0, 0, 0.016), Vector3(0.145, 0.31, 0.006),
+		_apt_emissive(Color(0.45, 0.65, 0.95), 0.9))
+	apt_furn_refs["phone"] = phone_g
+	var med_g := Node3D.new()
+	med_g.position = Vector3(APT_X + 3.50, 1.62, -1.66)
+	apt_root.add_child(med_g)
+	box(med_g, Vector3.ZERO, Vector3(0.34, 0.62, 0.13),
+		mat_color(Color(0.62, 0.66, 0.68), 0.45, 0.25))
+	box(med_g, Vector3(0, 0, 0.072), Vector3(0.07, 0.30, 0.01),
+		mat_color(Color(0.62, 0.16, 0.16), 0.5))
+	box(med_g, Vector3(0, 0, 0.072), Vector3(0.22, 0.07, 0.01),
+		mat_color(Color(0.62, 0.16, 0.16), 0.5))
+	apt_furn_refs["medcab"] = med_g
+	# ---- v25 白色涟漪点 16 物件（编号仅制作说明，游戏内不显示） ----
+	# rect=[物件中心x(公寓内), 中心y, 宽, 高]，点击判物件本身+手指余量
+	_apt_dot(0.85, -1, Vector4(0.76, 0.96, 0.92, 1.92), -1.3,
+		[apt_furn_refs["doorway"]])  # 01 出入公寓
+	_apt_dot(1.28, -1, Vector4(0.76, 0.73, 1.60, 1.46), -1.1,
+		[apt_furn_refs["coat"], apt_furn_refs["shoe"]])  # 02 收纳/衣帽
+	_apt_dot(2.25, -1, Vector4(2.12, 0.90, 0.93, 1.81), -0.7,
+		[apt_furn_refs["shower"]])  # 03 洗澡
+	_apt_dot(3.0, -1, Vector4(2.88, 0.38, 0.53, 0.77), -1.0,
+		[apt_furn_refs["toilet"]])  # 04 如厕
+	_apt_dot(3.48, -1, Vector4(3.42, 0.96, 0.53, 1.91), -1.1,
+		[apt_furn_refs["sink_bath"], apt_furn_refs["mirror"]])  # 05 洗漱
+	_apt_dot(4.12, -1, Vector4(4.20, 0.90, 0.84, 1.79), -1.0,
+		[apt_furn_refs["fridge"]], [], "fridge")  # 06 开冰箱
+	_apt_dot(4.95, -1, Vector4(5.09, 0.46, 0.82, 0.93), -0.8,
+		[apt_furn_refs["sink_k"]])  # 07 洗菜备餐
+	_apt_dot(5.78, -1, Vector4(5.97, 0.42, 0.82, 0.85), -0.8,
+		[apt_furn_refs["stove"]])  # 08 烹饪
+	_apt_dot(6.28, -1, Vector4(5.95, 0.45, 2.20, 0.90), -0.2,
+		[apt_furn_refs["table_dine"], apt_chair_e], [], "",
+		[apt_furn_refs["table_dine"]])  # 09 拉椅进食（框只围餐桌，椅会移位）
+	_apt_dot(7.45, -1, Vector4(7.36, 0.33, 1.42, 0.67), -0.9,
+		[apt_furn_refs["sofa"]])  # 10 沙发休息
+	_apt_dot(8.52, -1, Vector4(8.38, 0.66, 0.78, 0.52), -1.1,
+		[apt_furn_refs["tv"]], [], "tv")  # 11 看电视
+	_apt_dot(9.12, -1, Vector4(9.07, 0.65, 0.51, 0.38), -1.1,
+		[apt_furn_refs["screen"], apt_furn_refs["keyboard"]],
+		[], "phone")  # 12 电脑查阅
+	_apt_dot(9.92, -1, Vector4(9.99, 0.78, 0.74, 1.57), -1.1,
+		[apt_furn_refs["wardrobe"]], [], "wardrobe")  # 13 换装储物
+	_apt_dot(11.05, 1, Vector4(11.29, 0.38, 1.74, 0.77), -0.8,
+		[apt_furn_refs["bed"], apt_furn_refs["pillow"]])  # 14 坐床躺起床
+	_apt_dot(12.12, -1, Vector4(12.42, 0.48, 0.35, 0.69), -1.3,
+		[apt_furn_refs["lamp_table"],
+		apt_furn_refs["cabinet_bed"]])  # 15 床头灯
+	_apt_dot(16.55, 1, Vector4(16.55, 0.60, 1.7, 1.2), 3.3,
+		[], [[16.55, 0.58, 1.7, 1.16, 3.34]])  # 16 露台靠栏吸烟
+	apt_root.visible = false
+
+
+# ================= P1-3 公寓突发事件：受损/曳光/线索 =================
+func _decal_mat(n: String, alpha := 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load_tex(n)
+	m.albedo_color = Color(1, 1, 1, alpha)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.no_depth_test = false
+	return m
+
+func _floor_decal(parent: Node, n: String, x: float, z: float,
+		size: Vector2, rot_y := 0.0, y := 0.035) -> MeshInstance3D:
+	var q := quad(parent, Vector3(APT_X + x, y, z), size, _decal_mat(n))
+	q.rotation.x = -PI / 2.0
+	q.rotation.z = rot_y
+	return q
+
+func _build_p13() -> void:
+	damage_root = Node3D.new()
+	damage_root.name = "P13Damage"
+	apt_root.add_child(damage_root)
+	# 弹孔：露台后墙/起居卧室后墙（扫射穿透方向东→西散布）
+	for spec in [[14.15, 1.72, -1.80], [16.75, 1.18, -1.80], [13.55, 2.14, -1.80],
+			[15.05, 2.30, -1.80], [8.92, 1.86, -1.73], [7.55, 2.24, -1.73],
+			[11.82, 1.94, -1.73], [10.35, 2.32, -1.73]]:
+		clue_hole_nodes.append(quad(damage_root,
+			Vector3(APT_X + spec[0], spec[1], spec[2]),
+			Vector2(0.30, 0.30), _decal_mat("bullet-hole")))
+	# 玻璃碎：推拉门裂纹+起居窗裂纹+地面碎片
+	var crack := quad(damage_root, Vector3(APT_X + 12.44, 1.35, 0.28),
+		Vector2(1.05, 1.55), _decal_mat("glass-crack", 0.92))
+	crack.rotation.y = PI / 2.0
+	quad(damage_root, Vector3(APT_X + 8.05, 1.47, 1.79), Vector2(1.45, 1.12),
+		_decal_mat("glass-crack", 0.52))
+	_floor_decal(damage_root, "glass-shards", 12.85, 0.85, Vector2(1.5, 0.8), 0.4)
+	_floor_decal(damage_root, "glass-shards", 15.7, 2.35, Vector2(1.3, 0.7), -0.3)
+	_floor_decal(damage_root, "glass-shards", 8.1, 0.55, Vector2(1.4, 0.7), 0.2)
+	# 血泊：露台椅下+拖行血痕一路进卧室+尸体下
+	blood_decals.append(_floor_decal(damage_root, "blood-pool", 15.55, 1.95, Vector2(1.7, 0.95), 0.15, 0.045))
+	for spec in [[14.75, 1.62], [13.85, 1.45], [12.95, 1.25], [12.15, 1.05]]:
+		blood_decals.append(_floor_decal(damage_root, "blood-pool", spec[0], spec[1],
+			Vector2(1.25, 0.42), 0.06, 0.042))
+	blood_decals.append(_floor_decal(damage_root, "blood-pool", 11.35, 0.72, Vector2(2.0, 1.05), 0.1, 0.046))
+	# 沙发/电视受损：血溅、屏幕裂纹
+	quad(damage_root, Vector3(APT_X + 7.55, 0.72, -0.78), Vector2(0.52, 0.52),
+		_decal_mat("blood-splash", 0.85))
+	quad(damage_root, Vector3(APT_X + 8.38, 0.66, -1.27), Vector2(0.74, 0.46),
+		_decal_mat("glass-crack", 0.95))
+	# 弹壳（露台地面数枚）+ 信物（尸体手边黑色金属牌）
+	for spec in [[14.62, 2.48, 0.5], [14.95, 2.62, -0.4], [15.28, 2.42, 1.1],
+			[16.35, 1.35, 0.2]]:
+		clue_shell_nodes.append(_floor_decal(damage_root, "shell-casing",
+			spec[0], spec[1], Vector2(0.17, 0.14), spec[2], 0.05))
+	clue_token_node = _floor_decal(damage_root, "clue-token", 11.86, 1.02,
+		Vector2(0.34, 0.23), -0.35, 0.052)
+	# 翻倒的露台椅/盆栽（扫射时被打翻）
+	var fallen := _furn(damage_root, "chair", 16.55, 2.55, 1.6, 0.7)
+	fallen.rotation.z = deg_to_rad(96)
+	fallen.position.y = 0.30
+	var pot := _furn(damage_root, "potted_plant", 13.15, 2.80, 1.7, 0.4)
+	pot.rotation.z = deg_to_rad(88)
+	pot.position.y = 0.22
+	# 串灯被打断：垂落的断线+熄灭灯泡
+	_tube(damage_root, [Vector3(APT_X + 15.35, 2.16, 3.2),
+		Vector3(APT_X + 15.62, 1.72, 3.2), Vector3(APT_X + 15.70, 1.38, 3.2)],
+		0.014, mat_color(Color(0.05, 0.05, 0.06), 0.8))
+	for spec in [[15.62, 1.66], [15.70, 1.34]]:
+		box(damage_root, Vector3(APT_X + spec[0], spec[1], 3.2),
+			Vector3(0.07, 0.09, 0.07), mat_color(Color(0.16, 0.14, 0.12), 0.6))
+	damage_root.visible = false
+	# 曳光弹道池：对面楼顶/窗口 → 露台与公寓内（冲 Hao 来，散布压制）
+	tracer_root = Node3D.new()
+	add_child(tracer_root)
+	var tracer_mat := StandardMaterial3D.new()
+	tracer_mat.albedo_color = Color(1.0, 0.72, 0.30)
+	tracer_mat.emission_enabled = true
+	tracer_mat.emission = Color(1.0, 0.55, 0.16)
+	tracer_mat.emission_energy_multiplier = 4.5
+	tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var targets := [Vector3(APT_X + 15.55, 1.15, 1.85), Vector3(APT_X + 15.35, 1.42, 1.9),
+		Vector3(APT_X + 14.15, 1.72, -1.7), Vector3(APT_X + 16.75, 1.18, -1.7),
+		Vector3(APT_X + 15.9, 0.75, 2.5), Vector3(APT_X + 13.55, 2.14, -1.7),
+		Vector3(APT_X + 15.62, 1.05, 1.8), Vector3(APT_X + 12.44, 1.35, 0.28),
+		Vector3(APT_X + 15.05, 2.30, -1.7), Vector3(APT_X + 16.55, 0.55, 2.55),
+		Vector3(APT_X + 15.45, 1.30, 1.88), Vector3(APT_X + 11.82, 1.94, -1.65),
+		Vector3(APT_X + 14.85, 0.35, 2.7), Vector3(APT_X + 15.70, 0.95, 1.82),
+		Vector3(APT_X + 8.92, 1.86, -1.65), Vector3(APT_X + 13.15, 0.45, 2.8),
+		Vector3(APT_X + 15.52, 1.22, 1.86), Vector3(APT_X + 10.35, 2.32, -1.65),
+		Vector3(APT_X + 16.2, 1.65, 0.4), Vector3(APT_X + 15.48, 1.08, 1.84),
+		Vector3(APT_X + 7.55, 2.24, -1.65), Vector3(APT_X + 15.58, 1.18, 1.87)]
+	var from := Vector3(APT_X + 21.4, 3.05, -6.05)
+	for i in targets.size():
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.022, 0.022, 1.0)
+		bm.material = tracer_mat
+		mi.mesh = bm
+		mi.layers = L_WORLD
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		tracer_root.add_child(mi)
+		var burst := 0 if i < 7 else (1 if i < 16 else 2)
+		var shot_i := i if i < 7 else (i - 7 if i < 16 else i - 16)
+		tracers.append({"node": mi, "from": from, "to": targets[i],
+			"at": 0.15 + burst * 1.25 + shot_i * 0.088})
+	# 枪口火光（对面楼，只见火光不见人）
+	muzzle_flash = MeshInstance3D.new()
+	var fm := SphereMesh.new()
+	fm.radius = 0.30; fm.height = 0.60
+	fm.material = _apt_emissive(Color(1.0, 0.62, 0.20), 5.0)
+	muzzle_flash.mesh = fm
+	muzzle_flash.position = from
+	muzzle_flash.layers = L_WORLD
+	muzzle_flash.visible = false
+	add_child(muzzle_flash)
+	muzzle_light = omni(self, from, Color(1.0, 0.60, 0.22), 0.0, 16.0, false, false)
+	# 中弹血雾 + 弹着火花
+	blood_fx = _make_fx(Vector3(APT_X + 15.6, 1.15, 1.9), Color(0.62, 0.05, 0.07, 0.85), 90, 0.5)
+	spark_fx = _make_fx(Vector3(APT_X + 15.0, 1.6, -1.5), Color(1.0, 0.72, 0.30, 0.9), 60, 0.35)
+	# Hao 肩伤血迹（自由行走时贴身）
+	hero_blood_spr = Sprite3D.new()
+	hero_blood_spr.texture = load_tex("blood-splash")
+	hero_blood_spr.pixel_size = 0.011
+	hero_blood_spr.offset = Vector2(9, 26)
+	hero_blood_spr.shaded = false
+	hero_blood_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	hero_blood_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	hero_blood_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hero_blood_spr.layers = L_WORLD
+	hero_blood_spr.visible = false
+	add_child(hero_blood_spr)
+	# v25 线索/搜查橙色涟漪点（死亡后出现，两段式查看；处理完消失）
+	_add_p13_dot("corpse", APT_X + 10.55, 1,
+		Vector4(11.35, 0.45, 1.9, 0.9), 0.95)  # 映月副本+血迹光晕
+	_add_p13_dot("token", APT_X + 11.15, 1,
+		Vector4(11.86, 0.35, 0.7, 0.7), 1.02, [], [],
+		[clue_token_node])
+	_add_p13_dot("shells", APT_X + 14.95, 1,
+		Vector4(15.0, 0.35, 1.6, 0.7), 2.5, [], [], clue_shell_nodes)
+	_add_p13_dot("holes", APT_X + 15.05, -1,
+		Vector4(15.05, 1.75, 3.4, 1.3), -1.7, [], [], clue_hole_nodes)
+	_add_p13_dot("tv", APT_X + 8.38, -1,
+		Vector4(8.38, 0.66, 0.78, 0.52), -1.1, [apt_furn_refs["tv"]])
+	# P1-4 搜查物件（橙涟漪点）：映月包/书桌抽屉/药柜/冰箱/衣柜/手机
+	_add_p13_dot("bag", APT_X + 6.95, -1,
+		Vector4(6.95, 0.77, 0.46, 0.37), -0.6, [apt_furn_refs["bag"]])
+	_add_p13_dot("drawer", APT_X + 8.72, -1,
+		Vector4(9.05, 0.23, 0.88, 0.46), -1.0, [apt_furn_refs["desk"]])
+	_add_p13_dot("medcab", APT_X + 3.42, -1,
+		Vector4(3.50, 1.62, 0.34, 0.62), -1.5, [apt_furn_refs["medcab"]])
+	_add_p13_dot("fridge", APT_X + 4.05, -1,
+		Vector4(4.20, 0.90, 0.84, 1.79), -1.0, [apt_furn_refs["fridge"]])
+	_add_p13_dot("wardrobe", APT_X + 9.85, -1,
+		Vector4(9.99, 0.78, 0.74, 1.57), -1.1, [apt_furn_refs["wardrobe"]])
+	_add_p13_dot("phone", APT_X + 9.25, -1,
+		Vector4(9.25, 0.80, 0.30, 0.36), -0.9, [apt_furn_refs["phone"]])
+
+func _make_fx(pos: Vector3, col: Color, amount: int, life: float) -> GPUParticles3D:
+	var fx := GPUParticles3D.new()
+	fx.amount = amount
+	fx.lifetime = life
+	fx.position = pos
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(-0.7, 0.45, 0.35)
+	pm.spread = 55.0
+	pm.initial_velocity_min = 1.1
+	pm.initial_velocity_max = 2.9
+	pm.gravity = Vector3(0, -5.5, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.4
+	pm.color = col
+	fx.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.045, 0.045)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	q.material = m
+	fx.draw_pass_1 = q
+	fx.layers = L_WORLD
+	fx.emitting = false
+	add_child(fx)
+	return fx
+
+func _add_p13_dot(id: String, stand: float, face: int, rect: Vector4,
+		z: float, refs: Array = [], frames: Array = [],
+		halos: Array = []) -> void:
+	# v25 橙色涟漪点慢闪代替琥珀点，与白涟漪点一眼区分
+	var col := Color(1.0, 0.62, 0.16)
+	# 线索橙色涟漪点(与白点同式, 颜色区分), 不再橙涟漪点/光晕
+	var made := _make_ripple(Vector3(APT_X + rect.x, rect.y * 1.18, z + 0.55), col)
+	var nodes: Array = made["nodes"]
+	var mats: Array = made["mats"]
+	p13_dots.append({"id": id,
+		"pos": Vector3(APT_X + rect.x, rect.y, z), "stand": stand,
+		"face": face, "rect": rect, "z": z, "outlines": nodes,
+		"omats": mats, "ocol": col, "sprite_outlines": []})
+
+func _apply_damage() -> void:
+	if apt_damaged:
+		return
+	apt_damaged = true
+	# 电视被打坏：摇滚戛然而止（立即停，不淡出）+ 碎玻璃声
+	var tv_pl := amb_players.get("tv") as AudioStreamPlayer3D
+	if tv_pl:
+		tv_pl.stop()
+		tv_pl.volume_db = -60.0
+	if glass_player and (audio_unlocked or openingdemo) \
+			and not has_meta("p13_glass_played"):
+		set_meta("p13_glass_played", true)
+		glass_player.play()
+	if damage_root:
+		damage_root.visible = true
+	# 串灯半数熄灭、其余闪烁（_set_state 里驱动）
+	for i in terrace_bulbs.size():
+		if i % 2 == 0:
+			(terrace_bulbs[i] as MeshInstance3D).visible = false
+	for i in terrace_lights.size():
+		(terrace_lights[i] as OmniLight3D).light_energy *= 0.45
+
+func _play_pool(pool: Array, pos: Vector3, pitch := 1.0) -> void:
+	if pool.is_empty():
+		return
+	gun_pool_idx += 1
+	var pl := pool[gun_pool_idx % pool.size()] as AudioStreamPlayer3D
+	pl.position = pos
+	pl.pitch_scale = pitch
+	if audio_unlocked or openingdemo:
+		pl.play()
+
+func _gunfire_at(i: int, from: Vector3, to: Vector3) -> void:
+	# v15 逐发同步：枪口爆鸣（对面楼顶）+ 弹道呼啸（中段）立即触发，
+	# 弹着/中弹延迟20-25ms（弹丸飞行+入肉）排队触发。
+	gun_shot_count += 1
+	_play_pool(muzzle_players, from, rng.randf_range(0.96, 1.04))
+	gun_whiz_count += 1
+	gun_pending.append({"at": -1.0, "kind": "whiz",
+		"pos": (from + to) * 0.5 + Vector3(0, 0.1, 0.4), "delay": 0.012})
+	if i in [6, 10, 16]:  # 三发命中映月（与中弹帧/瘫倒抽动同步）
+		gun_pending.append({"at": -1.0, "kind": "hit",
+			"pos": Vector3(woman_x, 1.05, woman_z), "delay": 0.02})
+	elif i % 4 == 3:
+		gun_pending.append({"at": -1.0, "kind": "glass",
+			"pos": to, "delay": 0.025})
+	else:
+		gun_pending.append({"at": -1.0, "kind": "wall",
+			"pos": to, "delay": 0.025})
+
+func _update_tracers(t: float) -> void:
+	# t 为扫射阶段时间；曳光逐发闪现、枪口火光同步、血雾/火花喷发
+	var any := false
+	for pend in gun_pending.duplicate():
+		if float(pend["at"]) < 0.0:
+			pend["at"] = t + float(pend["delay"])
+		if t >= float(pend["at"]):
+			gun_pending.erase(pend)
+			match String(pend["kind"]):
+				"whiz":
+					_play_pool(whiz_players, pend["pos"],
+						rng.randf_range(0.94, 1.06))
+				"hit":
+					gun_hit_count += 1
+					_play_pool(hit_players, pend["pos"],
+						rng.randf_range(0.97, 1.03))
+				"glass", "wall":
+					gun_impact_count += 1
+					# impact池前2/后2为墙、中间2为玻璃，按kind选段
+					var seg: Array = impact_players.slice(2, 4) \
+						if String(pend["kind"]) == "glass" \
+						else impact_players.slice(0, 2) + impact_players.slice(4, 6)
+					_play_pool(seg, pend["pos"], rng.randf_range(0.95, 1.05))
+	for ti in tracers.size():
+		var tr: Dictionary = tracers[ti]
+		if t >= float(tr["at"]) and not gun_fired.has(ti):
+			gun_fired[ti] = true
+			_gunfire_at(ti, tr["from"], tr["to"])
+		var node := tr["node"] as MeshInstance3D
+		var local: float = t - float(tr["at"])
+		if local >= 0.0 and local < 0.055:
+			var from: Vector3 = tr["from"]
+			var to: Vector3 = tr["to"]
+			node.visible = true
+			node.look_at_from_position((from + to) * 0.5, to, Vector3.UP)
+			node.scale = Vector3(1, 1, from.distance_to(to))
+			any = true
+			if spark_fx and to.z < 0.0:
+				spark_fx.position = to
+				spark_fx.emitting = true
+		else:
+			node.visible = false
+	if muzzle_flash:
+		muzzle_flash.visible = any
+		muzzle_flash.scale = Vector3.ONE * (0.8 + 0.5 * absf(sin(t * 47.0)))
+	if muzzle_light:
+		muzzle_light.light_energy = 3.2 if any else 0.0
+	if blood_fx:
+		blood_fx.emitting = t > 0.55 and t < 3.6
+
+func _hide_tracers() -> void:
+	for tr in tracers:
+		(tr["node"] as MeshInstance3D).visible = false
+	if muzzle_flash:
+		muzzle_flash.visible = false
+	if muzzle_light:
+		muzzle_light.light_energy = 0.0
+	if blood_fx:
+		blood_fx.emitting = false
+	if spark_fx:
+		spark_fx.emitting = false
+
+# ================= 点击制：点地移动 + 白点两段式 =================
+func _dot_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.render_priority = 20
+	m.albedo_color = Color(1, 1, 1, 0.92)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.no_depth_test = true
+	return m
+
+func _add_dot(id: String, level: int, pos: Vector3, stand: float,
+		action: String, arg := 0.0, floor_i := -1) -> void:
+	var m := _dot_mat()
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.125
+	sm.height = 0.25
+	sm.material = m
+	mi.mesh = sm
+	mi.position = pos
+	mi.layers = L_WORLD
+	add_child(mi)
+	click_dots.append({"id": id, "level": level, "pos": pos, "stand": stand,
+		"action": action, "arg": arg, "floor": floor_i, "node": mi, "mat": m})
+
+func _build_click_dots() -> void:
+	# 店门（公寓门单列）/ 摊位 / 后巷 / 阴井盖 / 楼梯 / 鐵門：统一白点无文字
+	for dx in SHOP_DOORS:
+		if abs(float(dx) - APT_DOOR_X) < 0.1:
+			continue
+		_add_dot("shop_%s" % dx, 0, Vector3(float(dx), 1.45, -3.85),
+			float(dx), "shop", float(dx))
+	_add_dot("apt_door", 0, Vector3(APT_DOOR_X, 1.45, -3.85), APT_DOOR_X, "apt_enter")
+	for sx in [-21.3, -6.3, 8.3, 11.0, 20.6]:
+		_add_dot("stall_%s" % sx, 0, Vector3(sx, 1.35, -2.2), sx, "stall")
+	_add_dot("battle", 0, Vector3(18.6, 1.45, -0.6), 17.2, "battle")
+	_add_dot("alley_in", 0, Vector3(ALLEY_X, 1.45, -3.9), ALLEY_X, "alley_in")
+	_add_dot("manhole_down", 0, Vector3(MANHOLE_X, 0.55, 0.9), MANHOLE_X, "manhole_down")
+	_add_dot("stair_up", 0, Vector3(28.5, 1.35, -1.4), 27.9, "nav_to", 33.0)
+	_add_dot("roof_down", 1, Vector3(48.2, 4.75, -1.4), 47.6, "nav_to", 52.5)
+	_add_dot("stair_down_street", 1, Vector3(30.2, 1.55, -1.4), 30.8, "nav_to", 26.5)
+	_add_dot("alley_out", 2, Vector3(ALLEY_X, -2.1, -1.35), ALLEY_X, "alley_out")
+	_add_dot("iron_door", 2, Vector3(-38.7, -2.15, -0.6), -38.55, "iron_door")
+	_add_dot("manhole_up", 2, Vector3(-43.3, -1.15, -1.1), -42.7, "nav_to", -44.7)
+	_add_dot("under_east_up", 2, Vector3(54.2, -2.2, -1.0), 53.6, "nav_to", 55.85)
+	# 点击反馈小标记（白色小环，落点闪现后淡出）
+	var mm := _dot_mat()
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	click_marker = MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.13
+	tm.outer_radius = 0.17
+	tm.material = mm
+	click_marker.mesh = tm
+	click_marker.material_override = mm
+	click_marker.layers = L_WORLD
+	click_marker.visible = false
+	add_child(click_marker)
+
+func _show_marker(pos: Vector3) -> void:
+	if click_marker:
+		click_marker.position = pos + Vector3(0, 0.04, 0)
+		click_marker.visible = true
+		click_marker_t = 0.6
+
+func _cancel_nav() -> void:
+	nav_has = false
+	hero_running = false
+	nav_z_has = false
+	pending_dot = ""
+	armed_dot = ""
+	pending_apt = -1
+	armed_apt = -1
+	apt_target = -1.0
+
+func _nav_to(x: float, face := 0) -> void:
+	# 目标钳制到可达范围（允许跨层：点远处连续走过楼梯/天桥）
+	if hero_level == 4:
+		x = clampf(x, OFF_X + 0.6, OFF_X + OFF_W - 0.6)
+	elif hero_level == 3:
+		x = clampf(x, APT_X + 0.45, APT_X + 17.0)
+	elif hero_level == 0:
+		x = clampf(x, -32.8, 38.0)
+	elif hero_level == 1:
+		x = clampf(x, 20.0, 56.0)
+	else:
+		x = clampf(x, -45.5, 56.0)
+	nav_x = x
+	nav_has = true
+	nav_face = face
+	nav_block_t = 0.0
+	nav_prev_x = hero_x
+	if hero_level == 0 and hero_zoff < -0.35:
+		nav_z = 0.0  # 在店门廊内先退回行走带再横移，不穿门垛
+		nav_z_has = true
+
+func _click_ground_x(x: float) -> void:
+	woman_armed = false
+	pending_dot = ""
+	armed_dot = ""
+	pending_apt = -1
+	armed_apt = -1
+	_nav_to(x, 1 if x > hero_x else -1)
+	_show_marker(Vector3(nav_x, hero_floor, _hero_z() if hero_level != 0 else 0.0))
+
+func _find_dot(id: String) -> Dictionary:
+	for cd in click_dots:
+		if String(cd["id"]) == id:
+			return cd
+	return {}
+
+func _click_dot(id: String) -> void:
+	var cd := _find_dot(id)
+	if cd.is_empty() or int(cd["level"]) != hero_level:
+		return
+	if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
+		return
+	_show_marker(Vector3(float(cd["stand"]), hero_floor, _hero_z()))
+	# 两段式：已站定在该白点前（armed）再点才进入/互动；
+	# 未到站位时点（包括连点）只走近，绝不瞬移直接进。
+	if armed_dot == id and absf(hero_x - float(cd["stand"])) < 0.4 \
+			and not nav_has and not nav_z_has:
+		armed_dot = ""
+		pending_dot = ""
+		_dot_action(cd)
+		return
+	if pending_dot == id and nav_has:
+		return  # 正在走近，连点不加速不瞬移
+	pending_apt = -1
+	armed_apt = -1
+	armed_dot = ""
+	pending_dot = id
+	var stand := float(cd["stand"])
+	_nav_to(stand, 1 if stand > hero_x + 0.05 else (-1 if stand < hero_x - 0.05 else hero_dir))
+	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35:
+		nav_has = false
+		armed_dot = id  # 本来就站在门前：第一次点只站定转向，仍需再点
+
+func _dot_action(cd: Dictionary) -> void:
+	match String(cd["action"]):
+		"shop":  # 再点走入凹门廊；门廊内再点：交易/见面（P1-4），点地面退出
+			var shop_key := String(cd["id"]).trim_prefix("shop_")
+			if hero_zoff < -0.4 and story_dead and SHOP_DEFS.has(shop_key):
+				if shop_key == "-13.6" and p14_called and not p14_met_may:
+					_p14_say([["阿May", "来了。过来，让我看看你。脸色比电话里还难看，"
+						+ "上次你半夜敲我后门，可不是这副样子。"],
+						["Hao", "映月死了。冲我来的，她挡在前面。"],
+						["阿May", "……先坐下。手给我，抖成这样还逞强。"
+						+ "今晚你哪儿也不许去，先把话说完。"]], "meet")
+				else:
+					_open_shop(shop_key)
+				armed_dot = String(cd["id"])
+				return
+			nav_z = 0.0 if hero_zoff < -0.4 else -3.6
+			nav_z_has = true
+			pending_dot = String(cd["id"])  # 到位后重新 armed，可再点退出
+		"apt_enter":
+			hero_x = APT_DOOR_X
+			_try_interact()
+		"alley_in", "alley_out":
+			hero_x = ALLEY_X
+			_try_interact()
+		"manhole_down":
+			if door_open:
+				hero_x = MANHOLE_X
+				_try_interact()
+			else:
+				armed_dot = String(cd["id"])  # 裡面鎖著：不进，保持站定
+		"iron_door":
+			if not door_open:
+				_try_open_door()
+			_nav_to(-41.5, -1)
+		"nav_to":
+			_nav_to(float(cd["arg"]), 1 if float(cd["arg"]) > hero_x else -1)
+		"battle":
+			if story_dead and p14_stage >= 5 and not battle_done:
+				_start_battle()
+			else:
+				armed_dot = String(cd["id"])
+		"stall":
+			armed_dot = String(cd["id"])
+			if story_dead:
+				_p14_say([["摊主阿姐", "热乎的，吃点？€6。半夜还出来晃，想姐姐了直说，别饿着肚子逞强。"]])
+				if p14_money >= 6:
+					p14_money -= 6
+					p14_inv["snack"] = int(p14_inv["snack"]) + 1
+					if not p14_bought.has("snack"):
+						p14_bought["snack"] = true
+						p14_purchases += 1
+					_p14_refresh_stage()
+					_p14_save()
+			_show_marker(Vector3(float(cd["stand"]), hero_floor, -2.2))
+
+func _click_apt_dot(i: int) -> void:
+	if hero_level != 3 or i < 0 or i >= apt_dots.size():
+		return
+	if _apt_dot_done(i):
+		if armed_apt == i: armed_apt = -1
+		if pending_apt == i: pending_apt = -1
+		return  # v24 处理完的白点不可再点
+	var d: Dictionary = apt_dots[i]
+	_show_marker(Vector3(float(d["stand"]), 0.0, 0.9))
+	if armed_apt == i and absf(hero_x - float(d["stand"])) < 0.4 and not nav_has:
+		armed_apt = -1
+		pending_apt = -1
+		hero_dir = int(d["face"])
+		armed_apt = i  # 保持站定，可重复触发动作
+		_apt_action(i)
+		return
+	if pending_apt == i and nav_has:
+		return
+	pending_dot = ""
+	armed_dot = ""
+	armed_apt = -1
+	pending_apt = i
+	apt_face = int(d["face"])
+	_nav_to(float(d["stand"]), apt_face)
+	if absf(hero_x - float(d["stand"])) < 0.08:
+		nav_has = false
+		hero_dir = apt_face
+		armed_apt = i
+
+func _nav_step(delta: float) -> void:
+	if nav_z_has:
+		var dz := nav_z - hero_zoff
+		if absf(dz) < 0.05:
+			hero_zoff = nav_z
+			nav_z_has = false
+			if pending_dot != "" and not nav_has:
+				armed_dot = pending_dot  # 门廊进/出到位，站定可再点
+				pending_dot = ""
+		else:
+			_move_hero_z(clampf(dz, -delta * 2.0, delta * 2.0))
+		return
+	if not nav_has:
+		return
+	var diff := nav_x - hero_x
+	if absf(diff) < 0.06:
+		nav_has = false
+		hero_running = false
+		if nav_face != 0:
+			hero_dir = nav_face
+		if pending_dot != "":
+			armed_dot = pending_dot
+			pending_dot = ""
+		if pending_apt >= 0:
+			armed_apt = pending_apt
+			pending_apt = -1
+		if p13_pending != "":
+			p13_armed = p13_pending
+			p13_pending = ""
+		if hero_level == 3 and absf(hero_x - (woman_x - 0.78)) < 0.2:
+			woman_armed = true
+		return
+	var nav_spd := _hero_speed() * (1.9 if hero_running else 1.0)  # 双击跑动
+	_move_hero(clampf(diff, -delta * nav_spd, delta * nav_spd))
+	# 被墙/铁门挡住走不动：取消导航，不原地踏步
+	if absf(hero_x - nav_prev_x) < 0.0005:
+		nav_block_t += delta
+		if nav_block_t > 0.6:
+			nav_has = false
+			pending_dot = ""
+			pending_apt = -1
+	else:
+		nav_block_t = 0.0
+	nav_prev_x = hero_x
+
+func _handle_click(screen_pos: Vector2) -> void:
+	# v17 防抖：触摸模拟鼠标已关（project.godot），此处再挡
+	# 350ms 内重复事件，一次点击只推进一句/只触发一次
+	var now_ms := Time.get_ticks_msec()
+	var is_double := now_ms - last_click_msec < 550 \
+		and screen_pos.distance_to(last_click_pos) < 110.0 \
+		and not opening and not battle_active
+	if now_ms - last_click_msec < 350 and not is_double:
+		return
+	last_click_msec = now_ms
+	last_click_pos = screen_pos
+	if is_double:
+		hero_running = true  # 双击: 跑向该点
+	elif not opening:
+		hero_running = false  # 单击: 走
+	if opening:
+		# 开场中点击推进对话（洗手池/沙发段），说完进下一段
+		if opening_phase == 0:
+			if _advance_open_line():
+				_next_opening(1)
+		elif opening_phase == 3:
+			if _advance_open_line():
+				_next_opening(10)
+		elif opening_phase == 10:
+			if _advance_open_line():
+				_next_opening(4)
+		elif opening_phase == 8:
+			if _advance_open_line():
+				_next_opening(11)
+		elif opening_phase == 11:
+			if _advance_open_line():
+				_next_opening(12)
+		elif opening_phase == 13:
+			if _advance_open_line():
+				_next_opening(14)
+		elif opening_phase == 16:
+			if _advance_open_line():
+				_next_opening(17)
+		elif opening_phase == 20:
+			if _advance_open_line():
+				_next_opening(11)
+		elif opening_phase == 21:
+			if _advance_open_line():
+				_next_opening(22)
+		elif opening_phase == 22:
+			if _advance_open_line():
+				_next_opening(14)
+		return
+	if battle_active:
+		if group_battle and group_battle.result != "":
+			_leave_battle()
+		return  # 战斗中地面点击不穿透，指令走按钮
+	if choice_panel and choice_panel.visible:
+		return  # 选择按钮处理，地面点击不穿透
+	if act_kind != "":
+		return  # 动作演出中不打断
+	if exam_active:  # 线索查看黑框独白，点击/AUTO 推进
+		if _advance_open_line():
+			exam_active = false
+			if pending_choice != "":
+				_show_choices()
+		return
+	if shop_panel and shop_panel.visible:
+		shop_panel.visible = false
+		return
+	if bag_panel and bag_panel.visible:
+		bag_panel.visible = false
+		return
+	# 先判白点（屏幕距离，取最近），再判地面点击走位
+	# v15 点击判定加大适配手指（42→64，线索/映月68），且只认近显的点，
+	# 远处点不显示也不误触（已选/站定目标除外）
+	if hero_level == 3 and opening_phase == 9 and not story_dead:
+		# v25 点映月本身（人物矩形+手指余量）
+		if _dot_fade(absf(hero_x - (woman_x - 0.78)), woman_armed) > 0.10 \
+				and _screen_rect(Vector4(woman_x - APT_X, 1.0, 0.9, 1.9),
+					woman_z).has_point(screen_pos):
+			_click_woman()
+			return
+	var best := ""
+	var best_d := 64.0
+	if hero_level == 3 and story_dead:
+		# v25 点橙涟漪点物件本身；重叠时取面积最小（最具体）者
+		var clue_best := ""
+		var clue_area := 1e18
+		for pd in p13_dots:
+			if _p13_dot_done(String(pd["id"])):
+				continue  # v24 处理完的描边消失、不可再点
+			var keep_p := p13_armed == String(pd["id"]) \
+				or p13_pending == String(pd["id"])
+			if _dot_fade(absf(hero_x - float(pd["stand"])), keep_p) <= 0.10:
+				continue
+			var pr := _screen_rect(pd["rect"], float(pd["z"]))
+			if pr.has_point(screen_pos) and pr.get_area() < clue_area:
+				clue_area = pr.get_area()
+				clue_best = String(pd["id"])
+		if clue_best != "":
+			_click_p13_dot(clue_best)
+			return
+	if hero_level == 3:
+		var best_i := -1
+		var best_area := 1e18
+		for i in apt_dots.size():
+			if _apt_dot_done(i):
+				continue  # v24 处理完的描边消失、不可再点
+			if _dot_fade(absf(hero_x - float(apt_dots[i]["stand"])),
+					armed_apt == i or pending_apt == i) <= 0.10:
+				continue
+			var ar := _screen_rect(apt_dots[i]["rect"],
+				float(apt_dots[i]["z"]))
+			if ar.has_point(screen_pos) and ar.get_area() < best_area:
+				best_area = ar.get_area()
+				best_i = i
+		if best_i >= 0:
+			_click_apt_dot(best_i)
+			return
+	else:
+		for cd in click_dots:
+			if int(cd["level"]) != hero_level:
+				continue
+			if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
+				continue
+			if String(cd["action"]) == "office_loot" and office_loot.has(String(cd["id"])):
+				continue
+			if _dot_fade(absf(hero_x - float(cd["stand"])),
+					armed_dot == String(cd["id"]) \
+					or pending_dot == String(cd["id"])) <= 0.10:
+				continue
+			var sp2: Vector2 = cam.unproject_position(cd["pos"])
+			var dd2 := sp2.distance_to(screen_pos)
+			if dd2 < best_d:
+				best_d = dd2
+				best = String(cd["id"])
+		if best != "":
+			_click_dot(best)
+			return
+	var from := cam.project_ray_origin(screen_pos)
+	var dir := cam.project_ray_normal(screen_pos)
+	var plane_z := 0.0 if hero_level == 0 else _hero_z()
+	if absf(dir.z) > 0.001:
+		var tt := (plane_z - from.z) / dir.z
+		if tt > 0.0:
+			_click_ground_x((from + dir * tt).x)
+
+func _unhandled_input(event: InputEvent) -> void:
+	# v15 双指捏合缩放（限幅1.0-2.4、松手保持）+ 鼠标滚轮同效；
+	# 单指点击改为松手判定，第二指落下即取消点击，不与移动冲突。
+	if event is InputEventMagnifyGesture:
+		zoom_target = clampf(zoom_target * event.factor, 1.0, 2.4)
+		return
+	if event is InputEventMouseButton and event.pressed \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP,
+			MOUSE_BUTTON_WHEEL_DOWN]:
+		var step := 1.12 if event.button_index == MOUSE_BUTTON_WHEEL_UP \
+			else 1.0 / 1.12
+		zoom_target = clampf(zoom_target * step, 1.0, 2.4)
+		return
+	var just_unlocked := false
+	if not audio_unlocked and ((event is InputEventMouseButton and event.pressed)
+			or (event is InputEventScreenTouch and event.pressed)
+			or (event is InputEventKey and event.pressed)):
+		_unlock_audio()
+		just_unlocked = true
+		if opening and event is InputEventMouseButton:
+			return  # 首次点击只解锁声音，不推进开场
+	if event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT:
+		_handle_click(event.position)
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			touch_points[event.index] = event.position
+			if touch_points.size() == 1:
+				touch_press_pos = event.position
+				touch_press_msec = Time.get_ticks_msec()
+				touch_suppress_click = just_unlocked and opening
+			elif touch_points.size() == 2:
+				pinch_active = true
+				touch_suppress_click = true
+				var pts: Array = touch_points.values()
+				pinch_d0 = maxf((pts[0] as Vector2).distance_to(pts[1]), 1.0)
+				pinch_z0 = zoom_target
+		else:
+			var was_pinch := pinch_active
+			touch_points.erase(event.index)
+			if touch_points.is_empty():
+				pinch_active = false
+				if not was_pinch and not touch_suppress_click \
+						and Time.get_ticks_msec() - touch_press_msec < 700 \
+						and event.position.distance_to(touch_press_pos) < 26.0:
+					_handle_click(event.position)
+				touch_suppress_click = false
+	elif event is InputEventScreenDrag:
+		if touch_points.has(event.index):
+			touch_points[event.index] = event.position
+		if pinch_active and touch_points.size() >= 2:
+			var pts2: Array = touch_points.values()
+			var d_now: float = (pts2[0] as Vector2).distance_to(pts2[1])
+			zoom_target = clampf(pinch_z0 * d_now / pinch_d0, 1.0, 2.4)
+		elif event.position.distance_to(touch_press_pos) > 26.0:
+			touch_suppress_click = true  # 单指拖动不误判点击
+
+func _apt_walk_to(target: float, max_steps := 400) -> bool:
+	_nav_to(target, apt_face)
+	for i in max_steps:
+		if not nav_has:
+			return absf(hero_x - target) < 0.1
+		_nav_step(0.04)
+	return not nav_has
+
+func _run_apttest() -> void:
+	var fails := 0
+	hero_level = 3
+	hero_x = APT_X + 0.85
+	_apply_level_visibility()
+	# 16 白点站位逐个点击走位可达
+	for i in apt_dots.size():
+		var d: Dictionary = apt_dots[i]
+		apt_face = d["face"]
+		if not _apt_walk_to(d["stand"]):
+			fails += 1
+			print("FAIL dot ", i + 1, " unreachable x=", hero_x)
+		elif hero_dir != int(d["face"]):
+			fails += 1
+			print("FAIL dot ", i + 1, " facing")
+	# 全程通行 玄关->阳台->玄关
+	hero_x = APT_X + 0.5
+	_move_hero(20.0)
+	if hero_floor != 0.0:
+		fails += 1; print("FAIL apartment floor_y=", hero_floor)
+	if hero_x < APT_X + 16.8:
+		fails += 1; print("FAIL walk to balcony x=", hero_x)
+	_move_hero(-20.0)
+	if hero_x > APT_X + 0.6:
+		fails += 1; print("FAIL walk back entry x=", hero_x)
+	# 出门到街道 / 街道进门
+	hero_x = APT_X + 0.85
+	_try_interact()
+	if hero_level != 0 or abs(hero_x - APT_DOOR_X) > 0.1:
+		fails += 1; print("FAIL exit to street level=", hero_level, " x=", hero_x)
+	hero_x = APT_DOOR_X
+	_try_interact()
+	if hero_level != 3:
+		fails += 1; print("FAIL enter apartment level=", hero_level)
+	# 捷径：地下开门后从街道阴井盖出；街道 E 下井；公寓不通捷径
+	door_open = true
+	_apply_door()
+	hero_level = 2
+	hero_x = -43.0
+	_move_hero(-3.0)
+	if hero_level != 0 or abs(hero_x - MANHOLE_X) > 0.1:
+		fails += 1; print("FAIL manhole exit level=", hero_level, " x=", hero_x)
+	_try_interact()
+	if hero_level != 2:
+		fails += 1; print("FAIL manhole down level=", hero_level)
+	hero_level = 3; hero_x = APT_X + 0.5
+	_try_interact()
+	if hero_level != 0:
+		fails += 1; print("FAIL apartment no shortcut level=", hero_level)
+	print("APTTEST ", "PASS 16/16 dots + walkthrough + doors" if fails == 0
+		else "FAIL %d" % fails)
+	get_tree().quit()
+
+func _run_aptdemo() -> void:
+	# 点击寻路演示：灶台(08) -> 床(14) -> 阳台(16)，真实自动走位转向
+	demo_frame += 1
+	var f := demo_frame
+	if f == 1:
+		hero_level = 3
+		hero_x = APT_X + 0.85
+		_apply_level_visibility()
+	var targets := [7, 13, 15]  # 0-based: 08灶台 14床 16阳台
+	var starts := [8, 130, 250]
+	for k in targets.size():
+		if f == starts[k]:
+			_click_apt_dot(targets[k])
+	_nav_step(0.07)
+	cam_floor = 0.0
+	_set_state(f / 10.0)
+	if f >= 6:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/aptframe_%03d.png" % (f - 5))
+	if f > 360:
+		print("APTDEMO DONE x=", hero_x)
+		get_tree().quit()
+
+func _nav_until_done(max_steps := 900) -> void:
+	for i in max_steps:
+		if not nav_has and not nav_z_has:
+			return
+		_nav_step(1.0 / 30.0)
+
+func _run_clicktest() -> void:
+	var fails := 0
+	# 1 点地走过去 + 再点改向
+	hero_level = 0; hero_x = -18.0; hero_zoff = 0.0
+	_apply_level_visibility()
+	_click_ground_x(-14.0)
+	_nav_until_done()
+	if absf(hero_x + 14.0) > 0.1:
+		fails += 1; print("FAIL click ground walk x=", hero_x)
+	_click_ground_x(-20.0)
+	for i in 15: _nav_step(1.0 / 30.0)
+	_click_ground_x(-16.0)  # 中途改向
+	_nav_until_done()
+	if absf(hero_x + 16.0) > 0.1:
+		fails += 1; print("FAIL click redirect x=", hero_x)
+	# 2 店门两段式：点白点先走到门前站定（不进），连点不瞬移，再点才进门廊
+	_click_dot("shop_-13.6")
+	_click_dot("shop_-13.6")  # 未到站位连点
+	if hero_zoff < -0.1:
+		fails += 1; print("FAIL double click teleported into shop zoff=", hero_zoff)
+	_nav_until_done()
+	if absf(hero_x + 13.6) > 0.1 or hero_zoff < -0.1 or armed_dot != "shop_-13.6":
+		fails += 1; print("FAIL shop stand x=", hero_x, " zoff=", hero_zoff, " armed=", armed_dot)
+	_click_dot("shop_-13.6")  # 第二次点：进入门廊
+	_nav_until_done()
+	if hero_zoff > -3.4:
+		fails += 1; print("FAIL shop second click enter zoff=", hero_zoff)
+	# 3 门廊内点地面：先退回行走带再横移
+	_click_ground_x(-17.0)
+	_nav_until_done()
+	if hero_zoff < -0.1 or absf(hero_x + 17.0) > 0.1:
+		fails += 1; print("FAIL porch exit+walk x=", hero_x, " zoff=", hero_zoff)
+	# 4 公寓门两段式进 / 白点01两段式出
+	_click_dot("apt_door")
+	_nav_until_done()
+	if hero_level != 0 or armed_dot != "apt_door":
+		fails += 1; print("FAIL apt door stand level=", hero_level)
+	_click_dot("apt_door")
+	if hero_level != 3:
+		fails += 1; print("FAIL apt door second click enter level=", hero_level)
+	_click_apt_dot(0)
+	_nav_until_done()
+	if hero_level != 3 or armed_apt != 0:
+		fails += 1; print("FAIL apt dot01 stand level=", hero_level, " armed=", armed_apt)
+	_click_apt_dot(0)
+	if hero_level != 0:
+		fails += 1; print("FAIL apt dot01 second click exit level=", hero_level)
+	# 5 后巷两段式
+	_click_dot("alley_in")
+	_nav_until_done()
+	if hero_level != 0:
+		fails += 1; print("FAIL alley stand level=", hero_level)
+	_click_dot("alley_in")
+	if hero_level != 2:
+		fails += 1; print("FAIL alley enter level=", hero_level)
+	# 6 铁门未开：点地西行被挡取消导航不踏步；白点开门后可过
+	door_open = false; _apply_door()
+	hero_level = 2; hero_x = -36.0
+	_click_ground_x(-43.0)
+	_nav_until_done()
+	if hero_x < -39.0 or nav_has:
+		fails += 1; print("FAIL iron door blocks nav x=", hero_x, " nav=", nav_has)
+	_click_dot("iron_door")
+	_nav_until_done()
+	if hero_level != 2 or armed_dot != "iron_door":
+		fails += 1; print("FAIL iron door stand armed=", armed_dot)
+	_click_dot("iron_door")  # 第二次点才开铁门
+	_nav_until_done()
+	if not door_open:
+		fails += 1; print("FAIL iron door dot opens")
+	# 7 阴井盖：地下白点爬出街道；街道白点两段式下井
+	hero_level = 2; hero_x = -41.0
+	_click_dot("manhole_up")
+	_nav_until_done()
+	if hero_level != 2 or armed_dot != "manhole_up":
+		fails += 1; print("FAIL manhole up stand level=", hero_level)
+	_click_dot("manhole_up")
+	_nav_until_done()
+	if hero_level != 0 or absf(hero_x - MANHOLE_X) > 0.2:
+		fails += 1; print("FAIL manhole climb out level=", hero_level, " x=", hero_x)
+	_click_dot("manhole_down")
+	_nav_until_done()
+	if hero_level != 0:
+		fails += 1; print("FAIL manhole stand level=", hero_level)
+	_click_dot("manhole_down")
+	if hero_level != 2:
+		fails += 1; print("FAIL manhole second click down level=", hero_level)
+	# 8 摊位白点走近站定
+	hero_level = 0; hero_x = 5.0; hero_zoff = 0.0
+	_click_dot("stall_8.3")
+	_nav_until_done()
+	if absf(hero_x - 8.3) > 0.1 or armed_dot != "stall_8.3":
+		fails += 1; print("FAIL stall stand x=", hero_x, " armed=", armed_dot)
+	# 9 楼梯白点两段式上废楼
+	hero_x = 25.0
+	_click_dot("stair_up")
+	_nav_until_done()
+	if hero_level != 0 or armed_dot != "stair_up":
+		fails += 1; print("FAIL stair stand level=", hero_level)
+	_click_dot("stair_up")
+	_nav_until_done()
+	if hero_level != 1 or hero_floor < 0.5:
+		fails += 1; print("FAIL stair climb level=", hero_level, " floor=", hero_floor)
+	# 10 v15 白点近显：远处不显、近处渐显；缩放限幅
+	if _dot_fade(6.0) > 0.01 or _dot_fade(4.2) > 0.01 \
+			or _dot_fade(2.0) < 0.99 or _dot_fade(3.3) < 0.2 \
+			or _dot_fade(3.3) > 0.8 or _dot_fade(9.0, true) < 0.99:
+		fails += 1; print("FAIL dot proximity fade")
+	zoom_target = clampf(zoom_target * 99.0, 1.0, 2.4)
+	if zoom_target > 2.4:
+		fails += 1; print("FAIL zoom clamp")
+	zoom_target = 1.0; zoom_cur = 1.0
+	# 11 v25 线索橙色涟漪点（与白涟漪点区分）+ 安全屋无白点节点
+	for pd in p13_dots:
+		var mc: Color = pd["ocol"]
+		if mc.g > 0.75 or mc.b > 0.35:
+			fails += 1; print("FAIL clue outline not orange ", pd["id"], " ", mc)
+		if (pd["outlines"] as Array).is_empty():
+			fails += 1; print("FAIL clue outline empty ", pd["id"])
+	for ad in apt_dots:
+		if (ad["outlines"] as Array).is_empty():
+			fails += 1; print("FAIL apt outline empty")
+	# 12 v25 点物件本身判定：冰箱矩形中心命中、远离物件不命中
+	hero_level = 3
+	_set_state(1.0)
+	var fr := _screen_rect(apt_dots[5]["rect"], float(apt_dots[5]["z"]))
+	if not fr.has_point(fr.get_center()):
+		fails += 1; print("FAIL v25 object rect center")
+	if fr.has_point(fr.get_center() + Vector2(400, 0)):
+		fails += 1; print("FAIL v25 object rect too wide")
+	hero_level = 0
+	_apply_level_visibility()
+	print("CLICKTEST ", "PASS click-move + two-stage dots + proximity/zoom/clue" if fails == 0
+		else "FAIL %d" % fails)
+	get_tree().quit()
+
+func _run_clickdemo() -> void:
+	# 点击演示：点地走 -> 点BAR门白点走近站定 -> 再点进门廊 -> 点地退出走开
+	demo_frame += 1
+	var f := demo_frame
+	if f == 1:
+		hero_level = 0; hero_x = -18.5; hero_zoff = 0.0
+		_apply_level_visibility()
+	if f == 8:
+		_click_ground_x(-15.2)
+	if f == 58:
+		_click_dot("shop_-13.6")
+	if f == 108:
+		_click_dot("shop_-13.6")
+	if f == 175:
+		_click_ground_x(-16.5)
+	_nav_step(1.0 / 30.0)
+	cam_floor = lerpf(cam_floor, hero_floor, 0.1)
+	_set_state(t_now + 1.0 / 30.0)
+	if f >= 4 and f % 6 == 1:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/clickframe_%03d.png" % (f / 3))
+	if f > 292:
+		print("CLICKDEMO DONE x=", hero_x, " zoff=", hero_zoff)
+		get_tree().quit()
+
+# ================= 开场亲密戏（v10 修订） =================
+# Hao 与映月（约炮关系）：映月扶洗手池（池台 x3.16-3.69 高0.88）
+# 弯腰、Hao 身后后入 → 背对背各自穿衣 → 走沙发面对面侧坐温存
+# 骚话对话（点击继续 / 右上 AUTO 自动推进）→ 自由走动交流。
+# 全程脚贴地面、走通行带 z0.9、坐下/站起有过渡，不穿模不瞬移。
+const OPEN_SINK_H := 2.62   # Hao 中心（髋部贴映月身后）
+const OPEN_SINK_W := 2.86   # 映月中心（手掌压池台 x≈3.22）
+const OPEN_DRESS_H := 2.72  # 穿衣：Hao 朝左、映月朝右，背对背
+const OPEN_DRESS_W := 3.30
+const OPEN_TABLE_W := 5.72  # 映月躺餐桌中心（头西髋东，桌面x4.95-6.55高0.62）
+const OPEN_TABLE_H := 6.40  # Hao 站桌东端朝左，髋对她髋
+const OPEN_SOFA_H := 7.15   # 面对面：Hao 朝右、映月朝左，膝腿相触
+const OPEN_SOFA_W := 7.65
+const P13_CHAIR_X := 15.55  # 露台椅女上位（地毯中心）
+const P13_RAIL_W := 16.55   # 映月靠栏位
+const P13_BODY_X := 11.35    # 拖进卧室尸体中心
+const P13_KNEEL_H := 10.62   # Hao 跪地止血位
+const OPEN_LINES_TERRACE := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
+const OPEN_LINES_COWGIRL := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
+const OPEN_LINES_DEATH := [
+	["Hao", "映月。映月！看着我，别睡——"],
+	["映月", "好疼……他们……不是冲我……是冲你来的……"],
+	["Hao", "别说话，我按住伤口了。血会止住的，你听我的。"],
+	["映月", "止不住的……我知道……你肩膀也在流血……"],
+	["Hao", "擦伤而已。你撑住，我打电话——"],
+	["映月", "别打……他们会听见……我包里……那块牌子……别给任何人看……"],
+	["映月", "还有……替我跟他说……说我今晚……没等他……"],
+	["Hao", "映月？……映月！"]
+]
+const OPEN_LINES_SINK := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
+const OPEN_LINES_TABLE := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
+const OPEN_LINES_CLIMAX := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
+const OPEN_LINES_SOFA := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
+
+const OPEN_LINES_EAT := [
+	["映月", "尝尝，我绕过老街才买到的。你这冰箱啊，除了啤酒，只剩夜里回声。"],
+	["Hao", "他知道你这么晚，还来给我送一顿饭吗？"],
+	["映月", "他加班，灯还亮在另一条街。……我想见你，路就自己弯过来了。"],
+	["Hao", "吃你的。筷子拿不稳，还学人把心事藏进袖口。"],
+	["映月", "手抖怪楼梯太长，风又冷。刚才站在门口，我像走了很远的冬天。"],
+	["Hao", "慢点吃。夜还长，没人跟你抢这点人间烟火。"],
+	["映月", "你别忽然温柔。……你一温柔，我就分不清哪边是岸。"],
+	["Hao", "怕什么？"],
+	["映月", "怕哪天真靠了岸，就再也回不到原来的生活。……现在这样，隔着雾，刚刚好。"],
+	["Hao", "吃完去阳台透透气。屋里闷，电视吵得像一场不散的雨。"],
+	["映月", "好啊。你抽你的烟，我站在旁边，看夜市把灯一盏盏点进河里。"],
+	["Hao", "别站太久。风凉，你又要把感冒赖到我头上。"]
+]
+const OPEN_LINES_TERRACE_H := [
+	["映月", "走，阳台去。屋里闷得像没写完的信，电视吵得我头疼。"],
+	["Hao", "刚吃完就走，胃不疼了？"],
+	["映月", "你扶着就不疼。……看，串灯，楼下夜市，风里全是烤栗子的甜味。"],
+	["Hao", "别靠太出去，栏杆旧了，经不起人把心事都压上去。"],
+	["映月", "你这人，关心人都像在赶人。……他从没带我来过这样的地方。"],
+	["Hao", "他带你去哪？灯很亮的餐厅，点一桌你不爱吃的菜？"],
+	["映月", "闭嘴。抽你的烟，我就站这儿，陪你把夜看完一点。"]
+]
+const OPEN_LINES_SMOKE := [
+	["Hao", "……"],
+	["映月", "你抽烟的时候，比说话诚实。眉头皱成这样，又在想哪件旧事？"],
+	["Hao", "想你什么时候走。他快下班了吧。"],
+	["映月", "赶我？刚才吃饭时，你可没这么急着把月亮推出门。"],
+	["Hao", "我这儿不是你躲他的地方。躲久了，影子也会认路。"],
+	["映月", "我知道。可我就是想多待一会儿……就一会儿，好不好？"],
+	["Hao", "烟抽完。你站远点，别让烟落在头发上。"],
+	["映月", "不，我偏站你旁边。熏着也乐意，像站在旧电影的边上。"]
+]
+const OPEN_LINES_HUG := [
+	["映月", "别动，让我抱一会儿。……你身上有烟味，还有夜市的烤栗子味。"],
+	["Hao", "抱够了没有？栏杆都要被你压弯了。"],
+	["映月", "没够。你心跳好快，像有人在胸口敲一扇关着的门。"],
+	["Hao", "想他要是看见这一幕，会不会把今晚写成一场误会。"],
+	["映月", "别提他……今晚先别提。城市这么大，你就不能说句好听的？"],
+	["Hao", "好听的不会。……风大，你手凉成这样，抱紧点，别感冒了赖我。"],
+	["映月", "这还差不多。你的温柔，总是藏在责备后面。"],
+	["Hao", "少来。等会儿我送你到楼下，别一个人走夜路。"],
+	["映月", "嗯……等等，对面楼顶，那是什么——"]
+]
+
+func _build_shower_fx() -> void:
+	# 淋浴水流：细长水线下落；蒸汽：软团缓慢上升扩散
+	shower_water = GPUParticles3D.new()
+	shower_water.amount = 170
+	shower_water.lifetime = 0.55
+	shower_water.position = Vector3(APT_X + 3.42, 1.12, -1.30)  # 池龙头水流
+	var wm := ParticleProcessMaterial.new()
+	wm.direction = Vector3(0, -1, 0)
+	wm.spread = 7.0
+	wm.initial_velocity_min = 2.6
+	wm.initial_velocity_max = 3.4
+	wm.gravity = Vector3(0, -3.0, 0)
+	wm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	wm.emission_box_extents = Vector3(0.10, 0.02, 0.08)
+	wm.color = Color(0.75, 0.88, 1.0, 0.35)
+	shower_water.process_material = wm
+	var wq := QuadMesh.new()
+	wq.size = Vector2(0.013, 0.20)
+	var wmat := StandardMaterial3D.new()
+	wmat.albedo_color = Color(0.80, 0.92, 1.0, 0.38)
+	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	wmat.vertex_color_use_as_albedo = true
+	wq.material = wmat
+	shower_water.draw_pass_1 = wq
+	shower_water.layers = L_WORLD
+	shower_water.emitting = false
+	add_child(shower_water)
+	shower_steam = GPUParticles3D.new()
+	shower_steam.amount = 42
+	shower_steam.lifetime = 2.6
+	shower_steam.position = Vector3(APT_X + 3.05, 0.55, -0.95)
+	var sm := ParticleProcessMaterial.new()
+	sm.direction = Vector3(0.12, 1, 0)
+	sm.spread = 24.0
+	sm.initial_velocity_min = 0.16
+	sm.initial_velocity_max = 0.34
+	sm.gravity = Vector3(0, 0.05, 0)
+	sm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	sm.emission_box_extents = Vector3(0.34, 0.35, 0.14)
+	sm.scale_min = 0.7
+	sm.scale_max = 1.9
+	sm.color = Color(0.85, 0.90, 0.97, 0.20)
+	shower_steam.process_material = sm
+	var sq2 := QuadMesh.new()
+	sq2.size = Vector2(0.55, 0.55)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_texture = load_tex("steam")
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smat.vertex_color_use_as_albedo = true
+	sq2.material = smat
+	shower_steam.draw_pass_1 = sq2
+	shower_steam.layers = L_WORLD
+	shower_steam.emitting = false
+	add_child(shower_steam)
+	# 地上叠好的衣物（穿衣后隐藏）
+	clothes_pile = Node3D.new()
+	add_child(clothes_pile)
+	box(clothes_pile, Vector3(APT_X + OPEN_DRESS_H - 0.30, 0.05, 0.62),
+		Vector3(0.34, 0.10, 0.26), mat_color(Color(0.16, 0.20, 0.28), 0.95))
+	box(clothes_pile, Vector3(APT_X + OPEN_DRESS_H - 0.30, 0.13, 0.62),
+		Vector3(0.28, 0.07, 0.22), mat_color(Color(0.13, 0.31, 0.69), 0.95))
+	box(clothes_pile, Vector3(APT_X + OPEN_DRESS_W + 0.32, 0.05, 0.62),
+		Vector3(0.32, 0.10, 0.25), mat_color(Color(0.12, 0.11, 0.15), 0.95))
+	box(clothes_pile, Vector3(APT_X + OPEN_DRESS_W + 0.32, 0.13, 0.62),
+		Vector3(0.26, 0.07, 0.21), mat_color(Color(0.54, 0.20, 0.19), 0.95))
+	clothes_pile.visible = false
+
+func _say(who: String, text: String, dur := 3.2) -> void:
+	if dlg_panel:
+		var name_col := "#7fb2ff" if who == "Hao" else "#ff9db4"
+		dlg_label.text = "[b][color=%s]%s[/color][/b]：%s" % [name_col, who, text]
+		dlg_panel.visible = true
+		if dlg_hint:
+			dlg_hint.visible = true
+			dlg_hint.text = "AUTO 推进中" if dlg_auto else "点击继续 >"
+		if caption_label:
+			caption_label.visible = false
+	dlg_t = dur
+	if skip_btn:
+		skip_btn.visible = opening or exam_active
+
+func _toggle_auto() -> void:
+	dlg_auto = not dlg_auto
+	open_line_t = 0.0
+	if skip_btn:
+		skip_btn.visible = opening or exam_active
+	if auto_btn:
+		auto_btn.text = "AUTO 开" if dlg_auto else "AUTO 关"
+		auto_btn.add_theme_color_override("font_color",
+			Color(0.45, 1.0, 0.72) if dlg_auto else Color(0.72, 0.78, 0.88))
+
+func _refresh_version_btn() -> void:
+	if version_btn:
+		version_btn.visible = false  # 版本切换已取消
+
+func _toggle_version() -> void:
+	return  # 已收敛单一路线
+	if battle_active or story_dead or opening_phase >= 14:
+		return
+	adult_version = not adult_version
+	var cfg := ConfigFile.new()
+	cfg.set_value("version", "adult", adult_version)
+	cfg.save("user://nightingale_version.cfg")
+	_refresh_version_btn()
+	if opening:
+		_restart_opening()
+
+func _restart_opening() -> void:
+	adult_version = false  # 单一路线: 餐桌->阳台拥抱被射杀
+	opening = true
+	story_dead = false
+	hero_wounded = false
+	hero_seated = false
+	hero_dir = 1
+	hero_level = 3
+	hero_floor = 0.0
+	cam_floor = 0.0
+	indoor_factor = 1.0
+	hero_custom_y = 0.0
+	hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形
+	if xsec_panel: xsec_panel.visible = false
+	if apt_chair_e:
+		apt_chair_e.position.x = APT_X + 6.33
+		apt_chair_e.rotation.y = PI
+	_apply_level_visibility()
+	if adult_version:
+		opening_phase = 0
+		opening_t = 0.0
+		hero_x = APT_X + OPEN_SINK_H
+		hero_custom_z = -0.88
+		woman_x = APT_X + OPEN_SINK_W
+		woman_z = -1.02
+		woman_flip = false
+		clothes_pile.visible = true
+		shower_water.emitting = true
+		shower_steam.emitting = true
+		_start_open_lines(OPEN_LINES_SINK)
+	else:
+		clothes_pile.visible = false
+		shower_water.emitting = false
+		shower_water.position = Vector3(APT_X + 3.42, 1.12, -1.30)
+		shower_steam.emitting = false
+		_next_opening(20)
+	_refresh_version_btn()
+
+func _skip_dialogue() -> void:
+	# v17 开发阶段：跳过当前对话/动作段到下个动作点，状态衔接
+	# （位置/朝向/淋浴/衣物/椅子/受损/伤势按段末状态补齐）
+	if exam_active:
+		exam_active = false
+		if pending_choice != "":
+			_show_choices()  # 跳过对话直达选择，不吞选择
+		if dlg_panel: dlg_panel.visible = false
+		if dlg_hint: dlg_hint.visible = false
+		if skip_btn: skip_btn.visible = false
+		return
+	if not opening:
+		return
+	match opening_phase:
+		0:
+			shower_water.emitting = false; shower_steam.emitting = false
+			_next_opening(1)
+		1:
+			woman_x = APT_X + 5.55; hero_x = APT_X + OPEN_TABLE_H
+			woman_z = 0.45; hero_custom_z = 0.45
+			if apt_chair_e:
+				apt_chair_e.position.x = APT_X + 7.05
+				apt_chair_e.rotation.y = PI + 0.7
+			_next_opening(2)
+		2:
+			woman_x = APT_X + OPEN_TABLE_W; woman_z = -0.02
+			hero_x = APT_X + OPEN_TABLE_H; hero_custom_z = -0.18
+			_next_opening(3)
+		3: _next_opening(10)
+		10: _next_opening(4)
+		4:
+			woman_x = APT_X + OPEN_DRESS_W; hero_x = APT_X + OPEN_DRESS_H
+			woman_z = 0.66; hero_custom_z = 0.62
+			_next_opening(5)
+		5:
+			clothes_pile.visible = false
+			_next_opening(6)
+		6:
+			hero_x = APT_X + OPEN_SOFA_H; woman_x = APT_X + OPEN_SOFA_W
+			hero_custom_z = 0.9; woman_z = 0.9
+			_next_opening(7)
+		7:
+			hero_custom_z = -1.08; woman_z = -1.02; hero_custom_y = 0.0
+			_next_opening(8)
+		8: _next_opening(11)
+		20: _next_opening(11)
+		21: _next_opening(22)
+		22: _next_opening(14)
+		11:
+			hero_x = APT_X + P13_CHAIR_X; woman_x = APT_X + P13_RAIL_W
+			hero_custom_z = 1.82; woman_z = 2.55; hero_custom_y = 0.0
+			_next_opening(12 if adult_version else 21)
+		12:
+			woman_x = APT_X + P13_CHAIR_X + 0.10; woman_z = 1.95
+			_next_opening(13)
+		13: _next_opening(14)
+		14:
+			_apply_damage(); _hide_tracers(); cam_shake = 0.0
+			_next_opening(15)
+		15:
+			hero_x = APT_X + P13_KNEEL_H; woman_x = APT_X + P13_BODY_X
+			hero_custom_z = 0.72; woman_z = 0.72; cam_shake = 0.0
+			hero_custom_y = 0.0
+			_next_opening(16)
+		16: _next_opening(17)
+	if skip_btn:
+		skip_btn.visible = opening
+
+func _start_open_lines(lines: Array) -> void:
+	open_lines = lines
+	open_line_idx = 0
+	open_line_t = 0.0
+	if lines.size() > 0:
+		_say(lines[0][0], lines[0][1], 999.0)
+
+func _advance_open_line() -> bool:
+	# 返回 true = 本段对话已说完
+	open_line_idx += 1
+	open_line_t = 0.0
+	if open_line_idx >= open_lines.size():
+		if dlg_panel:
+			dlg_panel.visible = false
+		if dlg_hint:
+			dlg_hint.visible = false
+		return true
+	_say(open_lines[open_line_idx][0], open_lines[open_line_idx][1], 999.0)
+	return false
+
+func _open_lines_tick(delta: float, interval: float) -> bool:
+	# AUTO 自动推进；返回 true = 本段说完（演示时加速）
+	if not dlg_auto:
+		return false
+	if openingdemo:
+		interval *= 0.30
+	open_line_t += delta
+	if open_line_t >= interval:
+		return _advance_open_line()
+	return false
+
+func _init_opening() -> void:
+	var no_open := demo or camdemo or fgdemo or ambientdemo or trafficdemo \
+		or skylinedemo or apttest or aptdemo or looptest or clicktest \
+		or clickdemo or stairdemo or loopdemo or safedemo or alleydemo or v15demo \
+		or p14test or p14demo or v22demo or v23demo or v24demo or v25demo or shot_name != "" or pano
+	if p14test or p14demo or v22demo or v23demo or v24demo or v25demo:
+		opening = false
+		opening_phase = 17
+		_p14_setup_free()
+		return
+	if not no_open and not openingdemo and not openingtest and not audiotest \
+			and FileAccess.file_exists("user://nightingale_p14.cfg"):
+		opening_phase = 17
+		if _p14_load():
+			return
+	if no_open and not openingdemo and not openingtest:
+		opening = false
+		opening_phase = 9
+		return
+	if true:  # 单一开场: 餐桌聊天 -> 露台拥抱 -> 被射杀
+		# 健康版默认开场: 餐桌吃饭 -> 露台抽烟 -> 她抱他聊天 -> 被射杀
+		opening = true
+		hero_level = 3
+		hero_floor = 0.0
+		cam_floor = 0.0
+		indoor_factor = 1.0
+		hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形
+		clothes_pile.visible = false
+		shower_water.emitting = false
+		shower_steam.emitting = false
+		_apply_level_visibility()
+		_next_opening(20)
+		_refresh_version_btn()
+		return
+	opening = true
+	opening_phase = 0
+	opening_t = 0.0
+	hero_level = 3
+	hero_x = APT_X + OPEN_SINK_H
+	_hero_prev_x = hero_x
+	hero_dir = 1
+	hero_floor = 0.0
+	cam_floor = 0.0
+	indoor_factor = 1.0
+	hero_custom_z = -0.88
+	hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形  # 开场室内近景不吃暗光，站起后恢复
+	woman_x = APT_X + OPEN_SINK_W
+	woman_z = -1.02
+	woman_flip = false  # 映月朝右扶池，Hao 在她身后
+	_start_open_lines(OPEN_LINES_SINK)
+	clothes_pile.visible = true
+	shower_water.emitting = true
+	shower_steam.emitting = true
+	_apply_level_visibility()
+	if p13demo:  # 演示直达 P1-3（沙发段后，截图/GIF用）
+		shower_water.emitting = false
+		shower_steam.emitting = false
+		hero_x = APT_X + OPEN_SOFA_H
+		woman_x = APT_X + OPEN_SOFA_W
+		hero_custom = "hero-sitface-0"
+		woman_frame = "woman-sitface-0"
+		woman_flip = true
+		hero_custom_z = -1.08
+		woman_z = -1.02
+		_next_opening(11)
+	elif climaxdemo:  # 演示直达餐桌段（截图/GIF用）
+		shower_water.emitting = false
+		shower_steam.emitting = false
+		hero_x = APT_X + OPEN_TABLE_H
+		woman_x = APT_X + OPEN_TABLE_W
+		_next_opening(3)
+		open_line_idx = 13
+		_say(open_lines[13][0], open_lines[13][1], 999.0)
+
+func _opening_walk(from_x: float, to_x: float, k: float) -> float:
+	return lerpf(from_x, to_x, clampf(k, 0.0, 1.0))
+
+func _update_opening(delta: float) -> void:
+	opening_t += delta
+	var t := opening_t
+	match opening_phase:
+		0:  # 扶洗手池后入（16句，节奏随对话推进加快），镜头跟随主角
+			var spd := 4.2 + float(mini(open_line_idx, 15)) * 0.28
+			var fr := int(t * spd) % 8
+			hero_custom = "hero-rear-%d" % fr
+			woman_frame = "woman-sink-%d" % fr
+			if xsec_panel:
+				xsec_panel.visible = true
+				xsec_tex.texture = load_tex("xsec-sink-%d" % fr)
+			_sex_beat(t * spd / 8.0, 1.0)
+			hero_x = APT_X + OPEN_SINK_H + sin(t * spd * 0.785) * 0.018
+			woman_x = APT_X + OPEN_SINK_W + sin(t * spd * 0.785) * 0.010
+			if _open_lines_tick(delta, 2.6):
+				_next_opening(1)
+		1:  # 关水，裸体走通行带转移餐桌（她先行，他推开东椅让位）
+			shower_water.emitting = false
+			shower_steam.emitting = false
+			var fr2 := int(t * 7.0) % 8
+			hero_dir = 1
+			woman_flip = false
+			var kw := clampf(t * 1.35 / (5.55 - OPEN_SINK_W), 0.0, 1.0)
+			var kh := clampf((t - 0.35) * 1.35 / (OPEN_TABLE_H - OPEN_SINK_H),
+				0.0, 1.0)
+			woman_frame = "woman-nude-%d" % fr2 if kw < 1.0 else "woman-nude-0"
+			hero_custom = "hero-nude-%d" % fr2 if kh < 1.0 else "hero-nude-0"
+			woman_x = APT_X + _opening_walk(OPEN_SINK_W, 5.55, kw)
+			hero_x = APT_X + _opening_walk(OPEN_SINK_H, OPEN_TABLE_H, kh)
+			woman_z = lerpf(-1.02, 0.45, clampf(t / 0.9, 0.0, 1.0))
+			hero_custom_z = lerpf(-0.88, 0.45, clampf(t / 0.9, 0.0, 1.0))
+			if apt_chair_e and kh > 0.55:
+				var ck := clampf((kh - 0.55) / 0.3, 0.0, 1.0)
+				apt_chair_e.position.x = APT_X + lerpf(6.33, 7.05, ck)
+				apt_chair_e.rotation.y = PI + ck * 0.7
+			if t >= 3.4:
+				_next_opening(2)
+		2:  # 她坐上桌沿再躺下（臀/背贴桌面0.62），他站桌东端就位
+			var k := clampf(t / 1.6, 0.0, 1.0)
+			var e := k * k * (3.0 - 2.0 * k)
+			woman_frame = "woman-table-sit" if k < 0.5 else "woman-table-0"
+			woman_x = APT_X + lerpf(5.55, OPEN_TABLE_W, e)
+			woman_z = lerpf(0.45, -0.02, e)  # 她在前：搭肩双腿可见
+			hero_custom = "hero-table-0"
+			hero_dir = 1  # 帧本身面朝西（对她），不翻转
+			hero_x = APT_X + OPEN_TABLE_H
+			hero_custom_z = lerpf(0.45, -0.18, e)
+			if t >= 1.7:
+				_next_opening(3)
+		3:  # 餐桌传教士腿搭肩（16句，节奏加快；Hao面朝西对她）
+			hero_dir = 1
+			woman_z = -0.02
+			hero_custom_z = -0.18
+			var spd3 := 4.0 + float(mini(open_line_idx, 15)) * 0.30
+			var fr3 := int(t * spd3) % 8
+			hero_custom = "hero-table-%d" % fr3
+			woman_frame = "woman-table-%d" % fr3
+			if xsec_panel:
+				xsec_panel.visible = true
+				xsec_tex.texture = load_tex("xsec-table-%d" % fr3)
+			_sex_beat(t * spd3 / 8.0, 1.05)
+			hero_x = APT_X + OPEN_TABLE_H + sin(t * spd3 * 0.785) * 0.012
+			woman_x = APT_X + OPEN_TABLE_W + sin(t * spd3 * 0.785) * 0.008
+			if _open_lines_tick(delta, 2.6):
+				_next_opening(10)
+		10:  # 内射慢镜头：顶动渐缓定格、身体绷紧颤抖，剖面放大慢放注入
+			hero_dir = 1
+			woman_z = -0.02
+			hero_custom_z = -0.18
+			var seq := [0, 1, 2, 2, 1, 2, 2, 2]
+			var frc: int = seq[int(t / 0.62) % seq.size()]
+			hero_custom = "hero-table-%d" % frc
+			woman_frame = "woman-table-%d" % frc
+			_sex_beat(t / 2.48, 0.65)  # 慢镜头：拍打/黏稠同步放慢变轻
+			var trem := sin(t * 21.0) * 0.0045 + sin(t * 13.7) * 0.003
+			hero_x = APT_X + OPEN_TABLE_H + trem
+			woman_x = APT_X + OPEN_TABLE_W + trem * 0.7
+			if xsec_panel:
+				xsec_panel.visible = true
+				var ek := clampf(t / 0.9, 0.0, 1.0)
+				ek = ek * ek * (3.0 - 2.0 * ek)
+				xsec_panel.position = Vector2(lerpf(VIEW.x - 146.0, VIEW.x - 214.0, ek),
+					lerpf(VIEW.y - 166.0, VIEW.y - 216.0, ek))
+				xsec_panel.size = Vector2(lerpf(136.0, 204.0, ek), lerpf(100.0, 150.0, ek))
+				var frx := maxi(mini(int(t / 1.15), 11), mini(open_line_idx * 2 + 1, 11))
+				if t > 13.8:
+					frx = 10 + int(t * 1.4) % 2  # 注入完积聚颤动
+				xsec_tex.texture = load_tex("xsec-climax-%d" % frx)
+			if _open_lines_tick(delta, 3.4):
+				_next_opening(4)
+		4:  # 她下桌，两人裸体走回卫生间衣物旁
+			var fr4 := int(t * 7.0) % 8
+			hero_dir = 1 if t < 1.1 else -1  # 餐桌帧朝西不翻；走回朝西翻转
+			woman_flip = true
+			var kd := clampf(t / 1.1, 0.0, 1.0)
+			if t < 1.1:
+				woman_frame = "woman-table-sit"
+				woman_x = APT_X + lerpf(OPEN_TABLE_W, 5.55, kd)
+				woman_z = lerpf(-0.02, 0.45, kd)
+				hero_custom = "hero-table-0"
+				hero_x = APT_X + OPEN_TABLE_H
+				hero_custom_z = lerpf(-0.18, 0.45, kd)
+			else:
+				var tt := t - 1.1
+				var kw4 := clampf(tt * 1.35 / (5.55 - OPEN_DRESS_W), 0.0, 1.0)
+				var kh4 := clampf(tt * 1.35 / (OPEN_TABLE_H - OPEN_DRESS_H),
+					0.0, 1.0)
+				woman_frame = "woman-nude-%d" % fr4 if kw4 < 1.0 else "woman-nude-0"
+				hero_custom = "hero-nude-%d" % fr4 if kh4 < 1.0 else "hero-nude-0"
+				woman_x = APT_X + _opening_walk(5.55, OPEN_DRESS_W, kw4)
+				hero_x = APT_X + _opening_walk(OPEN_TABLE_H, OPEN_DRESS_H, kh4)
+				woman_z = lerpf(0.45, 0.66, clampf(tt / 0.8, 0.0, 1.0))
+				hero_custom_z = lerpf(0.45, 0.62, clampf(tt / 0.8, 0.0, 1.0))
+			if t >= 4.2:
+				_next_opening(5)
+		5:  # 背对背各自穿衣：Hao 朝左、映月朝右，不对视
+			hero_dir = -1
+			woman_flip = false
+			var fr5 := mini(int(t / 4.6 * 8.0), 7)
+			hero_custom = "hero-dress-%d" % fr5
+			woman_frame = "woman-dress-%d" % fr5
+			if t > 2.2 and clothes_pile.visible:
+				clothes_pile.visible = false
+			if t >= 4.7:
+				_next_opening(6)
+		6:  # 穿好走通行带到沙发前（她先行半步）
+			var dist_h := OPEN_SOFA_H - OPEN_DRESS_H
+			var kh6 := clampf(t * 1.45 / dist_h, 0.0, 1.0)
+			var kw6 := clampf((t * 1.45 + 0.35) / (OPEN_SOFA_W - OPEN_DRESS_W),
+				0.0, 1.0)
+			hero_dir = 1
+			hero_custom = ""  # 已穿好：蓝围巾主角帧
+			hero_dist += 1.45 * delta if kh6 < 1.0 else 0.0
+			hero_x = APT_X + _opening_walk(OPEN_DRESS_H, OPEN_SOFA_H, kh6)
+			woman_x = APT_X + _opening_walk(OPEN_DRESS_W, OPEN_SOFA_W, kw6)
+			hero_custom_z = lerpf(0.62, 0.9, clampf(t / 0.8, 0.0, 1.0))
+			woman_z = lerpf(0.66, 0.9, clampf(t / 0.8, 0.0, 1.0))
+			woman_frame = "woman-walk-%d" % (int(t * 7.0) % 8)
+			woman_flip = false
+			if kh6 >= 1.0 and kw6 >= 1.0:
+				_next_opening(7)
+		7:  # 后退贴沙发坐下（z 由通行带退到座面、身体下沉）
+			var k7 := clampf(t / 0.85, 0.0, 1.0)
+			var e7 := k7 * k7 * (3.0 - 2.0 * k7)
+			hero_custom = "hero-sitface-0"
+			woman_frame = "woman-sitface-0"
+			woman_flip = true  # 面对面：映月朝左对 Hao
+			hero_custom_z = lerpf(0.9, -1.08, e7)
+			woman_z = lerpf(0.9, -1.02, e7)
+			hero_custom_y = 0.10 * (1.0 - e7)
+			if t >= 0.9:
+				hero_custom_y = 0.0
+				_next_opening(8)
+		8:  # 沙发面对面撩骚（36句，点击继续 / AUTO，说话者手势）
+			var idx := mini(open_line_idx, open_lines.size() - 1)
+			var talk_fr := 1 + int(t * 3.0) % 2
+			hero_custom = "hero-sitface-%d" % (talk_fr
+				if open_lines[idx][0] == "Hao" else 0)
+			woman_frame = "woman-sitface-%d" % (talk_fr
+				if open_lines[idx][0] == "映月" else 0)
+			if _open_lines_tick(delta, 2.8):
+				_next_opening(11)
+		11:  # 起身走通行带去露台，映月靠栏（9句）
+			var stand_k := clampf(t / 0.8, 0.0, 1.0)
+			hero_custom_z = lerpf(-1.08, 0.9, stand_k * stand_k)
+			woman_z = lerpf(-1.02, 0.9, stand_k * stand_k)
+			hero_custom_y = 0.10 * (1.0 - stand_k)
+			var kh11 := clampf((t - 0.7) * 1.5 / (15.55 - open_from_h), 0.0, 1.0)
+			var kw11 := clampf((t - 0.45) * 1.5 / (P13_RAIL_W - open_from_w), 0.0, 1.0)
+			hero_dir = 1
+			woman_flip = false
+			hero_custom = ("hero-sitface-0" if adult_version else "hero-eat2-0") if t < 0.8 else ""
+			if kh11 > 0.0 and kh11 < 1.0:
+				hero_dist += 1.5 * delta
+			hero_x = APT_X + _opening_walk(open_from_h, 15.55, kh11)
+			woman_x = APT_X + _opening_walk(open_from_w, P13_RAIL_W, kw11)
+			if t > 0.8:
+				hero_custom_z = lerpf(0.9, 1.82, clampf((t - 0.8) / 4.5, 0.0, 1.0))
+				woman_z = lerpf(0.9, 2.55, clampf((t - 0.8) / 4.5, 0.0, 1.0))
+			woman_frame = "woman-walk-%d" % (int(t * 7.0) % 8) if kw11 < 1.0 \
+				else "woman-sitface-0"
+			if kw11 >= 1.0:
+				woman_flip = true  # 靠栏回头看他/看城市
+			if _open_lines_tick(delta, 2.9) and kh11 >= 1.0 and kw11 >= 1.0:
+				_next_opening(12 if adult_version else 21)
+		12:  # 她走回椅边跨坐上来（裙摆堆腰、上衣敞开），他坐椅后仰
+			var k12 := clampf(t / 2.2, 0.0, 1.0)
+			var e12 := k12 * k12 * (3.0 - 2.0 * k12)
+			hero_dir = 1
+			woman_flip = true
+			hero_custom = "hero-cowgirl-0"
+			hero_x = APT_X + P13_CHAIR_X
+			hero_custom_z = 1.82
+			woman_frame = "woman-walk-%d" % (int(t * 7.0) % 8) if k12 < 0.55 \
+				else "woman-cowgirl-0"
+			woman_x = APT_X + lerpf(P13_RAIL_W, P13_CHAIR_X + 0.10, e12)
+			woman_z = lerpf(2.55, 1.95, e12)
+			if t >= 2.3:
+				_next_opening(13)
+		13:  # 露台女上（10句，剖面小窗延续），最后一句察觉对面楼顶
+			hero_dir = 1
+			woman_flip = true
+			var spd13 := 3.6 + float(mini(open_line_idx, 9)) * 0.30
+			var fr13 := int(t * spd13) % 8
+			hero_custom = "hero-cowgirl-%d" % fr13
+			woman_frame = "woman-cowgirl-%d" % fr13
+			hero_x = APT_X + P13_CHAIR_X
+			woman_x = APT_X + P13_CHAIR_X + 0.10
+			hero_custom_z = 1.82
+			woman_z = 1.95
+			_sex_beat(t * spd13 / 8.0, 0.95)
+			if xsec_panel:
+				xsec_panel.visible = true
+				xsec_tex.texture = load_tex("xsec-cowgirl-%d" % fr13)
+			if _open_lines_tick(delta, 2.9):
+				_next_opening(14)
+		14:  # 扫射突袭：冲 Hao 来，映月被扫中（完整版女上位/健康版抱他时）
+			hero_dir = 1
+			if adult_version:
+				woman_flip = true
+				hero_x = APT_X + P13_CHAIR_X
+				woman_x = APT_X + P13_CHAIR_X + 0.10
+				hero_custom_z = 1.82
+				woman_z = 1.95
+			else:
+				woman_flip = false
+				hero_x = APT_X + 15.95
+				woman_x = APT_X + 15.60
+				hero_custom_z = 2.30
+				woman_z = 2.38
+			if xsec_panel:
+				xsec_panel.visible = false
+			_update_tracers(t)
+			cam_shake = clampf(1.2 - t * 0.28, 0.0, 1.0) if t > 0.5 else 0.0
+			if t < 0.55:
+				var fr14 := int(t * 6.0) % 8
+				if adult_version:
+					hero_custom = "hero-cowgirl-%d" % fr14
+					woman_frame = "woman-cowgirl-%d" % fr14
+				else:
+					hero_custom = "hero-hug-%d" % (fr14 % 4)
+					woman_frame = "woman-hug-%d" % (fr14 % 4)
+			elif t < 1.7:
+				var frs := int(t * 11.0) % 8
+				if adult_version:
+					hero_custom = "hero-hold-%d" % (frs % 4)
+					woman_frame = "woman-shot-%d" % frs  # 中弹喷血、身体抽动
+				else:
+					hero_custom = "hero-hugshot-%d" % (frs % 4)
+					woman_frame = "woman-hugshot-%d" % (frs % 4)
+				if t > 0.65:
+					_apply_damage()
+			else:
+				if adult_version:
+					hero_custom = "hero-hold-%d" % (int(t * 5.0) % 4)
+					woman_frame = "woman-slump-%d" % (int(t * 5.0) % 4)
+				else:
+					hero_custom = "hero-hugshot-%d" % (int(t * 5.0) % 4)
+					woman_frame = "woman-hugslump-%d" % (int(t * 5.0) % 4)
+			if t >= 2.65 and t < 2.88:
+				woman_frame = ("woman-shot-%d" if adult_version else "woman-hugshot-%d") \
+					% (int(t * 11.0) % (8 if adult_version else 4))  # 第三发命中抽动
+			if t > 1.7 and not has_meta("p13_heart_played"):
+				set_meta("p13_heart_played", true)
+				if heart_player and (audio_unlocked or openingdemo):
+					heart_player.play()
+			if t > 1.05 and not has_meta("p13_shout"):
+				set_meta("p13_shout", true)
+				_say("Hao", "映月——！趴下！", 2.2)
+			if t >= 4.7:
+				_hide_tracers()
+				cam_shake = 0.0
+				_next_opening(15)
+		15:  # 慌乱拖她进室内掩体：踉跄回头、喘息喊话，她瘫软拖地
+			hero_dir = -1
+			woman_flip = false
+			# 速度不匀：猛拖两步、踉跄停顿、再拖（旧版匀速太从容）
+			var surge := t * 0.72 + sin(t * 2.1) * 0.22 + sin(t * 5.3) * 0.05
+			var drag_from := P13_CHAIR_X if adult_version else 15.95
+			var kd15 := clampf(surge / (drag_from - P13_KNEEL_H), 0.0, 1.0)
+			var fr15 := int(t * 7.5) % 8
+			hero_custom = "hero-drag-%d" % fr15
+			woman_frame = "woman-drag-%d" % (int(t * 5.0) % 4)
+			hero_x = APT_X + _opening_walk(drag_from, P13_KNEEL_H, kd15) \
+				+ sin(t * 9.0) * 0.012  # 手抖/踉跄微晃
+			woman_x = hero_x + 0.98 + sin(t * 3.7) * 0.045  # 瘫软身体滞后摆动
+			hero_custom_z = lerpf(1.82 if adult_version else 2.30, 0.72, kd15)
+			woman_z = lerpf(1.95 if adult_version else 2.38, 0.72, kd15) + sin(t * 2.9) * 0.03
+			hero_custom_y = absf(sin(t * 7.5)) * 0.018
+			cam_shake = 0.16 + 0.10 * absf(sin(t * 2.1))  # 呼吸急促的镜头微抖
+			var drag_stage := int(get_meta("p13_drag_stage", 0))
+			if t > 0.4 and drag_stage < 1:
+				set_meta("p13_drag_stage", 1)
+				_say("Hao", "映月！别睡——看着我！撑住，墙后面就安全了！", 2.4)
+			elif t > 2.7 and drag_stage < 2:
+				set_meta("p13_drag_stage", 2)
+				_say("Hao", "肩膀使不上劲。你别松手，听见没有？别松手！", 2.4)
+			elif t > 5.0 and drag_stage < 3:
+				set_meta("p13_drag_stage", 3)
+				_say("Hao", "快了……就快了。求你，喘口气给我听。", 2.4)
+			if kd15 >= 1.0:
+				cam_shake = 0.0
+				hero_custom_y = 0.0
+				_next_opening(16)
+		16:  # 跪地按压止血失败，遗言+信物线索，她死亡（8句）
+			hero_dir = 1
+			woman_flip = false
+			hero_custom = "hero-kneel-%d" % (int(t * 5.5) % 4)
+			woman_frame = "woman-dead-0"
+			hero_x = APT_X + P13_KNEEL_H + sin(t * 11.0) * 0.008  # 手抖
+			cam_shake = 0.10 * clampf(1.0 - t / 6.0, 0.0, 1.0)
+			woman_x = APT_X + P13_BODY_X
+			hero_custom_z = 0.72
+			woman_z = 0.72
+			if _open_lines_tick(delta, 3.2):
+				_next_opening(17)
+		20:  # 健康版: 餐桌对坐吃饭(12句)
+			hero_dir = 1
+			woman_flip = false
+			hero_x = APT_X + 5.53
+			woman_x = APT_X + 6.33
+			hero_custom_z = -0.10
+			woman_z = -0.10
+			var idx20 := mini(open_line_idx, open_lines.size() - 1)
+			var eat_fr := int(t * 1.6) % 4
+			hero_custom = "hero-eat2-%d" % (eat_fr if open_lines[idx20][0] == "Hao" else 0)
+			woman_frame = "woman-eat-%d" % (eat_fr if open_lines[idx20][0] == "映月" else 0)
+			if _open_lines_tick(delta, 2.8):
+				_next_opening(11)
+		21:  # 健康版: 露台 Hao 抽烟, 她陪站聊天(8句)
+			hero_dir = 1
+			woman_flip = true
+			hero_x = APT_X + 15.90
+			woman_x = APT_X + P13_RAIL_W
+			hero_custom_z = 2.30
+			woman_z = 2.45
+			hero_custom = "hero-smoke-%d" % (int(t * 1.4) % 4)
+			woman_frame = "woman-sitface-%d" % (1 + int(t * 2.4) % 2 \
+				if open_lines[mini(open_line_idx, open_lines.size() - 1)][0] == "映月" else 0)
+			if _open_lines_tick(delta, 2.9):
+				_next_opening(22)
+		22:  # 健康版: 她从身后抱他聊天(9句), 最后一句察觉楼顶
+			hero_dir = 1
+			woman_flip = false
+			hero_x = APT_X + 15.95
+			woman_x = APT_X + 15.60
+			hero_custom_z = 2.30
+			woman_z = 2.38
+			hero_custom = "hero-hug-%d" % (int(t * 2.0) % 4)
+			woman_frame = "woman-hug-%d" % (int(t * 2.0) % 4)
+			if _open_lines_tick(delta, 2.9):
+				_next_opening(14)
+		9, 17:
+			pass
+
+func _next_opening(phase: int) -> void:
+	opening_phase = phase
+	opening_t = 0.0
+	sex_slap_idx = -999  # 每段重新对拍，穿衣后无触发自然停
+	sex_wet_idx = -999
+	if xsec_panel and phase not in [0, 3, 10, 13]:
+		xsec_panel.visible = false  # 穿衣后消失，女上段延续
+	if xsec_panel and phase != 10:
+		xsec_panel.position = Vector2(VIEW.x - 146, VIEW.y - 166)
+		xsec_panel.size = Vector2(136, 100)
+	if phase == 10:
+		_start_open_lines(OPEN_LINES_CLIMAX)
+	if phase == 3:
+		_start_open_lines(OPEN_LINES_TABLE)
+	if phase == 8:
+		_start_open_lines(OPEN_LINES_SOFA)
+	if phase == 20:
+		_start_open_lines(OPEN_LINES_EAT)
+	if phase == 21:
+		_start_open_lines(OPEN_LINES_SMOKE)
+	if phase == 22:
+		_start_open_lines(OPEN_LINES_HUG)
+	if phase == 11:
+		hero_seated = false
+		open_from_h = (hero_x - APT_X) if hero_x > APT_X else OPEN_SOFA_H
+		open_from_w = (woman_x - APT_X) if woman_x > APT_X else OPEN_SOFA_W
+		_start_open_lines(OPEN_LINES_TERRACE if adult_version else OPEN_LINES_TERRACE_H)
+	if phase == 13:
+		_start_open_lines(OPEN_LINES_COWGIRL)
+	if phase == 14:
+		hero_wounded = true  # 肩部擦伤+肋骨挫伤
+		# v15 枪声逐发触发（见 _gunfire_at），不再整段播放旧混音；
+		# 碎玻璃在受损时刻、心跳在第二串后主观声进入。
+		gun_fired.clear(); gun_pending.clear()
+		gun_shot_count = 0; gun_whiz_count = 0
+		gun_impact_count = 0; gun_hit_count = 0
+		if has_meta("p13_glass_played"):
+			remove_meta("p13_glass_played")
+		if has_meta("p13_heart_played"):
+			remove_meta("p13_heart_played")
+	if phase == 16:
+		_start_open_lines(OPEN_LINES_DEATH)
+	if phase == 17:
+		opening = false
+		story_dead = true
+		hero_wounded = true
+		hero_seated = false
+		hero_custom = ""
+		hero_custom_z = -999.0
+		hero_custom_y = 0.0
+		woman_frame = "woman-dead-0"
+		_say("Hao", "……他们是冲我来的。先看清楚留下了什么。", 4.2)
+		_apply_level_visibility()
+	_refresh_version_btn()
+	if phase == 9:
+		opening = false
+		hero_seated = true
+		hero_custom = "hero-sitface-0"
+		woman_frame = "woman-sitface-0"
+		_say("映月", "点我，或者先去走走。别装不认识。", 3.6)
+		_apply_level_visibility()
+
+func _start_stand() -> void:
+	if hero_stand_t > 0.0:
+		return
+	hero_stand_t = 0.55
+	hero_custom = "hero-sitface-0"
+
+func _talk_woman() -> void:
+	var lines := ["过来坐一会儿，茶还热着。", "茶自己倒，我懒得动——夜把人坐软了。",
+		"你围巾又歪了，像心事没系好。", "别站着看我，有话就慢慢说。",
+		"他快下班了，你最好快点决定，今晚留不留我。"]
+	_say("映月", lines[woman_talk_idx % lines.size()], 3.4)
+	woman_talk_idx += 1
+	woman_talk_t = 3.2
+	woman_armed = true
+
+func _click_woman() -> void:
+	# 点她白点：两段式走近站定，再点交流；并排坐着时直接交流
+	if hero_seated:
+		_talk_woman()
+		return
+	if woman_armed and absf(hero_x - (woman_x - 0.78)) < 0.45 and not nav_has:
+		_talk_woman()
+		return
+	woman_armed = false
+	pending_apt = -1
+	armed_apt = -1
+	_nav_to(woman_x - 0.78, 1)
+	_show_marker(Vector3(woman_x - 0.78, 0.0, 0.9))
+
+func _click_p13_dot(id: String) -> void:
+	# 两段式：先走近站定转向，再点查看（黑框独白）
+	if _p13_dot_done(id):
+		if p13_armed == id: p13_armed = ""
+		if p13_pending == id: p13_pending = ""
+		return  # v24 处理完的橙点不可再点、不重复发奖励
+	for pd in p13_dots:
+		if String(pd["id"]) != id:
+			continue
+		if p13_armed == id and absf(hero_x - float(pd["stand"])) < 0.45 and not nav_has:
+			p13_armed = ""
+			if id == "corpse" and clues_examined.has("corpse"):
+				_corpse_interact()
+				return
+			if id == "phone":
+				_start_call()
+				return
+			var first := not clues_examined.has(id)
+			clues_examined[id] = true
+			if first:
+				_exam_reward(id)
+			if id in ["bag", "drawer", "medcab", "fridge", "wardrobe"]:
+				_start_action("search", 1.8, func() -> void:
+					_p14_say(_exam_lines(id))
+					_p14_refresh_stage()
+					_p14_save())
+			else:
+				exam_active = true
+				_start_open_lines(_exam_lines(id))
+				_p14_refresh_stage()
+				_p14_save()
+			return
+		p13_armed = ""
+		p13_pending = id
+		pending_apt = -1
+		armed_apt = -1
+		_nav_to(float(pd["stand"]), int(pd["face"]))
+		_show_marker(Vector3(float(pd["stand"]), 0.0, 0.9))
+		return
+
+func _exam_lines(id: String) -> Array:
+	match id:
+		"corpse":
+			return [["Hao", "映月……身体还热着。像只是睡着了。"],
+				["Hao", "三处枪伤，全在背上。她替我挡了。"],
+				["Hao", "对不起。这句我这辈子没对谁说过。"],
+				["Hao", "不能让她一直躺在这里。再点她，想办法处理——找阿May，或我自己来。"]]
+		"token":
+			return [["Hao", "黑色金属牌，环形徽记，中间一道竖线。没有字。"],
+				["Hao", "她说别给任何人看。她从哪弄来的？"],
+				["Hao", "先收起来。知道这牌子的人，就是知道今晚的人。"]]
+		"bag":
+			return [["Hao", "映月的包。口红、钥匙、€45 现金，手机锁着。"],
+				["Hao", "她今晚本来没打算过夜。包都没放下，就……"],
+				["Hao", "现金先拿着。活下去比体面重要。"]]
+		"drawer":
+			return [["Hao", "书桌抽屉：€35、旧收据、一张没写完的纸。"],
+				["Hao", "纸上只有半句：别信穿制服的。谁写的？我不记得写过。"]]
+		"medcab":
+			return [["Hao", "药柜：绷带两卷，止痛药一板。"],
+				["Hao", "够包肩膀了。背包里用，别站着流血发呆。"]]
+		"fridge":
+			return [["Hao", "冰箱：昨天的剩意面、一瓶饮料。"],
+				["Hao", "意面拿去灶台热。饿着肚子，脑子转不动。"]]
+		"wardrobe":
+			return [["Hao", "衣柜里外套口袋有 €20。还有件干净衬衫。"],
+				["Hao", "血衣换下来。出去见人，别像刚杀完人。"]]
+		"shells":
+			return [["Hao", "弹壳……口径不小，底火标记被磨掉了。"],
+				["Hao", "专业的人干的，不是街头混混。"],
+				["Hao", "对面楼顶。距离这么远还压得这么准。"]]
+		"holes":
+			return [["Hao", "弹孔全冲着椅子那个位置散开。"],
+				["Hao", "他们要杀的是我。她正好骑在我身上。"],
+				["Hao", "串灯也打断了。整面墙都是他们的靶纸。"]]
+		"tv":
+			return [["Hao", "电视屏幕碎了，摇滚乐停了。"],
+				["Hao", "屋里一下子安静得不像话。"],
+				["Hao", "肩膀在流血，肋骨一呼吸就疼。得先处理伤，再想别的。"]]
+	return [["Hao", "……"]]
+
+func _run_openingdemo() -> void:
+	if demo_frame == 0 and not dlg_auto:
+		_toggle_auto()  # 演示用 AUTO 自动推进对话
+	demo_frame += 1
+	var f := demo_frame
+	_update_opening(1.0 / 12.0)  # 演示时间加速，动作连续
+	cam_floor = 0.0
+	_set_state(f / 12.0)
+	if f >= 4 and f % 3 == 1:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/%sframe_%03d.png" % ["p13" if p13demo else "open", f / 6])
+	if v27demo and f == 3:
+		get_viewport().get_texture().get_image().save_png("res://v27-version-firstline.png")
+		print("V27DEMO phase=", opening_phase, " line=", open_line_idx, " version_btn=", version_btn.text if version_btn else "?")
+		get_tree().quit()
+	if f == 30:
+		get_viewport().get_texture().get_image().save_png("res://opening-sink-v12.png")
+	if healthydemo and opening_phase == 20 and open_line_idx >= 2 and not has_meta("eat_shot"):
+		set_meta("eat_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://healthy-eat-ingame.png")
+	if healthydemo and opening_phase == 21 and open_line_idx >= 2 and not has_meta("smoke_shot"):
+		set_meta("smoke_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://healthy-smoke.png")
+	if healthydemo and opening_phase == 22 and open_line_idx >= 2 and not has_meta("hug_shot"):
+		set_meta("hug_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://healthy-hug-ingame.png")
+	if healthydemo and opening_phase == 14 and opening_t > 1.15 and not has_meta("hshoot_shot"):
+		set_meta("hshoot_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://healthy-shooting.png")
+	if healthydemo and opening_phase == 15 and opening_t > 2.0 and not has_meta("drag_shot"):
+		set_meta("drag_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://healthy-drag.png")
+	if opening_phase == 3 and open_line_idx >= 2 and not has_meta("table_shot"):
+		set_meta("table_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://opening-table-v12.png")
+	if opening_phase == 10 and open_line_idx >= 2 and not has_meta("climax_shot"):
+		set_meta("climax_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://opening-climax-v12.png")
+	if opening_phase == 8 and open_line_idx >= 2 and not has_meta("sofa_shot"):
+		set_meta("sofa_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://opening-sofa-v12.png")
+	if p13demo and opening_phase == 13 and open_line_idx >= 3 and not has_meta("cowgirl_shot"):
+		set_meta("cowgirl_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://opening-p13-cowgirl.png")
+	if p13demo and opening_phase == 14 and opening_t > 1.15 and not has_meta("shooting_shot"):
+		set_meta("shooting_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://opening-p13-shooting.png")
+	if p13demo and opening_phase == 16 and open_line_idx >= 3 and not has_meta("death_shot"):
+		set_meta("death_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://opening-p13-death.png")
+	if p13demo and not opening and story_dead and f > 99999 and not has_meta("free_shot"):
+		set_meta("free_shot", true)
+		get_viewport().get_texture().get_image().save_png("res://opening-p13-free.png")
+	if climaxdemo and opening_phase == 4 and f > 30:
+		print("CLIMAXDEMO DONE frames=", f)
+		get_tree().quit()
+	if not opening and f > 30 and story_dead:
+		# P1-3 自由演示：带伤走近尸体白点，再点查看独白
+		if not has_meta("p13_step"):
+			set_meta("p13_step", 0)
+		var pstep := int(get_meta("p13_step"))
+		if pstep == 0:
+			_click_p13_dot("corpse")
+			set_meta("p13_step", 1)
+		elif pstep == 1 and not nav_has:
+			get_viewport().get_texture().get_image().save_png("res://opening-p13-free.png")
+			_click_p13_dot("corpse")
+			set_meta("p13_step", 2)
+		elif pstep == 2 and exam_active:
+			if _open_lines_tick(1.0 / 12.0, 0.4):
+				exam_active = false
+				set_meta("p13_step", 3)
+		elif pstep == 3:
+			print("P13DEMO DONE phase=", opening_phase, " x=", hero_x,
+				" wounded=", hero_wounded, " damaged=", apt_damaged)
+			get_tree().quit()
+		_nav_step(1.0 / 12.0)
+	elif healthydemo and not opening and f > 30 and story_dead:
+		get_viewport().get_texture().get_image().save_png("res://healthy-free.png")
+		print("HEALTHYDEMO DONE phase=", opening_phase, " wounded=", hero_wounded)
+		get_tree().quit()
+	elif not opening and f > 30:
+		# 自由走动演示：点地起身走开，再点她走近交流
+		if not has_meta("free_step"):
+			set_meta("free_step", 0)
+		var step := int(get_meta("free_step"))
+		if step == 0:
+			_click_ground_x(APT_X + 10.6)
+			_start_stand()
+			set_meta("free_step", 1)
+		elif step == 1 and not nav_has and hero_stand_t <= 0.0:
+			_click_woman()
+			set_meta("free_step", 2)
+		elif step == 2 and not nav_has:
+			_click_woman()
+			set_meta("free_step", 3)
+		if hero_stand_t > 0.0:
+			hero_stand_t -= 1.0 / 12.0
+			var k := clampf(1.0 - hero_stand_t / 0.55, 0.0, 1.0)
+			hero_custom_y = 0.10 * (1.0 - k)
+			hero_custom_z = lerpf(-1.08, 0.9, k * k)
+			if hero_stand_t <= 0.0:
+				hero_seated = false
+				hero_custom = ""
+				hero_custom_z = -999.0
+				hero_custom_y = 0.0
+		elif not hero_seated:
+			_nav_step(1.0 / 12.0)
+	if f > 3600:
+		print("OPENINGDEMO DONE phase=", opening_phase, " x=", hero_x,
+			" seated=", hero_seated)
+		get_tree().quit()
+
+func _run_v15demo() -> void:
+	# v15 截图演示：白点近显 / 双指缩放效果 / 琥珀线索+方向弱提示
+	demo_frame += 1
+	var f := demo_frame
+	if f == 1:
+		opening = false; opening_phase = 9; story_dead = false
+		hero_level = 3; hero_x = APT_X + 7.45; hero_dir = 1
+		woman_x = APT_X + OPEN_SOFA_W; woman_z = -1.02
+		woman_frame = "woman-sitface-0"; woman_flip = true
+		hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形
+		_apply_level_visibility()
+	if f == 20:
+		zoom_target = 2.0  # 模拟双指放大（松手保持）
+	if f == 45:
+		zoom_target = 1.0
+		story_dead = true; hero_wounded = true; opening_phase = 17
+		_apply_damage()
+		woman_frame = "woman-dead-0"; woman_flip = false
+		woman_x = APT_X + P13_BODY_X; woman_z = 0.72
+		hero_x = APT_X + 4.00  # 最近线索(电视)4.4m外，弱提示显示方向距离
+	if f == 70:
+		hero_x = APT_X + 10.55  # 走近尸体，琥珀点近显
+	_set_state(f / 10.0)
+	if f == 16:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v15-dots-near.png")
+	if f == 40:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v15-zoom.png")
+	if f == 64:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v15-clue-hint.png")
+	if f == 88:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v15-clue-near.png")
+		print("V15DEMO DONE zoom_cur=", zoom_cur)
+		get_tree().quit()
+
+func _run_audiotest() -> void:
+	# 本地验证：解锁后逐场景跑混音，打印各音频节点 playing/音量/监听位置
+	_unlock_audio()
+	var fails := 0
+	for scene in ["apt-opening", "apt-sofa", "street", "underground", "apt-post"]:
+		match scene:
+			"apt-opening":
+				hero_level = 3; hero_x = APT_X + OPEN_SINK_H
+				hero_custom_z = -0.88; opening = true; opening_phase = 0
+			"apt-sofa":
+				hero_level = 3; hero_x = APT_X + OPEN_SOFA_H
+				hero_custom_z = -1.08; opening = true; opening_phase = 8
+			"street":
+				hero_level = 0; hero_x = -13.6; hero_custom_z = -999.0
+				opening = false; opening_phase = 17
+			"underground":
+				hero_level = 2; hero_x = 0.0; hero_custom_z = -999.0
+			"apt-post":
+				hero_level = 3; hero_x = APT_X + 11.0; hero_custom_z = -999.0
+				story_dead = true; opening = false; opening_phase = 17
+		for i in 240:  # 4秒混音淡入（街头曲3s延迟内起播）
+			_update_audio_mix(1.0 / 60.0)
+		var tv := amb_players.get("tv") as AudioStreamPlayer3D
+		var sh := amb_players.get("shower") as AudioStreamPlayer3D
+		print("AUDIOTEST ", scene,
+			" listener=", audio_listener.position,
+			" apt_music playing=", music_apt.playing, " db=", snappedf(music_apt.volume_db, 0.1),
+			" street playing=", music_street.playing, " db=", snappedf(music_street.volume_db, 0.1),
+			" restricted playing=", music_restricted.playing, " db=", snappedf(music_restricted.volume_db, 0.1),
+			" tv playing=", tv.playing, " db=", snappedf(tv.volume_db, 0.1),
+			" shower db=", snappedf(sh.volume_db, 0.1))
+		match scene:
+			"apt-opening":
+				if not music_apt.playing or music_apt.volume_db < -17.0: fails += 1
+				if not tv.playing or tv.volume_db < -20.0: fails += 1
+				if sh.volume_db < -16.0: fails += 1
+			"street":
+				if not music_street.playing or music_street.volume_db < -11.0: fails += 1
+			"underground":
+				if not music_restricted.playing or music_restricted.volume_db < -16.0: fails += 1
+			"apt-post":
+				if not music_restricted.playing or music_restricted.volume_db < -19.0: fails += 1
+	# 做爱逐拍触发：模拟洗手池10秒（spd~5.5帧/秒→约6.9周期）
+	sex_slap_idx = -999; sex_wet_idx = -999
+	sex_slap_count = 0; sex_wet_count = 0
+	woman_x = APT_X + OPEN_SINK_W; woman_z = -1.02
+	for i in 600:
+		_sex_beat((i / 60.0) * 5.5 / 8.0, 1.0)
+	print("AUDIOTEST sex-beats slap=", sex_slap_count, " wet=", sex_wet_count,
+		" slap_db=", (slap_players[0] as AudioStreamPlayer3D).volume_db,
+		" rain_playing=", rain_player.playing,
+		" room_playing=", room_player.playing)
+	if sex_slap_count < 6 or sex_wet_count < 6: fails += 1
+	# v16：候选1已接入逐拍触发，撞击约-10/吸附约-13dB不盖对话；
+	# 程序沙沙层已删不播放。慢镜头一拍验放慢变轻。
+	if sex_last_db < -12.0 or sex_last_db > -8.0: fails += 1
+	var wet_db := (wet_players[sex_alt % wet_players.size()] as AudioStreamPlayer3D).volume_db
+	if wet_db < -15.0 or wet_db > -11.0: fails += 1
+	sex_slap_idx = -999; sex_wet_idx = -999
+	_sex_beat(0.31, 0.65)  # 内射慢镜头强度
+	print("AUDIOTEST sex-slowmo db=", sex_last_db, " pitch=", snappedf(sex_last_pitch, 0.01))
+	if sex_last_db > -12.5 or sex_last_pitch > 0.8: fails += 1
+	if rain_player.playing or room_player.playing: fails += 1
+	# v15 枪声逐发同步：模拟扫射阶段时间轴，22发曳光=22枪口/呼啸，
+	# 弹着19 + 中弹3；电视受损立即停。
+	gun_fired.clear(); gun_pending.clear()
+	gun_shot_count = 0; gun_whiz_count = 0
+	gun_impact_count = 0; gun_hit_count = 0
+	woman_x = APT_X + P13_CHAIR_X + 0.10; woman_z = 1.95
+	var gt := 0.0
+	while gt < 3.4:
+		gt += 1.0 / 60.0
+		_update_tracers(gt)
+	print("AUDIOTEST gunfire shots=", gun_shot_count, " whiz=", gun_whiz_count,
+		" impacts=", gun_impact_count, " body_hits=", gun_hit_count)
+	if gun_shot_count != 22 or gun_whiz_count != 22 \
+			or gun_impact_count != 19 or gun_hit_count != 3:
+		fails += 1
+	apt_damaged = false
+	_apply_damage()
+	var tv_after := amb_players.get("tv") as AudioStreamPlayer3D
+	if tv_after and tv_after.playing:
+		fails += 1; print("FAIL tv rock not cut")
+	print("AUDIOTEST ", "PASS" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+func _run_openingtest() -> void:
+	var fails := 0
+	adult_version = true  # 即使误设, restart 应强制收敛单一路线
+	_restart_opening()
+	if adult_version: fails += 1; print("FAIL adult not forced off")
+	if opening_phase != 20: fails += 1; print("FAIL start phase=", opening_phase)
+	if version_btn and version_btn.visible: fails += 1; print("FAIL version btn visible")
+	var idx0 := open_line_idx
+	_handle_click(Vector2(100, 100)); _handle_click(Vector2(100, 100))
+	if open_line_idx != idx0 + 1:
+		fails += 1; print("FAIL click debounce idx=", open_line_idx)
+	_restart_opening()
+	if not dlg_auto: _toggle_auto()
+	var seen := {}
+	for i in 17000:
+		if not opening: break
+		seen[opening_phase] = true
+		_update_opening(1.0 / 30.0)
+		_set_state(i / 30.0)
+	for ph in [20, 11, 21, 22, 14, 15, 16]:
+		if not seen.has(ph): fails += 1; print("FAIL phase missing ", ph)
+	for ph in [0, 1, 2, 3, 10, 4, 5, 6, 7, 8, 12, 13]:
+		if seen.has(ph): fails += 1; print("FAIL deleted phase seen ", ph)
+	if opening or opening_phase != 17 or not story_dead or not hero_wounded:
+		fails += 1; print("FAIL end phase=", opening_phase, " dead=", story_dead)
+	if not apt_damaged or not damage_root.visible:
+		fails += 1; print("FAIL apartment damage not applied")
+	if absf(hero_x - (APT_X + P13_KNEEL_H)) > 0.05:
+		fails += 1; print("FAIL kneel hero x=", hero_x)
+	if absf(woman_x - (APT_X + P13_BODY_X)) > 0.05:
+		fails += 1; print("FAIL body woman x=", woman_x)
+	_click_p13_dot("corpse")
+	_nav_until_done()
+	if p13_armed != "corpse": fails += 1; print("FAIL corpse dot not armed x=", hero_x)
+	_click_p13_dot("corpse")
+	if not exam_active or open_lines.size() < 2: fails += 1; print("FAIL corpse exam not started")
+	while exam_active:
+		if _advance_open_line(): exam_active = false
+	if not clues_examined.has("corpse"): fails += 1; print("FAIL clue examined not marked")
+	var x0 := hero_x
+	_nav_to(APT_X + 14.0, 1)
+	for i in 30: _nav_step(1.0 / 30.0)
+	if absf(absf(hero_x - x0) - 1.55) > 0.25: fails += 1; print("FAIL wounded speed dx=", hero_x - x0)
+	print("OPENINGTEST ", "PASS single(eat12->terrace7->smoke8->hug9->shooting->drag->death8, no deleted phases, no version btn)" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+# ================= S1 环境音 + S2 音乐 =================
+# 发射器（AudioStreamPlayer3D，距离衰减+声像随主角位置）：
+# 中文为主：拉麵-21.3 market_cn_stall、煎餅-6.3 market_cn_dusk、
+#   配鎖/东段8.3 street_mandarin_crowd（弱）；炒锅 stall_wok 同两摊。
+# 意大利语为主：BAR-13.6 bar_it_ordering、RISTORANTE4.35 market_it_roma、
+#   ALIMENTARI12.9 market_it_roma(错时)、FRUTTA20.6 street_it_piazza。
+# 底声 city_traffic_bed 2D；公寓 roomtone+fridge(厨房3D)；
+# 露台 balcony_distant_bilingual 随露台位置渐强、室内弱、街道关。
+# 音乐：street_lights 进街延迟20s低音量-24dB、曲间沉默40s；
+# bar_noir_piano BAR 处3D声源；restricted_zone 仅地下低音量。
+# 对话/亲密戏：音乐再压-8dB、街声底-4dB。首次点击解锁。
+func _ensure_bus(n: String) -> void:
+	if AudioServer.get_bus_index(n) < 0:
+		var i := AudioServer.bus_count
+		AudioServer.add_bus(i)
+		AudioServer.set_bus_name(i, n)
+
+func _ogg(path: String, loop: bool) -> AudioStream:
+	var st: AudioStream = load(path)
+	if st is AudioStreamOggVorbis:
+		(st as AudioStreamOggVorbis).loop = loop
+	return st
+
+func _amb3d(key: String, file: String, pos: Vector3, vol: float,
+		unit := 7.0, maxd := 42.0) -> void:
+	var pl := AudioStreamPlayer3D.new()
+	pl.stream = _ogg("res://assets/audio/ambience/" + file, true)
+	pl.bus = "Ambience"
+	pl.position = pos
+	pl.volume_db = vol
+	pl.unit_size = unit
+	pl.max_distance = maxd
+	pl.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	add_child(pl)
+	amb_players[key] = pl
+
+func _amb2d(key: String, file: String, vol: float, bus := "Ambience") -> AudioStreamPlayer:
+	var pl := AudioStreamPlayer.new()
+	pl.stream = _ogg("res://assets/audio/ambience/" + file, true)
+	pl.bus = bus
+	pl.volume_db = vol
+	add_child(pl)
+	amb_players[key] = pl
+	return pl
+
+func _build_audio_s1s2() -> void:
+	for b in ["Ambience", "Music", "DiegeticMusic", "SFX", "Dialogue"]:
+		_ensure_bus(b)
+	# 中文区
+	_amb3d("cn_ramen", "market_cn_stall_loop.ogg", Vector3(-21.3, 1.4, -2.2), -9.0)
+	_amb3d("cn_jianbing", "market_cn_dusk_loop.ogg", Vector3(-6.3, 1.4, -2.2), -9.0)
+	_amb3d("cn_crowd", "street_mandarin_crowd_loop.ogg", Vector3(8.3, 1.4, -2.0), -18.0)
+	_amb3d("wok_ramen", "stall_wok_loop.ogg", Vector3(-21.3, 1.1, -2.2), -17.0, 3.5, 18.0)
+	_amb3d("wok_jianbing", "stall_wok_loop.ogg", Vector3(-6.3, 1.1, -2.2), -17.0, 3.5, 18.0)
+	# 意大利语区
+	_amb3d("it_bar", "bar_it_ordering_loop.ogg", Vector3(-13.6, 1.4, -3.4), -9.0)
+	_amb3d("it_risto", "market_it_roma_loop.ogg", Vector3(4.35, 1.4, -3.4), -10.0)
+	_amb3d("it_alim", "market_it_roma_loop.ogg", Vector3(12.9, 1.4, -3.4), -12.0)
+	_amb3d("it_frutta", "street_it_piazza_loop.ogg", Vector3(20.6, 1.4, -2.2), -10.0)
+	# 底声/室内/露台
+	_amb2d("traffic_bed", "city_traffic_bed_loop.ogg", -60.0)
+	_amb2d("balcony", "balcony_distant_bilingual_loop.ogg", -60.0)
+	_amb2d("roomtone", "apartment_roomtone_loop.ogg", -60.0)
+	_amb3d("fridge", "apartment_fridge_loop.ogg",
+		Vector3(APT_X + 4.1, 1.1, -1.1), -10.0, 2.2, 9.0)
+	# 淋浴水声：洗手池处空间声源（程序合成循环），开场 phase0 全音量
+	# 随顶动微起伏，phase1 关水衰减，穿衣期残滴渐弱后消失
+	_amb3d("shower", "bathroom_shower_loop.ogg",
+		Vector3(APT_X + 3.30, 1.05, -1.05), -60.0, 2.4, 13.0)
+	# 电视滑稽摇滚闷声：程序合成原创曲低通（gen_tv_rock.py，无版权），电视处空间声源
+	_amb3d("tv", "apartment_tv_loop.ogg",
+		Vector3(APT_X + 8.38, 0.70, -1.15), -60.0, 2.3, 12.0)
+	# 车辆经过（立体声已含方向，不再做声像）
+	veh_l2r = AudioStreamPlayer.new()
+	veh_l2r.stream = _ogg("res://assets/audio/ambience/vehicle_pass_left_to_right.ogg", false)
+	veh_l2r.bus = "Ambience"
+	add_child(veh_l2r)
+	veh_r2l = AudioStreamPlayer.new()
+	veh_r2l.stream = _ogg("res://assets/audio/ambience/vehicle_pass_right_to_left.ogg", false)
+	veh_r2l.bus = "Ambience"
+	add_child(veh_r2l)
+	# S2 音乐（低音量动态，不常驻满音量）
+	music_street = AudioStreamPlayer.new()
+	music_street.stream = _ogg("res://assets/audio/music/street_lights_at_night.ogg", false)
+	music_street.bus = "Music"
+	music_street.volume_db = -60.0
+	add_child(music_street)
+	music_restricted = AudioStreamPlayer.new()
+	music_restricted.stream = _ogg("res://assets/audio/music/restricted_zone_lawar.ogg", true)
+	music_restricted.bus = "Music"
+	music_restricted.volume_db = -60.0
+	add_child(music_restricted)
+	music_apt = AudioStreamPlayer.new()
+	music_apt.stream = _ogg("res://assets/audio/music/bar_noir_piano.ogg", true)
+	music_apt.bus = "Music"
+	music_apt.volume_db = -60.0
+	add_child(music_apt)
+	# 监听点跟主角：3D声源（电视/淋浴/街声/BAR钢琴）按主角距离衰减，
+	# 不再按远在z~20的相机（旧版电视max12/淋浴max13直接静音=BGM没声根因）
+	audio_listener = AudioListener3D.new()
+	add_child(audio_listener)
+	audio_listener.make_current()
+	# 做爱音效 v16：Hao选定候选1深闷肉感，gen_sex_v16.py 同参数拆
+	# 撞击/吸附两层各3变体逐拍触发（旧卡通拍打声已弃用）
+	for f in ["sex_deep_a.ogg", "sex_deep_b.ogg", "sex_deep_c.ogg"]:
+		var sp := AudioStreamPlayer3D.new()
+		sp.stream = _ogg("res://assets/audio/ambience/" + f, false)
+		sp.bus = "SFX"; sp.volume_db = -10.0
+		sp.unit_size = 2.5; sp.max_distance = 14.0
+		sp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		add_child(sp); slap_players.append(sp)
+	for f in ["sex_suck_a.ogg", "sex_suck_b.ogg", "sex_suck_c.ogg"]:
+		var wp := AudioStreamPlayer3D.new()
+		wp.stream = _ogg("res://assets/audio/ambience/" + f, false)
+		wp.bus = "SFX"; wp.volume_db = -13.0
+		wp.unit_size = 2.5; wp.max_distance = 14.0
+		wp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		add_child(wp); wet_players.append(wp)
+	# P1-3 合成音效（无版权）：碎玻璃/心跳耳鸣 + v15 逐发枪声池
+	# 枪口在对面楼顶（曳光起点），呼啸在弹道中段，弹着/中弹在落点，
+	# 全部3D空间声源随监听（主角）方位衰减；样本含楼宇回声尾。
+	for spec in [["gun_shot_a.ogg", muzzle_players, -3.0, 9.0],
+			["gun_shot_b.ogg", muzzle_players, -3.0, 9.0],
+			["gun_shot_c.ogg", muzzle_players, -3.0, 9.0],
+			["gun_shot_a.ogg", muzzle_players, -3.0, 9.0],
+			["gun_shot_b.ogg", muzzle_players, -3.0, 9.0],
+			["gun_shot_c.ogg", muzzle_players, -3.0, 9.0],
+			["bullet_whiz_a.ogg", whiz_players, -8.0, 4.0],
+			["bullet_whiz_b.ogg", whiz_players, -8.0, 4.0],
+			["bullet_whiz_a.ogg", whiz_players, -8.0, 4.0],
+			["bullet_whiz_b.ogg", whiz_players, -8.0, 4.0],
+			["impact_wall_a.ogg", impact_players, -7.0, 5.0],
+			["impact_wall_b.ogg", impact_players, -7.0, 5.0],
+			["impact_glass_a.ogg", impact_players, -9.0, 5.0],
+			["impact_glass_b.ogg", impact_players, -9.0, 5.0],
+			["impact_wall_a.ogg", impact_players, -7.0, 5.0],
+			["impact_wall_b.ogg", impact_players, -7.0, 5.0],
+			["body_hit_a.ogg", hit_players, -5.0, 3.5],
+			["body_hit_b.ogg", hit_players, -5.0, 3.5],
+			["body_hit_c.ogg", hit_players, -5.0, 3.5]]:
+		var gp := AudioStreamPlayer3D.new()
+		gp.stream = _ogg("res://assets/audio/ambience/" + String(spec[0]), false)
+		gp.bus = "SFX"; gp.volume_db = float(spec[2])
+		gp.unit_size = float(spec[3]); gp.max_distance = 60.0
+		gp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		add_child(gp)
+		(spec[1] as Array).append(gp)
+	gun_player = AudioStreamPlayer.new()
+	gun_player.stream = _ogg("res://assets/audio/ambience/p13_gunfire.ogg", false)
+	gun_player.bus = "SFX"; gun_player.volume_db = -4.0
+	add_child(gun_player)
+	glass_player = AudioStreamPlayer.new()
+	glass_player.stream = _ogg("res://assets/audio/ambience/p13_glass.ogg", false)
+	glass_player.bus = "SFX"; glass_player.volume_db = -9.0
+	add_child(glass_player)
+	heart_player = AudioStreamPlayer.new()
+	heart_player.stream = _ogg("res://assets/audio/ambience/p13_heartbeat.ogg", false)
+	heart_player.bus = "SFX"; heart_player.volume_db = -13.0
+	add_child(heart_player)
+	_amb3d("bar_piano", "../music/bar_noir_piano.ogg", Vector3(-13.6, 1.5, -3.8), -6.0, 5.0, 26.0)
+	(amb_players["bar_piano"] as AudioStreamPlayer3D).bus = "DiegeticMusic"
+	if caption_label:
+		caption_label.text = "点击任意处开始 · 声音开启"
+
+func _unlock_audio() -> void:
+	if audio_unlocked:
+		return
+	audio_unlocked = true
+	var offs := {"cn_ramen": 13.0, "cn_jianbing": 29.0, "cn_crowd": 7.0,
+		"it_bar": 19.0, "it_risto": 41.0, "it_alim": 63.0, "it_frutta": 11.0,
+		"wok_ramen": 3.0, "wok_jianbing": 9.0, "fridge": 17.0,
+		"bar_piano": 23.0}
+	for k in amb_players:
+		var pl: Node = amb_players[k]
+		if pl is AudioStreamPlayer3D:
+			(pl as AudioStreamPlayer3D).play(float(offs.get(k, 0.0)))
+		elif pl is AudioStreamPlayer:
+			(pl as AudioStreamPlayer).play(float(offs.get(k, 0.0)))
+	if caption_label:
+		caption_label.text = "NIGHTINGALE · 点击移动 · 靠近物件白点涟漪，点物件互动 · 双指放大"
+	print("AUDIO UNLOCKED")
+
+func _fade_db(pl: Node, target: float, delta: float) -> void:
+	if pl == null:
+		return
+	var cur: float = pl.get("volume_db")
+	pl.set("volume_db", lerpf(cur, target, clampf(delta * 1.6, 0.0, 1.0)))
+
+func _sex_beat(cycle: float, intensity: float) -> void:
+	# v16候选1深闷肉感逐拍同步：每周期0.3最深处撞击、0.8抽出吸附。
+	# cycle由各段帧速算出（洗手池/餐桌/露台女上节奏随对话加快），
+	# 慢镜头intensity0.65自动放慢(pitch0.72)变轻(-3.5dB)；穿衣后
+	# 不再调用即停。音量撞击-10/吸附-13dB不盖对话与氛围乐。
+	var vol_k := (intensity - 1.0) * 10.0
+	var pitch_k := 0.72 if intensity < 0.8 else 0.98 + intensity * 0.02
+	var si := int(floor(cycle - 0.3))
+	if si != sex_slap_idx:
+		sex_slap_idx = si
+		if si >= 0 and not slap_players.is_empty():
+			sex_alt += 1
+			var sp := slap_players[sex_alt % slap_players.size()] as AudioStreamPlayer3D
+			sp.position = Vector3(woman_x, 0.85, woman_z)
+			sp.volume_db = -10.0 + vol_k
+			sp.pitch_scale = pitch_k * (0.97 + float(sex_alt % 3) * 0.03)
+			sex_last_db = sp.volume_db
+			sex_last_pitch = sp.pitch_scale
+			if audio_unlocked or openingdemo:
+				sp.play()
+			sex_slap_count += 1
+	var wi := int(floor(cycle - 0.8))
+	if wi != sex_wet_idx:
+		sex_wet_idx = wi
+		if wi >= 0 and not wet_players.is_empty():
+			var wp := wet_players[sex_alt % wet_players.size()] as AudioStreamPlayer3D
+			wp.position = Vector3(woman_x, 0.85, woman_z)
+			wp.volume_db = -13.0 + vol_k
+			wp.pitch_scale = pitch_k * (0.97 + float(sex_alt % 3) * 0.03)
+			if audio_unlocked or openingdemo:
+				wp.play()
+			sex_wet_count += 1
+
+func _update_audio_mix(delta: float) -> void:
+	if audio_listener:
+		var hz := hero_custom_z if hero_custom_z > -100.0 else _hero_z()
+		audio_listener.position = Vector3(hero_x, hero_floor + 1.35, hz)
+	if not audio_unlocked or amb_players.is_empty():
+		return
+	var duck := 1.0 if (opening or (dlg_panel and dlg_panel.visible)) else 0.0
+	var in_apt := hero_level == 3
+	var lx := hero_x - APT_X
+	var terrace_k := clampf((lx - 12.2) / 2.6, 0.0, 1.0) if in_apt else 0.0
+	# 淋浴水声空间感：卫生间内最响，离池越远越弱；关水后衰减消失
+	var shower_target := -60.0
+	if opening and opening_phase == 0:
+		var dist_sink := absf(hero_x - (APT_X + OPEN_SINK_H))
+		shower_target = -13.0 - dist_sink * 2.0  # v15 去周期起伏，防断续感
+	elif opening and opening_phase == 1:
+		shower_target = -34.0  # 已关水，只剩残滴
+	elif opening and opening_phase == 5:
+		shower_target = -46.0  # 穿衣期渐弱；餐桌段水声停
+	_fade_db(amb_players.get("shower"), shower_target, delta)
+	# 电视摇滚：源均值-10.6dB；监听跟主角后沙发近处可闻、卫生间远处
+	# 弱背景，对话压-4不消失；露台-30，外出/打坏关
+	var tv_target := -60.0
+	if apt_damaged:
+		tv_target = -60.0  # 电视被打坏，摇滚戛然而止（_apply_damage已停）
+		var tv_now := amb_players.get("tv") as AudioStreamPlayer3D
+		if tv_now and tv_now.playing:
+			tv_now.stop()
+	elif in_apt and terrace_k < 0.5:
+		tv_target = -15.0 - duck * 3.0
+	elif in_apt:
+		tv_target = -30.0
+	_fade_db(amb_players.get("tv"), tv_target, delta)
+	# 城市底声：街道-17 / 地下-27 / 公寓室内-36 / 露台-24，对话压-4
+	var bed := -20.0  # v15 城市底声压低，不与人声叠成沙沙
+	if hero_level == 2:
+		bed = -27.0
+	elif in_apt:
+		bed = lerpf(-36.0, -24.0, terrace_k)
+	_fade_db(amb_players.get("traffic_bed"), bed - duck * 4.0, delta)
+	# 露台远街中意声：室内-38 → 露台-19；街道/地下关
+	_fade_db(amb_players.get("balcony"),
+		(lerpf(-38.0, -19.0, terrace_k) if in_apt else -60.0) - duck * 3.0, delta)
+	# 室内底噪：公寓-21（露台略弱），其余关
+	_fade_db(amb_players.get("roomtone"),
+		(lerpf(-21.0, -27.0, terrace_k) if in_apt else -60.0), delta)
+	# 公寓氛围乐（bar钢琴，源均值-24dB）：开场首次点击后即低音量可闻，
+	# 对话压-5不消失；露台更弱；突袭后让位压迫曲
+	if in_apt and not story_dead and opening_phase < 14:
+		if not music_apt.playing:
+			music_apt.play(23.0)
+		_fade_db(music_apt, lerpf(-11.0, -17.0, terrace_k) - duck * 4.0, delta)
+	else:
+		_fade_db(music_apt, -60.0, delta)
+	# 街头音乐（源均值-32.5dB很轻）：进街3s起、-7dB、对话压-5、曲间15s
+	# 旧版延迟20s/-25dB/沉默40s叠加源音量=实际-57dB，等于没音乐
+	if hero_level == 0 and not opening and not battle_active:
+		if not music_street.playing:
+			street_music_wait -= delta
+			if street_music_wait <= 0.0:
+				music_street.play()
+				street_music_wait = 15.0
+		_fade_db(music_street, -6.0 - duck * 4.0, delta)
+	else:
+		_fade_db(music_street, -60.0, delta)
+		if hero_level != 0:
+			street_music_wait = 3.0
+	# 压迫音乐（源均值-22dB）：地下-13；P1-3突袭后公寓-16，对话压-5
+	if hero_level == 2 or (in_apt and (story_dead or opening_phase >= 14)):
+		if not music_restricted.playing:
+			music_restricted.play()
+		_fade_db(music_restricted, (-11.0 if hero_level == 2 else -14.0)
+			- duck * 4.0, delta)
+	else:
+		_fade_db(music_restricted, -60.0, delta)
+
+# ================= P1-4 调查与生存 =================
+func _hero_speed() -> float:
+	var sp := 2.3
+	if hero_wounded:
+		sp = 1.85 if p14_bandaged else 1.55  # 包扎后快一点，肋骨仍疼
+		if p14_clock < p14_pain_until:
+			sp = 2.05  # 止痛药压住肋骨痛
+	if p14_hunger < 20.0 or p14_fatigue > 82.0:
+		sp -= 0.25  # 饿/累真实拖慢
+	return sp
+
+func _p14_clock_text() -> String:
+	return "%02d:%02d" % [(p14_clock / 60) % 24, p14_clock % 60]
+
+func _p14_search_count() -> int:
+	var n := 0
+	for id in ["bag", "drawer", "medcab", "fridge", "wardrobe"]:
+		if clues_examined.has(id):
+			n += 1
+	return n
+
+func _p14_objective() -> String:
+	match p14_stage:
+		0:
+			return "目标：搜查公寓（橙色涟漪点 %d/5，先看信物）" % _p14_search_count()
+		1:
+			if not p14_bandaged:
+				return "目标：包扎肩伤（背包里用绷带）"
+			if p14_hunger < 45.0 and not p14_ate:
+				return "目标：吃点东西（冰箱食材→灶台烹饪→餐桌进食），再打电话"
+			return "目标：用书桌旁手机联系阿May（橙色涟漪点）"
+		2:
+			return "目标：出门去西边 BAR（x≈-13.6）见阿May"
+		3:
+			return "目标：准备物资 %d/2（診所/杂货/修理，进门廊再点白点交易）" % mini(p14_purchases, 2)
+		4:
+			if not corpse_handled:
+				return "目标：回公寓处理映月遗体（点尸体橙色涟漪点），再躺床休息"
+			return "目标：回公寓（A楼入口），躺床休息存档"
+		_:
+			if not corpse_handled:
+				return "目标：处理映月遗体（回公寓点尸体橙色涟漪点），不能一直留着"
+			return "P1-4 完成：线索指向废弃办公楼（P2-2）。自由活动，右上读档/背包存档" if battle_done else "目标：去东街（x≈18.6）——落单清道夫在盯梢，先解决他"
+
+func _p14_refresh_stage() -> void:
+	if p14_stage == 0 and clues_examined.has("token") and _p14_search_count() >= 3:
+		p14_stage = 1
+	if p14_stage == 3 and p14_purchases >= 2:
+		p14_stage = 4
+	_update_p14_hud()
+
+func _update_p14_hud() -> void:
+	if not status_label:
+		return
+	var show := story_dead and not pano and not battle_active
+	status_label.visible = show
+	objective_label.visible = show
+	bag_btn.visible = show
+	_refresh_load_btn()
+	if not show:
+		return
+	var wound := "肩伤已包扎" if p14_bandaged else "肩伤流血"
+	if hero_wounded:
+		wound += "·肋骨挫伤"
+	status_label.text = "%s  生命%d  饱腹%d  疲倦%d  €%d%s  %s" % [
+		_p14_clock_text(), int(p14_hp), int(p14_hunger), int(p14_fatigue),
+		p14_money, ("  欠阿May€%d" % may_debt) if may_debt > 0 else "", wound]
+	objective_label.text = _p14_objective()
+	if may_spr:
+		var may_show := p14_called and not p14_done
+		may_spr.visible = may_show and hero_level == 0
+		may_blob.visible = may_spr.visible
+
+func _p14_tick(delta: float) -> void:
+	if not story_dead or p14_done:
+		return
+	p14_clock_acc += delta
+	if p14_clock_acc >= 2.0:  # 2秒=1游戏分钟
+		p14_clock_acc -= 2.0
+		p14_clock += 1
+		if p14_clock % 6 == 0:
+			p14_hunger = maxf(p14_hunger - 1.0, 0.0)
+		if p14_clock % 8 == 0:
+			p14_fatigue = minf(p14_fatigue + 1.0, 100.0)
+		if hero_wounded and not p14_bandaged and p14_clock % 10 == 0:
+			p14_hp = maxf(p14_hp - 1.0, 35.0)  # 流血掉血，下限保命
+		_update_p14_hud()
+
+func _p14_say(lines: Array, choice := "") -> void:
+	exam_active = true
+	pending_choice = choice
+	_start_open_lines(lines)
+	if skip_btn:
+		skip_btn.visible = true
+
+func _show_choices() -> void:
+	for c in choice_box.get_children():
+		c.queue_free()
+	var opts: Array = []
+	match pending_choice:
+		"call":
+			opts = [["直说：映月死了，有人冲我开枪", "call_honest"],
+				["只说：我这边出事了，需要你帮忙", "call_vague"],
+				["先问：你见过环形徽记的黑牌吗", "call_badge"]]
+		"meet":
+			opts = [["把信物给她看", "meet_show"],
+				["只描述徽记，不拿出来", "meet_hide"]]
+		"corpse":
+			opts = [["打给阿May，让她找收尸人（€70，不够可欠账）", "corpse_may"],
+				["自己用床单裹好，拖去露台储物柜藏匿（耗体力）", "corpse_self"],
+				["先放着，等会儿再说", "corpse_later"]]
+		"blood":
+			opts = [["清理血迹（拖行血痕+血泊，耗时间体力）", "blood_clean"],
+				["先不管血迹", "blood_later"]]
+		_:
+			pending_choice = ""
+			return
+	for o in opts:
+		var b := Button.new()
+		b.text = o[0]
+		b.custom_minimum_size = Vector2(356, 30)
+		b.add_theme_font_size_override("font_size", 13)
+		var id := String(o[1])
+		b.pressed.connect(func() -> void: _choice_picked(id))
+		choice_box.add_child(b)
+	choice_panel.visible = true
+
+func _choice_picked(id: String) -> void:
+	choice_panel.visible = false
+	pending_choice = ""
+	match id:
+		"call_honest":
+			p14_attitude += 2
+			_p14_say([["阿May", "……你别挂。映月那丫头上周还来我这喝酒，"
+				+ "还跟我打听你最近跟谁睡。"],
+				["阿May", "听着，今晚别在家里待。来 BAR，我后门给你留着，"
+				+ "跟以前一样，只给你一个人留。"],
+				["阿May", "路上贴墙走。到了敲三下玻璃，我亲自给你开门。"
+				+ "你要是敢死在半路，我做鬼都不放过你。"]])
+			_finish_call()
+		"call_vague":
+			p14_attitude += 0
+			_p14_say([["阿May", "出事了？你每次出事都这个语气，跟完事翻脸一个德行。"],
+				["阿May", "行，来 BAR 说。别带尾巴，带了我就装不认识你——"
+				+ "装得再像，我也认得出你。"]])
+			_finish_call()
+		"call_badge":
+			p14_attitude -= 1
+			_p14_say([["阿May", "……你从哪听的这个？电话里别说这个，乖，听我的。"],
+				["阿May", "来 BAR。现在。别把那东西给任何人看，包括我——"
+				+ "到了我怀里再说。"]])
+			_finish_call()
+		"meet_show":
+			p14_attitude += 1
+			_meet_may_lines(true)
+		"meet_hide":
+			_meet_may_lines(false)
+		"corpse_may":
+			_corpse_via_may()
+		"corpse_self":
+			_corpse_self()
+		"corpse_later":
+			_p14_say([["Hao", "……先放着。但睡之前必须处理，天亮之前也必须。"],
+				["Hao", "她不能一直躺在我家地板上。"]])
+		"blood_clean":
+			_clean_blood()
+		"blood_later":
+			_p14_say([["Hao", "血先留着。弹孔都在墙上，擦了也擦不干净今晚。"]])
+
+func _corpse_interact() -> void:
+	if not corpse_handled:
+		_p14_say([["Hao", "映月……再躺下去，邻居先闻见，警察后闻见。"],
+			["Hao", "两条路：阿May认识收尸的人，要钱；或者我自己把她藏起来，要命。"]],
+			"corpse")
+	elif not blood_cleaned:
+		_p14_say([["Hao", "人带走了，血还在。拖行的一路，从露台到卧室。"],
+			["Hao", "擦不擦？擦了，屋里能像没死过人。"]], "blood")
+	else:
+		_p14_say([["Hao", "地板干净了。干净得像她从没来过。"],
+			["Hao", "……我记得。她来过。"]])
+
+func _apply_corpse_state() -> void:
+	for d in blood_decals:
+		(d as MeshInstance3D).visible = not blood_cleaned
+	_apply_level_visibility()
+	_update_p14_hud()
+
+func _corpse_via_may() -> void:
+	var cost := 70
+	var pay := mini(p14_money, cost)
+	p14_money -= pay
+	may_debt += cost - pay
+	p14_attitude += 1  # 她肯为他沾这种事
+	_start_action("phone", 2.0, func() -> void:
+		_start_action("search", 4.0, func() -> void:
+			corpse_handled = true
+			corpse_method = "may"
+			p14_clock += 55
+			p14_fatigue = minf(p14_fatigue + 6.0, 100.0)
+			_apply_corpse_state()
+			var debt_line := "钱我先替你垫，欠我的，拿你这个人慢慢还。" \
+				if may_debt > 0 else "钱收了，人我带走，你什么都没看见。"
+			_p14_say([["阿May", "人已经从后楼梯带走了，不登记、不问名字，"
+				+ "天亮前她会躺在没人查得到的地方。"],
+				["阿May", debt_line + "你给我活着回来，听见没？"
+				+ "你要是出事，我守着这间酒吧给谁看。"],
+				["Hao", "……谢了。这笔账，我记着。"],
+				["Hao", "地板上还有血。擦不擦，再点那块地方想。"]])
+			_p14_save()))
+
+func _corpse_self() -> void:
+	_start_action("corpse_self", 6.0, func() -> void:
+		corpse_handled = true
+		corpse_method = "self"
+		p14_clock += 80
+		p14_fatigue = minf(p14_fatigue + 24.0, 100.0)
+		p14_hp = maxf(p14_hp - 6.0, 20.0)
+		p14_hunger = maxf(p14_hunger - 8.0, 0.0)
+		_apply_corpse_state()
+		_p14_say([["Hao", "床单裹紧，拖进露台储物柜，锁上。肋骨疼得眼前发黑。"],
+			["Hao", "对不起，映月。先委屈你在这儿，等我查清是谁干的，"
+			+ "再风风光光送你走。"],
+			["Hao", "血痕还在。擦不擦，再点那块地方想。"]])
+		_p14_save())
+
+func _clean_blood() -> void:
+	_start_action("search", 4.0, func() -> void:
+		blood_cleaned = true
+		p14_clock += 30
+		p14_fatigue = minf(p14_fatigue + 8.0, 100.0)
+		_apply_corpse_state()
+		_p14_say([["Hao", "漂白水、旧毛巾、一遍一遍擦。血泊淡了，拖痕没了。"],
+			["Hao", "屋里只剩弹孔和碎玻璃。像一场没死人的枪战。"]])
+		_p14_save())
+
+func _finish_call() -> void:
+	p14_called = true
+	if p14_stage < 2:
+		p14_stage = 2
+	_p14_save()
+	_update_p14_hud()
+
+func _start_call() -> void:
+	if p14_called:
+		_p14_say([["Hao", "阿May在 BAR 等我。别在家里耗了。"]])
+		return
+	if p14_stage < 1:
+		_p14_say([["Hao", "先搜查、先处理伤。脑子乱的时候打电话，只会说错话。"]])
+		return
+	if not p14_bandaged:
+		_p14_say([["Hao", "肩膀还在流血。先包扎，再打电话。"]])
+		return
+	_start_action("phone", 1.2, func() -> void:
+		_p14_say([["Hao", "阿May，是我。别问我在哪，先听我说。"],
+			["阿May", "凌晨这个点打来……想我了？说吧，我听着呢。"]], "call"))
+
+func _meet_may_lines(showed: bool) -> void:
+	var lines: Array = []
+	if showed:
+		lines.append(["阿May", "……环形徽记，中间一道竖线。我见过。在送货的人身上。"])
+		lines.append(["阿May", "他们给东边那栋封了三年的办公楼送东西，半夜，地下车库侧门。"])
+	else:
+		lines.append(["阿May", "不拿出来也行，描述够了。那徽记我见过——送货的人戴的。"])
+		lines.append(["阿May", "东边封了三年的办公楼，半夜有人从地下车库侧门进出。"])
+	lines.append(["Hao", "办公楼。映月死前让我别给任何人看这牌子。"])
+	lines.append(["阿May", "那她就是知道自己惹上什么了。你今晚别去，听见没？别让我再守一夜空床等你消息。"])
+	lines.append(["阿May", "先把伤养好、肚子填饱、手里有家伙。診所、杂货、修理都在这条街。"])
+	lines.append(["阿May", "准备好了回家睡一觉。睡不着就来我这，天亮之前，我替你盯着街口，也盯着你。"])
+	_p14_say(lines, "")
+	p14_met_may = true
+	if p14_stage < 3:
+		p14_stage = 3
+	_p14_save()
+	_update_p14_hud()
+
+# ---- 动作演出：走近-进入-持续-结束复位，不弹菜单冒充 ----
+var _act_done: Callable
+var act_from_x := 0.0
+func _start_action(kind: String, dur: float, done: Callable) -> void:
+	act_kind = kind
+	act_t = 0.0
+	act_dur = dur
+	act_from_x = hero_x
+	_act_done = done
+	_cancel_nav()
+
+func _update_action(delta: float) -> void:
+	if act_kind == "":
+		return
+	act_t += delta
+	var fr := int(act_t * 3.0) % 4
+	match act_kind:
+		"bandage": hero_custom = "hero-bandage-%d" % fr
+		"cook":
+			hero_custom = "hero-cook-%d" % fr
+			hero_x = APT_X + 5.35; hero_dir = 1; hero_custom_z = -0.15
+		"eat":
+			hero_custom = "hero-eat2-%d" % fr
+			hero_x = APT_X + 5.53; hero_dir = 1; hero_custom_z = -0.10
+		"smoke":
+			hero_custom = "hero-smoke-%d" % fr
+			hero_x = APT_X + 16.55; hero_dir = 1; hero_custom_z = 2.55
+		"phone":
+			hero_custom = "hero-phone-%d" % fr
+			hero_x = APT_X + 9.05; hero_dir = 1; hero_custom_z = -0.35
+		"search": hero_custom = "hero-search-%d" % fr
+		"shower":
+			hero_custom = "hero-search-%d" % fr
+			hero_x = APT_X + 2.59; hero_dir = 1; hero_custom_z = -0.67
+			shower_water.position = Vector3(APT_X + 2.59, 2.05, -0.67)
+			shower_water.emitting = true
+		"toilet":
+			hero_custom = "hero-sitface-%d" % (fr % 2)
+			hero_x = APT_X + 2.72; hero_dir = 1; hero_custom_z = -1.28
+			hero_custom_y = -0.10
+		"tv":
+			hero_custom = "hero-sitface-%d" % (fr % 2)
+			hero_x = APT_X + 7.50; hero_dir = 1; hero_custom_z = -1.02
+		"lamp":
+			hero_custom = "hero-search-%d" % fr
+			hero_x = APT_X + 11.95; hero_dir = 1; hero_custom_z = -0.55
+		"sleep":
+			# v25 躺床可见：旧 y=-0.42 把睡帧沉到床下看不见。
+			# 帧内容在下半部（头+被子），按床面 y0.58/枕头西端对齐：
+			# 头落枕头、被子盖身、脚到床尾，z 在床面前半不被床沿全挡
+			hero_custom = "hero-sleep-%d" % fr
+			hero_x = APT_X + 11.29
+			hero_dir = 1
+			hero_custom_z = -1.08
+			hero_custom_y = 0.13
+		"sofa":
+			# 坐沙发座面朝东看电视(旧版站位7.45朝西坐在扶手上)
+			hero_custom = "hero-sitface-%d" % (fr % 2)
+			hero_x = APT_X + 7.50; hero_dir = 1; hero_custom_z = -1.02
+		"corpse_self":
+			hero_custom = "hero-drag-%d" % fr
+			var k := clampf(act_t / act_dur, 0.0, 1.0)
+			var e := k * k * (3.0 - 2.0 * k)
+			hero_x = lerpf(act_from_x, APT_X + 15.15, e)
+			hero_dir = -1  # 抓腋下倒退拖行: 面朝她(西)向东退
+			woman_frame = "woman-drag-%d" % fr
+			woman_x = hero_x + 0.98
+			woman_z = lerpf(0.72, 2.30, e)
+			hero_custom_z = lerpf(0.9, 2.30, e)
+	if act_t >= act_dur:
+		var cb := _act_done
+		act_kind = ""
+		hero_custom = ""
+		hero_custom_z = -999.0
+		hero_custom_y = 0.0
+		shower_water.emitting = false
+		if cb.is_valid():
+			cb.call()
+
+func _apt_action(i: int) -> void:
+	# 16白点第二段：真实动作+状态后果（P1-4第二批）
+	if _apt_dot_done(i):
+		return  # v24 处理完不可再触发
+	if i == 0:
+		_try_interact()
+		return
+	if not story_dead:
+		hero_dir = int(apt_dots[i]["face"])
+		armed_apt = i
+		return
+	match i:
+		0:
+			_try_interact()  # 出门
+		1, 12:
+			_start_action("search", 2.2, func() -> void:
+				_p14_say([["Hao", "换件干净外套。血衣穿出去太扎眼。"]]))
+		2:
+			_start_action("shower", 3.0, func() -> void:
+				p14_fatigue = maxf(p14_fatigue - 8.0, 0.0)
+				_p14_say([["Hao", "热水冲过伤口，疼得清醒。至少血污洗掉了。"]])
+				_update_p14_hud())
+		3:
+			_start_action("toilet", 3.0, func() -> void:
+				_p14_say([["Hao", "……肋骨疼得坐不直。算了，忍着。"]]))
+		4:
+			_start_action("search", 2.0, func() -> void:
+				_p14_say([["Hao", "镜子里的人像刚从坟里爬出来。洗把脸。"]]))
+		5:
+			if not clues_examined.has("fridge"):
+				_click_p13_dot("fridge"); _click_p13_dot("fridge")
+			else:
+				_p14_say([["Hao", "冰箱空了。剩下的得去 ALIMENTARI 买。"]])
+		6:
+			_start_action("search", 2.0, func() -> void:
+				_p14_say([["Hao", "水槽里还有她用过的杯子。……先不管。"]]))
+		7:
+			if int(p14_inv["raw_food"]) > 0:
+				_start_action("cook", 4.0, func() -> void:
+					p14_inv["raw_food"] = int(p14_inv["raw_food"]) - 1
+					p14_inv["meal"] = int(p14_inv["meal"]) + 1
+					p14_clock += 15
+					_p14_say([["Hao", "剩意面加热，撒点辣椒。能吃就行。去餐桌吃。"]])
+					_update_p14_hud())
+			else:
+				_p14_say([["Hao", "没食材。冰箱里找找，或者去杂货店买。"]])
+		8:
+			if int(p14_inv["meal"]) > 0 or int(p14_inv["snack"]) > 0:
+				var is_meal := int(p14_inv["meal"]) > 0
+				_start_action("eat", 4.0, func() -> void:
+					if is_meal:
+						p14_inv["meal"] = int(p14_inv["meal"]) - 1
+						p14_hunger = minf(p14_hunger + 45.0, 100.0)
+					else:
+						p14_inv["snack"] = int(p14_inv["snack"]) - 1
+						p14_hunger = minf(p14_hunger + 25.0, 100.0)
+					p14_hp = minf(p14_hp + 4.0, 100.0)
+					p14_ate = true
+					p14_clock += 12
+					_p14_say([["Hao", "胃里有东西了，手不抖了。活人先吃饭，再报仇。"]])
+					_p14_refresh_stage(); _p14_save())
+			else:
+				_p14_say([["Hao", "桌上什么都没有。先弄吃的。"]])
+		9:
+			_start_action("sofa", 3.5, func() -> void:
+				p14_fatigue = maxf(p14_fatigue - 12.0, 0.0)
+				p14_rested = true
+				_p14_say([["Hao", "沙发上还有她的血。……坐一会儿，就一会儿。"]])
+				_update_p14_hud())
+		10:
+			_start_action("tv", 3.0, func() -> void:
+				_p14_say([["Hao", "电视碎了。摇滚乐没了，屋里只剩冰箱嗡嗡响。"]]))
+		11:
+			_start_call()
+		13:
+			if not corpse_handled:
+				_p14_say([["Hao", "睡不着。映月还躺在卧室地板上。"],
+					["Hao", "先处理她——点尸体橙色涟漪点，找阿May收尸，或自己藏匿。"]])
+				return
+			_start_action("sleep", 5.0, func() -> void:
+				p14_clock += 180
+				p14_fatigue = 8.0
+				p14_hunger = maxf(p14_hunger - 15.0, 0.0)
+				p14_hp = minf(p14_hp + 10.0, 100.0)
+				p14_rested = true
+				if p14_stage >= 4 and not p14_done:
+					p14_done = true
+					p14_stage = 5
+					_p14_say([["Hao", "睡了三个小时。伤口结痂，肋骨还是疼，但能动了。"],
+						["Hao", "东边办公楼，地下车库侧门。映月，我会查清楚。"],
+						["Hao", "（P1-4 完成。存档已保存，下一阶段 P2-1 战斗原型。）"]])
+				else:
+					_p14_say([["Hao", "眯了一会儿。不能睡死，还有事没查清。"]])
+				_p14_save(); _update_p14_hud())
+		14:
+			_start_action("lamp", 2.0, func() -> void:
+				_p14_say([["Hao", "床头灯开着。以前她怕黑，现在不用了。"]]))
+		15:
+			_start_action("smoke", 4.0, func() -> void:
+				p14_fatigue = maxf(p14_fatigue - 5.0, 0.0)
+				_p14_say([["Hao", "露台的风还是冷。对面楼顶黑着，像什么都没发生。"],
+					["Hao", "我记得每一发子弹的方向。你们等着。"]])
+				_update_p14_hud())
+
+# ---- 背包 ----
+func _toggle_bag() -> void:
+	bag_panel.visible = not bag_panel.visible
+	if bag_panel.visible:
+		_refresh_bag()
+
+func _bag_btn(text: String, cb: Callable) -> void:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(228, 26)
+	b.add_theme_font_size_override("font_size", 12)
+	b.pressed.connect(cb)
+	bag_box.add_child(b)
+
+func _refresh_bag() -> void:
+	for c in bag_box.get_children():
+		c.queue_free()
+	var title := Label.new()
+	title.text = "背包  €%d" % p14_money
+	title.add_theme_font_size_override("font_size", 14)
+	bag_box.add_child(title)
+	var names := {"bandage": "绷带", "painkiller": "止痛药", "raw_food": "生食材",
+		"meal": "热饭", "drink": "饮料", "snack": "零食", "knife": "廉价短刀",
+		"tool": "多用工具", "token": "黑色信物牌", "shells": "弹壳"}
+	for k in names:
+		var n := int(p14_inv.get(k, 0))
+		if n <= 0:
+			continue
+		var key := String(k)
+		if key in ["bandage", "painkiller", "meal", "drink", "snack"]:
+			_bag_btn("%s x%d（使用）" % [names[k], n], func() -> void: _use_item(key))
+		else:
+			var l := Label.new()
+			l.text = "%s x%d" % [names[k], n]
+			l.add_theme_font_size_override("font_size", 12)
+			bag_box.add_child(l)
+	var save_info := Label.new()
+	save_info.text = _save_info_text()
+	save_info.add_theme_font_size_override("font_size", 11)
+	save_info.add_theme_color_override("font_color", Color(1.0, 0.85, 0.55))
+	bag_box.add_child(save_info)
+	_bag_btn("保存进度", func() -> void:
+		_p14_save()
+		_refresh_bag()
+		_p14_say([["Hao", "记下了。今晚的事，一件都不能忘。"]]))
+	_bag_btn("读取存档", func() -> void: _load_from_button())
+	_bag_btn("重开（清除存档）", func() -> void:
+		DirAccess.remove_absolute("user://nightingale_p14.cfg")
+		get_tree().reload_current_scene())
+	_bag_btn("关闭", func() -> void: bag_panel.visible = false)
+
+func _use_item(key: String) -> void:
+	if int(p14_inv.get(key, 0)) <= 0:
+		return
+	bag_panel.visible = false
+	match key:
+		"bandage":
+			if p14_bandaged:
+				_p14_say([["Hao", "已经包好了。绷带留着，下次受伤再用。"]])
+				return
+			_start_action("bandage", 4.0, func() -> void:
+				p14_inv["bandage"] = int(p14_inv["bandage"]) - 1
+				p14_bandaged = true
+				p14_hp = minf(p14_hp + 8.0, 100.0)
+				p14_clock += 10
+				_p14_say([["Hao", "咬着牙缠紧。血止住了，肩膀还能动。"],
+					["Hao", "肋骨还是疼，但至少不会失血晕过去。"]])
+				_p14_refresh_stage(); _p14_save())
+		"painkiller":
+			p14_inv["painkiller"] = int(p14_inv["painkiller"]) - 1
+			p14_pain_until = p14_clock + 120
+			_p14_say([["Hao", "止痛药下肚。肋骨的疼退到背景里了。"]])
+			_update_p14_hud(); _p14_save()
+		"meal", "snack":
+			_p14_say([["Hao", "去餐桌坐下吃。站着扒拉不像活人。"]])
+		"drink":
+			p14_inv["drink"] = int(p14_inv["drink"]) - 1
+			p14_hunger = minf(p14_hunger + 8.0, 100.0)
+			p14_fatigue = maxf(p14_fatigue - 6.0, 0.0)
+			_p14_say([["Hao", "冰饮料灌下去，喉咙里的血腥味淡了点。"]])
+			_update_p14_hud()
+
+# ---- 交易 ----
+const SHOP_DEFS := {
+	"-13.6": ["BAR", [["coffee", "咖啡", 5], ["snack", "三明治", 7]]],
+	"1.9": ["診所", [["bandage", "绷带", 8], ["painkiller", "止痛药", 12]]],
+	"12.9": ["ALIMENTARI 杂货", [["snack", "面包零食", 6], ["drink", "饮料", 4],
+		["raw_food", "生食材", 9]]],
+	"-23.8": ["修理店", [["knife", "廉价短刀", 38], ["tool", "多用工具", 20]]],
+}
+
+func _shop_price(base: int) -> int:
+	if cur_shop == "-13.6" and p14_attitude >= 2:
+		return 0  # 阿May请客
+	if p14_attitude >= 2:
+		return maxi(base - 2, 1)
+	if p14_attitude < 0:
+		return base + 2
+	return base
+
+func _open_shop(shop_id: String) -> void:
+	cur_shop = shop_id
+	_refresh_shop()
+	shop_panel.visible = true
+	if not p14_inquired.has(shop_id):
+		p14_inquired[shop_id] = true
+		match shop_id:
+			"1.9":
+				_p14_say([["诊所护士小鹿", "肩膀？自己包的吧，手法还是我教你的。"
+					+ "绷带止痛药都在这，别逞强，肋骨伤要养——"
+					+ "养好了再来找我，听见没？"]])
+			"-23.8":
+				_p14_say([["修理店老陈", "半夜买刀？你这脸色……刀是工具，"
+					+ "别拿它干傻事。东边办公楼最近半夜有车进出，你别去。"]])
+			"12.9":
+				_p14_say([["杂货店主阿珍", "面包饮料都有，都是你爱吃的，我给你留着呢。"
+					+ "映月姑娘常来买酒，今晚没见她……你脸色不对啊，"
+					+ "过来让我摸摸，烧不烧？"]])
+			"-13.6":
+				if not p14_met_may:
+					_p14_say([["阿May", "坐我对面。先喝点热的，眼睛别乱飘，看着我说话。"]])
+
+func _refresh_shop() -> void:
+	for c in shop_box.get_children():
+		if c != shop_title:
+			c.queue_free()
+	var def: Array = SHOP_DEFS[cur_shop]
+	shop_title.text = "%s    €%d" % [def[0], p14_money]
+	for item in def[1]:
+		var key := String(item[0])
+		var price := _shop_price(int(item[2]))
+		var b := Button.new()
+		b.text = "%s  €%d（持有%d）" % [item[1], price, int(p14_inv.get(key, 0))]
+		b.custom_minimum_size = Vector2(316, 30)
+		b.add_theme_font_size_override("font_size", 13)
+		b.disabled = p14_money < price
+		b.pressed.connect(func() -> void: _buy(key, price))
+		shop_box.add_child(b)
+	var close := Button.new()
+	close.text = "离开（点地面退出门廊）"
+	close.custom_minimum_size = Vector2(316, 30)
+	close.add_theme_font_size_override("font_size", 13)
+	close.pressed.connect(func() -> void: shop_panel.visible = false)
+	shop_box.add_child(close)
+
+func _buy(key: String, price: int) -> void:
+	if p14_money < price:
+		return
+	p14_money -= price
+	if key == "coffee":
+		p14_fatigue = maxf(p14_fatigue - 18.0, 0.0)
+		p14_hunger = minf(p14_hunger + 5.0, 100.0)
+	else:
+		p14_inv[key] = int(p14_inv.get(key, 0)) + 1
+	if not p14_bought.has(key):
+		p14_bought[key] = true
+		p14_purchases += 1
+	_refresh_shop()
+	_p14_refresh_stage()
+	_p14_save()
+
+# ---- 存档 ----
+func _p14_save() -> void:
+	if not story_dead:
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("p14", "stage", p14_stage)
+	cfg.set_value("p14", "hp", p14_hp)
+	cfg.set_value("p14", "hunger", p14_hunger)
+	cfg.set_value("p14", "fatigue", p14_fatigue)
+	cfg.set_value("p14", "money", p14_money)
+	cfg.set_value("p14", "clock", p14_clock)
+	cfg.set_value("p14", "inv", p14_inv)
+	cfg.set_value("p14", "bandaged", p14_bandaged)
+	cfg.set_value("p14", "pain_until", p14_pain_until)
+	cfg.set_value("p14", "ate", p14_ate)
+	cfg.set_value("p14", "called", p14_called)
+	cfg.set_value("p14", "met_may", p14_met_may)
+	cfg.set_value("p14", "attitude", p14_attitude)
+	cfg.set_value("p14", "purchases", p14_purchases)
+	cfg.set_value("p14", "bought", p14_bought)
+	cfg.set_value("p14", "inquired", p14_inquired)
+	cfg.set_value("p14", "done", p14_done)
+	cfg.set_value("p14", "clues", clues_examined)
+	cfg.set_value("p14", "hero_x", hero_x)
+	cfg.set_value("p14", "hero_level", hero_level)
+	cfg.set_value("p14", "hero_zoff", hero_zoff)
+	cfg.set_value("p14", "rested", p14_rested)
+	cfg.set_value("p14", "corpse_handled", corpse_handled)
+	cfg.set_value("p14", "corpse_method", corpse_method)
+	cfg.set_value("p14", "blood_cleaned", blood_cleaned)
+	cfg.set_value("p14", "may_debt", may_debt)
+	cfg.set_value("p14", "battle_done", battle_done)
+	cfg.set_value("p14", "version", 26)
+	cfg.save("user://nightingale_p14.cfg")
+	_refresh_load_btn()
+
+func _p14_load() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://nightingale_p14.cfg") != OK:
+		return false
+	p14_stage = int(cfg.get_value("p14", "stage", 0))
+	p14_hp = float(cfg.get_value("p14", "hp", 72.0))
+	p14_hunger = float(cfg.get_value("p14", "hunger", 38.0))
+	p14_fatigue = float(cfg.get_value("p14", "fatigue", 52.0))
+	p14_money = int(cfg.get_value("p14", "money", 30))
+	p14_clock = int(cfg.get_value("p14", "clock", 1415))
+	p14_inv = cfg.get_value("p14", "inv", p14_inv)
+	p14_bandaged = bool(cfg.get_value("p14", "bandaged", false))
+	p14_pain_until = int(cfg.get_value("p14", "pain_until", -1))
+	p14_ate = bool(cfg.get_value("p14", "ate", false))
+	p14_called = bool(cfg.get_value("p14", "called", false))
+	p14_met_may = bool(cfg.get_value("p14", "met_may", false))
+	p14_attitude = int(cfg.get_value("p14", "attitude", 0))
+	p14_purchases = int(cfg.get_value("p14", "purchases", 0))
+	p14_bought = cfg.get_value("p14", "bought", {})
+	p14_inquired = cfg.get_value("p14", "inquired", {})
+	p14_done = bool(cfg.get_value("p14", "done", false))
+	clues_examined = cfg.get_value("p14", "clues", {})
+	hero_x = float(cfg.get_value("p14", "hero_x", APT_X + 10.55))
+	hero_level = int(cfg.get_value("p14", "hero_level", 3))
+	hero_zoff = float(cfg.get_value("p14", "hero_zoff", 0.0))
+	p14_rested = bool(cfg.get_value("p14", "rested", false))
+	corpse_handled = bool(cfg.get_value("p14", "corpse_handled", false))
+	corpse_method = String(cfg.get_value("p14", "corpse_method", ""))
+	blood_cleaned = bool(cfg.get_value("p14", "blood_cleaned", false))
+	may_debt = int(cfg.get_value("p14", "may_debt", 0))
+	battle_done = bool(cfg.get_value("p14", "battle_done", false))
+	# 跳过开场，直接恢复突袭后状态
+	opening = false
+	opening_phase = 17
+	exam_active = false
+	pending_choice = ""
+	act_kind = ""
+	_cancel_nav()
+	if bag_panel: bag_panel.visible = false
+	if shop_panel: shop_panel.visible = false
+	if choice_panel: choice_panel.visible = false
+	if xsec_panel: xsec_panel.visible = false
+	story_dead = true
+	hero_wounded = true
+	apt_damaged = true
+	_apply_damage()
+	woman_frame = "woman-dead-0"
+	woman_x = APT_X + 11.35
+	woman_z = 0.72
+	hero_custom = ""
+	hero_custom_z = -999.0
+	shower_water.emitting = false
+	shower_steam.emitting = false
+	clothes_pile.visible = false
+	_apply_corpse_state()
+	_p14_say([["Hao", "……继续查。今晚的事还没完。"]])
+	_update_p14_hud()
+	return true
+
+func _save_info_text() -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://nightingale_p14.cfg") != OK:
+		return "存档：无（保存进度后可读档）"
+	var clk := int(cfg.get_value("p14", "clock", 1415))
+	return "存档：阶段%d  %02d:%02d  €%d" % [
+		int(cfg.get_value("p14", "stage", 0)), (clk / 60) % 24, clk % 60,
+		int(cfg.get_value("p14", "money", 0))]
+
+func _refresh_load_btn() -> void:
+	if load_btn:
+		load_btn.visible = not pano and not battle_active and \
+			FileAccess.file_exists("user://nightingale_p14.cfg")
+
+func _load_from_button() -> void:
+	# v22 明确读档：右上读档键/背包读取存档共用
+	if not FileAccess.file_exists("user://nightingale_p14.cfg"):
+		_p14_say([["Hao", "没有存档。先在背包里保存进度。"]])
+		return
+	if _p14_load():
+		_p14_say([["Hao", "读档完成。%s，继续查。" % _save_info_text()]])
+		_refresh_load_btn()
+
+func _p14_setup_free() -> void:
+	# 测试/演示直达突袭后自由状态
+	opening = false
+	story_dead = true
+	hero_wounded = true
+	apt_damaged = true
+	_apply_damage()
+	hero_level = 3
+	hero_x = APT_X + 10.55
+	woman_frame = "woman-dead-0"
+	woman_x = APT_X + 11.35
+	woman_z = 0.72
+	shower_water.emitting = false
+	shower_steam.emitting = false
+	clothes_pile.visible = false
+	_apply_corpse_state()
+	_update_p14_hud()
+
+func _exam_reward(id: String) -> void:
+	match id:
+		"token":
+			p14_inv["token"] = 1
+		"shells":
+			p14_inv["shells"] = 3
+		"bag":
+			p14_money += 45
+			if apt_furn_refs.has("bag"):
+				(apt_furn_refs["bag"] as Node3D).visible = false  # 搜完拿走, 不留红盒子
+		"drawer":
+			p14_money += 35
+		"medcab":
+			p14_inv["bandage"] = int(p14_inv["bandage"]) + 2
+			p14_inv["painkiller"] = int(p14_inv["painkiller"]) + 1
+		"fridge":
+			p14_inv["raw_food"] = int(p14_inv["raw_food"]) + 1
+			p14_inv["drink"] = int(p14_inv["drink"]) + 1
+		"wardrobe":
+			p14_money += 20
+	_update_p14_hud()
+
+func _p14_finish_dialogue() -> void:
+	# 测试用：推进完当前对话并处理选择
+	for i in 40:
+		if not exam_active:
+			break
+		if _advance_open_line():
+			exam_active = false
+			if pending_choice != "":
+				_show_choices()
+			break
+
+func _p14_act_until_done() -> void:
+	for i in 400:
+		if act_kind == "":
+			break
+		_update_action(0.05)
+
+func _run_p14test() -> void:
+	var fails := 0
+	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	_p14_setup_free()
+	# 搜查：信物+包+药柜+冰箱（两段式真实走位）
+	for id in ["token", "bag", "medcab", "fridge"]:
+		_click_p13_dot(id)
+		_nav_until_done()
+		_click_p13_dot(id)
+		_p14_act_until_done()
+		_p14_finish_dialogue()
+	if p14_stage != 1: fails += 1; print("FAIL stage after search ", p14_stage)
+	if p14_money != 75: fails += 1; print("FAIL money ", p14_money)
+	if int(p14_inv["bandage"]) != 2: fails += 1; print("FAIL bandage inv")
+	# v24 处理完的橙点/重复白点消失且不可再点，未处理保留
+	if not _p13_dot_done("token") or not _p13_dot_done("bag") \
+			or not _p13_dot_done("medcab") or not _p13_dot_done("fridge") \
+			or _p13_dot_done("drawer") or _p13_dot_done("wardrobe") \
+			or _p13_dot_done("corpse") or _p13_dot_done("phone"):
+		fails += 1; print("FAIL v24 p13 done flags")
+	if not _apt_dot_done(5) or _apt_dot_done(7) or _apt_dot_done(11):
+		fails += 1; print("FAIL v24 apt done flags after search")
+	var money_no_repeat := p14_money
+	_click_p13_dot("bag"); _click_p13_dot("bag")
+	_click_apt_dot(5)
+	if p14_money != money_no_repeat or p13_armed != "" or p13_pending != "" \
+			or nav_has or armed_apt == 5:
+		fails += 1; print("FAIL v24 done dot clickable money=", p14_money)
+	# 包扎（背包使用，动作演出）
+	_use_item("bandage")
+	_p14_act_until_done()
+	_p14_finish_dialogue()
+	if not p14_bandaged or int(p14_inv["bandage"]) != 1:
+		fails += 1; print("FAIL bandage use")
+	if _hero_speed() < 1.8: fails += 1; print("FAIL speed after bandage ", _hero_speed())
+	# 烹饪+进食（白点08/09两段式）
+	_click_apt_dot(7); _nav_until_done(); _click_apt_dot(7)
+	_p14_act_until_done(); _p14_finish_dialogue()
+	if int(p14_inv["meal"]) != 1: fails += 1; print("FAIL cook")
+	if not _apt_dot_done(7) or _apt_dot_done(8):
+		fails += 1; print("FAIL v24 cook dot done / eat dot kept")
+	_click_apt_dot(8); _nav_until_done(); _click_apt_dot(8)
+	_p14_act_until_done(); _p14_finish_dialogue()
+	if not p14_ate or p14_hunger < 70.0:
+		fails += 1; print("FAIL eat hunger=", p14_hunger)
+	if not _apt_dot_done(8):
+		fails += 1; print("FAIL v24 eat dot done")
+	# 电话联系+选择（直说）
+	_click_p13_dot("phone"); _nav_until_done(); _click_p13_dot("phone")
+	_p14_act_until_done(); _p14_finish_dialogue()
+	if pending_choice != "call": fails += 1; print("FAIL call choice ", pending_choice)
+	_choice_picked("call_honest")
+	_p14_finish_dialogue()
+	if not p14_called or p14_stage != 2 or p14_attitude != 2:
+		fails += 1; print("FAIL call done stage=", p14_stage)
+	if not _p13_dot_done("phone") or not _apt_dot_done(11):
+		fails += 1; print("FAIL v24 phone dots done")
+	_click_p13_dot("phone")
+	if p13_armed != "" or p13_pending != "" or nav_has:
+		fails += 1; print("FAIL v24 phone dot clickable")
+	# 出门去BAR见阿May（真实走位+门廊+选择）
+	_click_apt_dot(0); _nav_until_done(); _click_apt_dot(0)
+	if hero_level != 0: fails += 1; print("FAIL exit apt")
+	_click_dot("shop_-13.6"); _nav_until_done()
+	_click_dot("shop_-13.6"); _nav_until_done()
+	if hero_zoff > -3.4: fails += 1; print("FAIL bar porch zoff=", hero_zoff)
+	_click_dot("shop_-13.6")  # 门廊内再点=见面
+	_p14_finish_dialogue()
+	if pending_choice != "meet": fails += 1; print("FAIL meet choice")
+	_choice_picked("meet_show")
+	_p14_finish_dialogue()
+	if not p14_met_may or p14_stage != 3:
+		fails += 1; print("FAIL meet done stage=", p14_stage)
+	# 交易：診所绷带（态度折扣€6）+修理短刀（€36）
+	_click_ground_x(1.9); _nav_until_done()
+	_click_dot("shop_1.9"); _nav_until_done()
+	_click_dot("shop_1.9"); _nav_until_done()
+	_click_dot("shop_1.9")
+	_p14_finish_dialogue()
+	if not shop_panel.visible: fails += 1; print("FAIL clinic shop open")
+	var money_before := p14_money
+	_buy("bandage", _shop_price(8))
+	shop_panel.visible = false
+	if p14_money != money_before - 6: fails += 1; print("FAIL clinic price money=", p14_money)
+	_click_ground_x(-23.8); _nav_until_done()
+	_click_dot("shop_-23.8"); _nav_until_done()
+	_click_dot("shop_-23.8"); _nav_until_done()
+	_click_dot("shop_-23.8")
+	_p14_finish_dialogue()
+	_buy("knife", _shop_price(38))
+	shop_panel.visible = false
+	if int(p14_inv["knife"]) != 1: fails += 1; print("FAIL knife buy")
+	if p14_stage != 4: fails += 1; print("FAIL stage prepare ", p14_stage)
+	# 回公寓躺床休息存档
+	_click_ground_x(APT_DOOR_X); _nav_until_done()
+	_click_dot("apt_door"); _nav_until_done(); _click_dot("apt_door")
+	if hero_level != 3: fails += 1; print("FAIL return apt")
+	# 睡前门槛：遗体未处理不能睡
+	_click_apt_dot(13); _nav_until_done(); _click_apt_dot(13)
+	_p14_finish_dialogue()
+	if p14_done: fails += 1; print("FAIL sleep allowed with corpse")
+	# 处理遗体：先查看尸体，再点出选择，找阿May收尸（€70，现金33欠账37）
+	_click_p13_dot("corpse"); _nav_until_done(); _click_p13_dot("corpse")
+	_p14_finish_dialogue()
+	if not clues_examined.has("corpse"): fails += 1; print("FAIL corpse exam")
+	_click_p13_dot("corpse"); _nav_until_done(); _click_p13_dot("corpse")
+	_p14_finish_dialogue()
+	if pending_choice != "corpse": fails += 1; print("FAIL corpse choice ", pending_choice)
+	var money_pre_corpse := p14_money
+	_choice_picked("corpse_may")
+	_p14_act_until_done(); _p14_finish_dialogue()
+	if not corpse_handled or corpse_method != "may":
+		fails += 1; print("FAIL corpse handled ", corpse_method)
+	if p14_money != 0 or may_debt != 70 - money_pre_corpse:
+		fails += 1; print("FAIL corpse cost money=", p14_money, " debt=", may_debt)
+	if woman.visible: fails += 1; print("FAIL corpse still visible")
+	if _p13_dot_done("corpse"):
+		fails += 1; print("FAIL v24 corpse dot gone before blood clean")
+	# 清理血迹（可选分支）
+	_click_p13_dot("corpse"); _nav_until_done(); _click_p13_dot("corpse")
+	_p14_finish_dialogue()
+	if pending_choice != "blood": fails += 1; print("FAIL blood choice ", pending_choice)
+	_choice_picked("blood_clean")
+	_p14_act_until_done(); _p14_finish_dialogue()
+	if not blood_cleaned: fails += 1; print("FAIL blood cleaned")
+	for d in blood_decals:
+		if (d as MeshInstance3D).visible:
+			fails += 1; print("FAIL blood decal visible"); break
+	if not _p13_dot_done("corpse"):
+		fails += 1; print("FAIL v24 corpse dot done after blood clean")
+	_click_p13_dot("corpse")
+	if p13_armed != "" or p13_pending != "" or nav_has or pending_choice != "":
+		fails += 1; print("FAIL v24 corpse dot clickable after clean")
+	_click_apt_dot(13); _nav_until_done(); _click_apt_dot(13)
+	_p14_act_until_done(); _p14_finish_dialogue()
+	if not p14_done or p14_stage != 5:
+		fails += 1; print("FAIL sleep done stage=", p14_stage)
+	if not FileAccess.file_exists("user://nightingale_p14.cfg"):
+		fails += 1; print("FAIL save exists")
+	# 读档恢复（v22：经读档按钮入口，状态全量准确）
+	var money_saved := p14_money
+	var clock_saved := p14_clock
+	var knife_saved := int(p14_inv["knife"])
+	if not load_btn or not load_btn.visible:
+		fails += 1; print("FAIL load button visible")
+	p14_money = 0; p14_stage = 0; p14_clock = 0
+	p14_inv["knife"] = 0; p14_bandaged = false; hero_x = 0.0
+	corpse_handled = false; corpse_method = ""; blood_cleaned = false; may_debt = 0
+	_load_from_button()
+	if p14_money != money_saved or p14_stage != 5 or p14_clock != clock_saved \
+			or int(p14_inv["knife"]) != knife_saved or not p14_bandaged \
+			or hero_level != 3 or not corpse_handled or corpse_method != "may" \
+			or not blood_cleaned or may_debt != 37 or woman.visible:
+		fails += 1; print("FAIL load restore money=", p14_money,
+			" stage=", p14_stage, " clock=", p14_clock)
+	_p14_finish_dialogue()
+	# v24 读档后已处理点仍消失、未处理点仍在（节点可见性实测）
+	if not _p13_dot_done("token") or not _p13_dot_done("phone") \
+			or not _p13_dot_done("corpse") or _p13_dot_done("drawer") \
+			or not _apt_dot_done(5) or not _apt_dot_done(7) \
+			or not _apt_dot_done(8) or not _apt_dot_done(11):
+		fails += 1; print("FAIL v24 done flags after load")
+	hero_x = APT_X + 11.15
+	_set_state(1.0)
+	for pd in p13_dots:
+		var vis := false
+		for onode in pd["outlines"]:
+			if (onode as Node3D).visible:
+				vis = true
+		if String(pd["id"]) in ["token", "corpse", "phone"] and vis:
+			fails += 1; print("FAIL v24 done node visible ", pd["id"])
+		if String(pd["id"]) == "drawer" and not vis:
+			fails += 1; print("FAIL v24 pending node hidden drawer")
+	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	print("P14TEST ", "PASS search-bandage-cook-eat-call-meet-trade-corpse-blood-sleep-save" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+func _run_p14demo(delta: float) -> void:
+	# 演示：搜查->包扎->烹饪进食->电话->BAR见面->交易->回家睡，截图+GIF帧
+	demo_frame += 1
+	var f := demo_frame * 2  # xvfb低帧率：虚拟帧加速2倍
+	delta = 1.0 / 15.0
+	if demo_frame == 1:
+		DirAccess.remove_absolute("user://nightingale_p14.cfg")
+		_p14_setup_free()
+		hero_x = APT_X + 7.6
+	var script := {
+		10: func() -> void: _click_p13_dot("bag"),
+		70: func() -> void: _click_p13_dot("bag"),
+		150: func() -> void:
+			p14_inv["bandage"] = 2
+			_use_item("bandage"),
+		260: func() -> void:
+			p14_inv["raw_food"] = 1
+			_click_apt_dot(7),
+		340: func() -> void: _click_apt_dot(7),
+		460: func() -> void: _click_apt_dot(8),
+		540: func() -> void: _click_apt_dot(8),
+		660: func() -> void:
+			p14_stage = 1
+			clues_examined["token"] = true
+			_click_p13_dot("phone"),
+		740: func() -> void: _click_p13_dot("phone"),
+		860: func() -> void:
+			_p14_finish_dialogue()
+			_choice_picked("call_honest"),
+		980: func() -> void:
+			_p14_finish_dialogue()
+			_click_apt_dot(0),
+		1160: func() -> void: _click_apt_dot(0),
+		1300: func() -> void: _click_dot("shop_-13.6"),
+		1720: func() -> void: _click_dot("shop_-13.6"),
+		1860: func() -> void: _click_dot("shop_-13.6"),
+		2020: func() -> void:
+			_p14_finish_dialogue()
+			_choice_picked("meet_show"),
+		2180: func() -> void:
+			_p14_finish_dialogue()
+			_open_shop("-13.6"),
+		2320: func() -> void:
+			shop_panel.visible = false
+			hero_level = 0; hero_x = 1.9; hero_zoff = -3.6
+			_apply_level_visibility()
+			_open_shop("1.9"),
+		2460: func() -> void:
+			shop_panel.visible = false
+			hero_level = 3; hero_x = APT_X + 11.05; hero_zoff = 0.0
+			_apply_level_visibility()
+			p14_stage = 4
+			_click_apt_dot(13),
+		2540: func() -> void: _click_apt_dot(13),
+	}
+	if script.has(f):
+		(script[f] as Callable).call()
+	if exam_active and f % 28 == 0:
+		if _advance_open_line():
+			exam_active = false
+			if pending_choice != "":
+				_show_choices()
+	_update_action(delta)
+	_nav_step(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(f / 30.0)
+	DirAccess.make_dir_recursive_absolute("res://capture")
+	if f >= 6 and f % 3 == 0:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/p14frame_%04d.png" % f)
+	var shots := {120: "p14-search", 220: "p14-bandage", 420: "p14-cook",
+		620: "p14-eat", 820: "p14-phone", 1600: "p14-bar",
+		1980: "p14-meet", 2260: "p14-shop-bar", 2400: "p14-shop-clinic",
+		2640: "p14-sleep"}
+	if shots.has(f):
+		get_viewport().get_texture().get_image().save_png(
+			"res://" + shots[f] + ".png")
+	if f > 2760:
+		print("P14DEMO DONE stage=", p14_stage)
+		get_tree().quit()
+
+func _run_v22demo() -> void:
+	# v22 演示：存档后右上读档键+背包读取存档入口截图，再改乱状态读档恢复截图
+	demo_frame += 1
+	_set_state(demo_frame / 30.0)
+	if demo_frame == 2:
+		hero_x = APT_X + 7.6
+		p14_stage = 3
+		p14_money = 66
+		p14_clock = 23 * 60 + 58
+		p14_inv["bandage"] = 2
+		p14_inv["knife"] = 1
+		p14_bandaged = true
+		_p14_save()
+		_update_p14_hud()
+		_toggle_bag()
+	if demo_frame == 14:
+		get_viewport().get_texture().get_image().save_png("res://v22-load-bag.png")
+		bag_panel.visible = false
+		# 改乱状态，证明读档真恢复
+		p14_money = 0
+		p14_stage = 0
+		p14_clock = 600
+		p14_inv["knife"] = 0
+		hero_x = APT_X + 2.0
+		_update_p14_hud()
+	if demo_frame == 26:
+		_load_from_button()
+	if demo_frame == 40:
+		get_viewport().get_texture().get_image().save_png("res://v22-loaded.png")
+		print("V22DEMO money=", p14_money, " stage=", p14_stage,
+			" clock=", _p14_clock_text(), " knife=", int(p14_inv["knife"]),
+			" load_btn=", load_btn.visible)
+	if demo_frame > 44:
+		DirAccess.remove_absolute("user://nightingale_p14.cfg")
+		get_tree().quit()
+
+func _run_v23demo() -> void:
+	# v23 演示：尸体处理选择 -> 阿May收尸后遗体移除 -> 血迹清理选择
+	demo_frame += 1
+	_update_action(1.0 / 15.0)
+	_nav_step(1.0 / 15.0)
+	_set_state(demo_frame / 30.0)
+	if demo_frame == 2:
+		clues_examined["corpse"] = true
+		hero_x = APT_X + 10.55
+		hero_dir = 1
+		p14_money = 33
+		p14_bandaged = true
+		p14_stage = 4
+		_update_p14_hud()
+		_corpse_interact()
+		_p14_finish_dialogue()
+	if demo_frame == 14:
+		get_viewport().get_texture().get_image().save_png("res://v23-corpse-choice.png")
+		_choice_picked("corpse_may")
+	if demo_frame == 120:
+		_p14_finish_dialogue()
+		get_viewport().get_texture().get_image().save_png("res://v23-corpse-gone.png")
+		_corpse_interact()
+		_p14_finish_dialogue()
+	if demo_frame == 142:
+		get_viewport().get_texture().get_image().save_png("res://v23-blood-choice.png")
+		print("V23DEMO handled=", corpse_handled, " method=", corpse_method,
+			" money=", p14_money, " debt=", may_debt,
+			" woman_visible=", woman.visible)
+	if demo_frame > 146:
+		get_tree().quit()
+
+func _run_v24demo() -> void:
+	# v24 演示：同机位处理前/后对比（卧室橙点簇 + 厨房白橙点）
+	demo_frame += 1
+	_set_state(demo_frame / 30.0)
+	if demo_frame == 2:
+		hero_x = APT_X + 10.55
+		hero_dir = 1
+		p14_stage = 0
+		p14_inv["raw_food"] = 1
+		p14_inv["meal"] = 1
+		p14_bandaged = true
+		_update_p14_hud()
+	if demo_frame == 16:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v24-before-bedroom.png")
+		# 全部处理完：搜查/线索/电话/遗体/血迹/烹饪进食
+		for id in ["corpse", "token", "shells", "holes", "tv", "bag",
+				"drawer", "medcab", "fridge", "wardrobe"]:
+			clues_examined[id] = true
+		corpse_handled = true
+		corpse_method = "may"
+		blood_cleaned = true
+		p14_called = true
+		p14_ate = true
+		p14_done = true
+		p14_stage = 5
+		p14_inv["raw_food"] = 0
+		p14_inv["meal"] = 0
+		p14_inv["snack"] = 0
+		_apply_corpse_state()
+		_update_p14_hud()
+	if demo_frame == 30:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v24-after-bedroom.png")
+		# 复位未处理，厨房机位处理前
+		clues_examined.clear()
+		corpse_handled = false
+		corpse_method = ""
+		blood_cleaned = false
+		p14_called = false
+		p14_ate = false
+		p14_done = false
+		p14_stage = 0
+		p14_inv["raw_food"] = 1
+		p14_inv["meal"] = 1
+		_apply_corpse_state()
+		_update_p14_hud()
+		hero_x = APT_X + 6.28
+		hero_dir = -1
+	if demo_frame == 52:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v24-before-kitchen.png")
+		for id in ["corpse", "token", "shells", "holes", "tv", "bag",
+				"drawer", "medcab", "fridge", "wardrobe"]:
+			clues_examined[id] = true
+		corpse_handled = true
+		corpse_method = "may"
+		blood_cleaned = true
+		p14_called = true
+		p14_ate = true
+		p14_done = true
+		p14_stage = 5
+		p14_inv["raw_food"] = 0
+		p14_inv["meal"] = 0
+		p14_inv["snack"] = 0
+		_apply_corpse_state()
+		_update_p14_hud()
+	if demo_frame == 66:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v24-after-kitchen.png")
+		print("V24DEMO token_done=", _p13_dot_done("token"),
+			" corpse_done=", _p13_dot_done("corpse"),
+			" phone_done=", _p13_dot_done("phone"),
+			" apt_fridge=", _apt_dot_done(5),
+			" apt_cook=", _apt_dot_done(7),
+			" apt_eat=", _apt_dot_done(8),
+			" apt_phone=", _apt_dot_done(11),
+			" apt_bed_kept=", not _apt_dot_done(13))
+	if demo_frame > 70:
+		get_tree().quit()
+
+func _run_v25demo() -> void:
+	# v25 演示：安全屋白涟漪点慢闪（厨房/起居）+ 橙涟漪点（卧室尸体/信物）
+	# + 处理完描边消失（同机位对比）
+	demo_frame += 1
+	_update_action(1.0 / 30.0)
+	_set_state(demo_frame / 30.0)
+	if demo_frame == 2:
+		hero_x = APT_X + 6.28
+		hero_dir = -1
+		p14_stage = 0
+		p14_inv["raw_food"] = 1
+		p14_inv["meal"] = 1
+		p14_bandaged = true
+		_update_p14_hud()
+	if demo_frame == 16:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v25-outline-kitchen.png")
+		hero_x = APT_X + 10.55
+		hero_dir = 1
+	if demo_frame == 32:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v25-outline-bedroom.png")
+		for id in ["corpse", "token", "shells", "holes", "tv", "bag",
+				"drawer", "medcab", "fridge", "wardrobe"]:
+			clues_examined[id] = true
+		corpse_handled = true
+		corpse_method = "may"
+		blood_cleaned = true
+		p14_called = true
+		p14_ate = true
+		p14_stage = 5
+		p14_inv["raw_food"] = 0
+		p14_inv["meal"] = 0
+		p14_inv["snack"] = 0
+		_apply_corpse_state()
+		_update_p14_hud()
+	if demo_frame == 48:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v25-outline-done.png")
+		var vis_left := 0
+		for pd in p13_dots:
+			for onode in pd["outlines"]:
+				if (onode as Node3D).visible:
+					vis_left += 1
+		print("V25DEMO orange_visible_after_done=", vis_left,
+			" apt_outlines=", apt_dots.size(),
+			" p13_outlines=", p13_dots.size())
+	if demo_frame == 54:
+		hero_x = APT_X + 11.05
+		hero_dir = 1
+		_apt_action(13)  # 躺床睡觉（遗体已处理状态）
+	if demo_frame == 84:
+		get_viewport().get_texture().get_image().save_png(
+			"res://v25-sleep.png")
+		print("V25SLEEP custom=", hero_custom, " pos=", hero.position,
+			" visible=", hero.visible, " pixel=", hero.pixel_size)
+	if demo_frame > 88:
+		get_tree().quit()
+
+# ================= P2-1 三拍战斗原型 =================
+# Hao 定: 三拍规划(敌意第1/3拍可见、第2拍隐藏), 基础8招, 接触结算不用命中率,
+# 每招动画+拼刀火花+喷血+打击感, 战斗音乐音效。单挑落单清道夫。
+const BT_MOVES := {
+	"slash": {"name": "袈裟斬", "cost": 14, "dmg": 1.0, "post": 16, "kind": "atk", "desc": "均衡斩击"},
+	"low": {"name": "逆袈裟", "cost": 12, "dmg": 0.85, "post": 12, "kind": "atk", "desc": "扫腿·克闪避"},
+	"thrust": {"name": "突刺", "cost": 13, "dmg": 0.9, "post": 10, "kind": "atk", "desc": "穿格挡·克反击"},
+	"heavy": {"name": "破势重斬", "cost": 26, "dmg": 1.5, "post": 34, "kind": "atk", "desc": "破格挡·耗体大"},
+	"guard": {"name": "格挡", "cost": 4, "dmg": 0.0, "post": 0, "kind": "def", "desc": "减伤·架势受压"},
+	"dodge": {"name": "闪避", "cost": 10, "dmg": 0.0, "post": 0, "kind": "def", "desc": "避斩击·怕扫腿"},
+	"counter": {"name": "反击", "cost": 12, "dmg": 0.0, "post": 0, "kind": "def", "desc": "弹反斩击回刺"},
+	"breathe": {"name": "调息", "cost": -24, "dmg": 0.0, "post": 0, "kind": "def", "desc": "回体力·露破绽"},
+}
+const BT_ORDER := ["slash", "low", "thrust", "heavy", "guard", "dodge", "counter", "breathe"]
+const BT_ARENA_X := 18.6  # 东街洗衣店前空地落单清道夫(避开25.9停泊SUV)
+
+func _bt_weapon_stats() -> Dictionary:
+	if bt_weapon == "knife":
+		return {"name": "短刀", "dmg": 10.0, "cost_k": 0.6, "post_k": 0.7,
+			"clash": 1.5, "counter_k": 1.6, "thrust_k": 1.35, "bleed": false}
+	return {"name": "太刀", "dmg": 15.0, "cost_k": 1.0, "post_k": 1.0,
+		"clash": 3.0, "counter_k": 1.0, "thrust_k": 1.0, "bleed": true}
+
+func _build_battle() -> void:
+	# 敌人精灵(战斗时才显示) + 刀光/火花/血粒子 + 伤害数字
+	bt_enemy = sprite(self, ["bt-enemy-idle-0"], Vector3(BT_ARENA_X + 1.15, 1.12, 0.0),
+		0.0145, Color(1.80, 1.72, 1.62))
+	bt_enemy.flip_h = true
+	bt_enemy.visible = false
+	bt_enemy_blob = blob(self, Vector3(BT_ARENA_X + 1.15, 0.02, 0.06), 0.95)
+	bt_enemy_blob.visible = false
+	bt_light = omni(self, Vector3(BT_ARENA_X, 3.2, 3.2), Color(0.85, 0.90, 1.0), 0.0, 9.0)
+	bt_arc = Sprite3D.new()
+	bt_arc.texture = load_tex("bt-arc-0")
+	bt_arc.pixel_size = 0.012
+	bt_arc.shaded = false
+	bt_arc.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	bt_arc.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	bt_arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bt_arc.layers = L_WORLD
+	bt_arc.visible = false
+	add_child(bt_arc)
+	bt_spark_fx = _make_fx(Vector3(BT_ARENA_X, 1.2, 0.2), Color(1.0, 0.82, 0.42), 11, 0.34)  # 火星克制
+	bt_blood_fx = _make_fx(Vector3(BT_ARENA_X, 1.2, 0.2), Color(0.78, 0.10, 0.12), 36, 0.65)
+	bt_dmg_label = Label3D.new()
+	bt_dmg_label.font_size = 72
+	bt_dmg_label.pixel_size = 0.004
+	bt_dmg_label.modulate = Color(1.0, 0.45, 0.38)
+	bt_dmg_label.outline_size = 12
+	bt_dmg_label.outline_modulate = Color(0, 0, 0, 0.9)
+	bt_dmg_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	bt_dmg_label.layers = L_WORLD
+	bt_dmg_label.visible = false
+	add_child(bt_dmg_label)
+	# 战斗音乐/音效(程序合成无版权, gen_battle_audio.py)
+	bt_music = AudioStreamPlayer.new()
+	bt_music.stream = _ogg("res://assets/audio/battle/battle_music.ogg", true)
+	bt_music.bus = "Music"
+	bt_music.volume_db = -60.0
+	add_child(bt_music)
+	for f in ["bt_whoosh", "bt_whoosh_heavy", "bt_dodge", "bt_clash", "bt_clash2",
+			"bt_cut", "bt_cut2", "bt_guard", "bt_break", "bt_victory", "bt_defeat"]:
+		var pl := AudioStreamPlayer.new()
+		pl.stream = _ogg("res://assets/audio/battle/" + f + ".ogg", false)
+		pl.bus = "SFX"
+		pl.volume_db = -7.0
+		add_child(pl)
+		bt_sfx[f] = pl
+	# 战斗音效包接入: 按 event_map.json 类别加载, 播放池限并发
+	var em := FileAccess.open("res://assets/audio/combat/event_map.json", FileAccess.READ)
+	if em:
+		var parsed = JSON.parse_string(em.get_as_text())
+		if parsed is Dictionary:
+			for cat in parsed:
+				var streams := []
+				for rel in parsed[cat]:
+					var path := "res://assets/audio/combat/" + String(rel).trim_prefix("audio/")
+					var st := _ogg(path, false)
+					if st:
+						streams.append(st)
+				combat_sfx[cat] = streams
+	for i in 14:
+		var cpl := AudioStreamPlayer.new()
+		cpl.bus = "SFX"
+		add_child(cpl)
+		combat_pool.append(cpl)
+	# v28 残影池(复制当前帧, 青/橙染色淡出)
+	for i in 16:
+		var g := Sprite3D.new()
+		g.pixel_size = 0.0145
+		g.shaded = false
+		g.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.layers = L_WORLD
+		g.visible = false
+		g.set_meta("life", 0.0)
+		add_child(g)
+		bt_ghosts.append(g)
+	# v28 多重刀光池
+	bt_arcs.append(bt_arc)
+	for i in 5:
+		var a := Sprite3D.new()
+		a.texture = load_tex("bt-arc-%d" % (i % 3))
+		a.pixel_size = 0.012
+		a.shaded = false
+		a.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		a.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		a.layers = L_WORLD
+		a.visible = false
+		add_child(a)
+		bt_arcs.append(a)
+	# v28 光条池(横贯画面的霓虹光带)
+	for i in 6:
+		var st := Sprite3D.new()
+		st.texture = load_tex("bt-streak")
+		st.pixel_size = 0.011
+		st.shaded = false
+		st.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		st.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		st.layers = L_WORLD
+		st.visible = false
+		st.set_meta("life", 0.0)
+		st.set_meta("vel", Vector3.ZERO)
+		add_child(st)
+		bt_streaks.append(st)
+	# v28 地面霓虹光池(脚下, 湿地面反射感; 青=主角 品红=清道夫)
+	for i in 2:
+		var pm2 := PlaneMesh.new()
+		pm2.size = Vector2(2.0, 0.85)
+		var gm := StandardMaterial3D.new()
+		gm.albedo_texture = load_tex("bt-glow")
+		gm.albedo_color = Color(0.15, 0.75, 1.0, 0.24) if i == 0 else Color(1.0, 0.25, 0.55, 0.22)
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		pm2.material = gm
+		var mi2 := MeshInstance3D.new()
+		mi2.mesh = pm2
+		mi2.position = Vector3(BT_ARENA_X + (-1.15 if i == 0 else 1.15), 0.03, 0.15)
+		mi2.layers = L_WORLD
+		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi2.visible = false
+		add_child(mi2)
+		bt_pools.append(mi2)
+		bt_pool_mats.append(gm)
+	# v28 街道站桩敌人 + 红色描边(四向偏移红剪影, 街道与战斗都保留)
+	bt_street_enemy = sprite(self, ["bt-enemy-idle-0"],
+		Vector3(BT_ARENA_X + 1.15, 1.12, 0.0), 0.0145, Color(1.80, 1.72, 1.62))
+	bt_street_enemy.flip_h = true
+	bt_street_enemy.visible = false
+	for i in 4:
+		var o := Sprite3D.new()
+		o.pixel_size = 0.0145
+		o.shaded = false
+		o.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		o.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		o.layers = L_WORLD
+		o.modulate = Color(1.0, 0.10, 0.12, 0.95)
+		o.flip_h = true
+		o.visible = false
+		add_child(o)
+		bt_enemy_outlines.append(o)
+	_build_battle_ui()
+
+func _bt_style(bg: Color, border: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(5)
+	s.content_margin_left = 8; s.content_margin_right = 8
+	s.content_margin_top = 4; s.content_margin_bottom = 4
+	return s
+
+func _build_battle_ui() -> void:
+	# v28 极简 UI: 底部一条图标带(高52)不遮画面; 状态条贴顶角细条;
+	# 敌意三小片悬在图标带上方中央; 已选三拍=图标带左端三小格。
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	bt_ui = Control.new()
+	bt_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bt_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bt_ui.visible = false
+	layer.add_child(bt_ui)
+	# 命中闪光层(最上, 不挡点击)
+	bt_flash_rect = ColorRect.new()
+	bt_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bt_flash_rect.color = Color(0.75, 0.92, 1.0, 0.0)
+	bt_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bt_ui.add_child(bt_flash_rect)
+	# 双方状态细条: 生命/架势/体力 贴左右上角
+	for side in 2:
+		var x0 := 10.0 if side == 0 else VIEW.x - 160.0
+		var nm := Label.new()
+		nm.text = "Hao" if side == 0 else "清道夫"
+		nm.position = Vector2(x0, 26)
+		nm.add_theme_font_size_override("font_size", 11)
+		nm.add_theme_color_override("font_color",
+			Color(0.55, 0.90, 1.0) if side == 0 else Color(1.0, 0.55, 0.70))
+		nm.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		nm.add_theme_constant_override("outline_size", 5)
+		bt_ui.add_child(nm)
+		var cols := [Color(0.90, 0.25, 0.30), Color(0.25, 0.90, 0.95), Color(0.98, 0.80, 0.30)]
+		for r in 3:
+			var bg := ColorRect.new()
+			bg.position = Vector2(x0, 42 + r * 7)
+			bg.size = Vector2(150, 4)
+			bg.color = Color(0, 0, 0, 0.55)
+			bt_ui.add_child(bg)
+			var fg := ColorRect.new()
+			fg.position = bg.position
+			fg.size = Vector2(150, 4)
+			fg.color = cols[r]
+			bt_ui.add_child(fg)
+			bt_bars.append(fg)
+	bt_log = Label.new()
+	bt_log.position = Vector2(VIEW.x / 2.0 - 230, 28)
+	bt_log.size = Vector2(460, 20)
+	bt_log.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bt_log.add_theme_font_size_override("font_size", 13)
+	bt_log.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
+	bt_log.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.92))
+	bt_log.add_theme_constant_override("outline_size", 6)
+	bt_ui.add_child(bt_log)
+	# 敌意三小片(图标带上方中央, 半透明小片)
+	bt_intent = Label.new()
+	bt_intent.visible = false
+	bt_ui.add_child(bt_intent)
+	for i in 3:
+		var chip := Label.new()
+		chip.position = Vector2(VIEW.x / 2.0 - 108 + i * 74, VIEW.y - 78)
+		chip.size = Vector2(68, 18)
+		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		chip.add_theme_font_size_override("font_size", 11)
+		chip.add_theme_color_override("font_color", Color(1.0, 0.70, 0.60))
+		chip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+		chip.add_theme_constant_override("outline_size", 6)
+		bt_ui.add_child(chip)
+		bt_intent_chips.append(chip)
+	# 一行小提示(敌意片上方, 极淡)
+	bt_hint = Label.new()
+	bt_hint.position = Vector2(54, VIEW.y - 96)
+	bt_hint.size = Vector2(VIEW.x - 108, 16)
+	bt_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bt_hint.add_theme_font_size_override("font_size", 10)
+	bt_hint.add_theme_color_override("font_color", Color(0.80, 0.88, 0.98, 0.75))
+	bt_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	bt_hint.add_theme_constant_override("outline_size", 5)
+	bt_ui.add_child(bt_hint)
+	# 底部图标带
+	bt_panel = PanelContainer.new()
+	bt_panel.position = Vector2(0, VIEW.y - 54)
+	bt_panel.size = Vector2(VIEW.x, 54)
+	bt_panel.add_theme_stylebox_override("panel",
+		_bt_style(Color(0.01, 0.02, 0.05, 0.62), Color(0.20, 0.75, 0.95, 0.35)))
+	bt_ui.add_child(bt_panel)
+	var root := HBoxContainer.new()
+	root.alignment = BoxContainer.ALIGNMENT_CENTER
+	root.add_theme_constant_override("separation", 6)
+	bt_panel.add_child(root)
+	# 已选三拍小格(点撤销到该拍)
+	for i in 3:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(34, 42)
+		b.text = "·"
+		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_stylebox_override("normal",
+			_bt_style(Color(0.05, 0.10, 0.16, 0.75), Color(0.25, 0.85, 0.95, 0.55)))
+		b.pressed.connect(_bt_slot_clicked.bind(i))
+		root.add_child(b)
+		bt_slot_btns.append(b)
+	var sep := VSeparator.new()
+	root.add_child(sep)
+	# 8 招图标: 单字+耗体小字, 攻=青边 防=灰蓝边
+	var glyph := {"slash": "斬", "low": "逆", "thrust": "刺", "heavy": "破",
+		"guard": "守", "dodge": "闪", "counter": "反", "breathe": "息"}
+	for id in BT_ORDER:
+		var m: Dictionary = BT_MOVES[id]
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(46, 42)
+		b.text = "%s\n%d" % [glyph[id], int(m["cost"])]
+		b.tooltip_text = "%s · %s" % [m["name"], m["desc"]]
+		b.add_theme_font_size_override("font_size", 14)
+		var edge := Color(0.20, 0.85, 1.0, 0.80) if m["kind"] == "atk" \
+			else Color(0.55, 0.65, 0.85, 0.55)
+		b.add_theme_stylebox_override("normal",
+			_bt_style(Color(0.03, 0.06, 0.11, 0.72), edge))
+		b.add_theme_stylebox_override("hover",
+			_bt_style(Color(0.08, 0.16, 0.24, 0.85), edge))
+		b.add_theme_stylebox_override("disabled",
+			_bt_style(Color(0.02, 0.03, 0.05, 0.45), Color(0.3, 0.35, 0.45, 0.3)))
+		b.pressed.connect(_bt_pick_move.bind(id))
+		root.add_child(b)
+		bt_move_btns[id] = b
+	var sep2 := VSeparator.new()
+	root.add_child(sep2)
+	bt_weapon_btn = Button.new()
+	bt_weapon_btn.custom_minimum_size = Vector2(52, 42)
+	bt_weapon_btn.text = "太刀"
+	bt_weapon_btn.add_theme_font_size_override("font_size", 12)
+	bt_weapon_btn.pressed.connect(_bt_toggle_weapon)
+	root.add_child(bt_weapon_btn)
+	bt_start_btn = Button.new()
+	bt_start_btn.custom_minimum_size = Vector2(64, 42)
+	bt_start_btn.text = "交锋"
+	bt_start_btn.add_theme_font_size_override("font_size", 15)
+	bt_start_btn.add_theme_stylebox_override("normal",
+		_bt_style(Color(0.30, 0.05, 0.14, 0.85), Color(1.0, 0.30, 0.60, 0.9)))
+	bt_start_btn.pressed.connect(_bt_start_round)
+	root.add_child(bt_start_btn)
+
+func _bt_play_sfx(name: String, vol := -7.0, pitch := 1.0) -> void:
+	if not audio_unlocked:
+		return
+	var pl := bt_sfx.get(name) as AudioStreamPlayer
+	if pl:
+		pl.volume_db = vol
+		pl.pitch_scale = pitch
+		pl.play()
+
+func _combat_sfx(cat: String, vol := -10.0) -> void:
+	# 类别内随机不紧接重复, pitch 0.96-1.04; vol 已含 SFX 约-4dB 基础, 不盖音乐/对话
+	combat_played[cat] = int(combat_played.get(cat, 0)) + 1
+	if not audio_unlocked:
+		return
+	var streams: Array = combat_sfx.get(cat, [])
+	if streams.is_empty() or combat_pool.is_empty():
+		return
+	var idx := randi() % streams.size()
+	if streams.size() > 1 and idx == int(combat_last.get(cat, -1)):
+		idx = (idx + 1) % streams.size()
+	combat_last[cat] = idx
+	var pl := combat_pool[combat_pool_i % combat_pool.size()] as AudioStreamPlayer
+	combat_pool_i += 1
+	pl.stream = streams[idx]
+	pl.volume_db = vol
+	pl.pitch_scale = randf_range(0.96, 1.04)
+	pl.play()
+
+func _bt_enemy_plan() -> Array:
+	var plan: Array = []
+	var stam := bt_stam_e
+	for i in 3:
+		var pool := ["slash", "slash", "slash", "thrust", "thrust",
+			"guard", "guard", "dodge", "dodge", "counter"]
+		if stam >= 26 and bt_post_e > 35:
+			pool.append("heavy")
+		if bt_post_e < 38 or stam < 30:
+			pool += ["guard", "breathe", "dodge"]
+		if bt_hp_e < 30:
+			pool += ["heavy", "slash", "counter"]
+		var mv := String(pool[rng.randi_range(0, pool.size() - 1)])
+		if mv == "breathe" and plan.has("breathe"):
+			mv = "guard"
+		plan.append(mv)
+		stam = clampf(stam - float(BT_MOVES[mv]["cost"]), 0, 100)
+	return plan
+
+func _toggle_battle_test(sc: String) -> void:
+	if battle_active:
+		_leave_battle()
+		return
+	_unlock_audio()
+	battle_test_mode = true
+	battle_test_saved = {"hp": p14_hp, "money": p14_money,
+		"clock": p14_clock, "done": battle_done}
+	p14_hp = 100.0
+	opening = false
+	exam_active = false
+	act_kind = ""
+	if dlg_panel: dlg_panel.visible = false
+	if choice_panel: choice_panel.visible = false
+	_start_group_battle(sc)
+
+func _start_battle() -> void:
+	_start_group_battle("1v1")
+
+func _start_group_battle(sc: String, w := "rain", boss := false,
+		arena_x := BT_ARENA_X, arena_y := 0.0, context := "street") -> void:
+	# P2 入口（剧情默认1V1；单对多1V2/1V3；多对多暂停，队友不参战）
+	# P2-2: context=office 时在办公楼当前楼层原地开打, 战后回原位
+	battle_active = true
+	bt_phase = "group"
+	bt_result = ""
+	bt_context = context
+	bt_arena_x = arena_x
+	bt_arena_y = arena_y
+	_cancel_nav()
+	if context == "office":
+		hero_level = 4
+		indoor_factor = 1.0
+	else:
+		hero_level = 0
+		indoor_factor = 0.0
+	hero_zoff = 0.0
+	hero_floor = arena_y
+	cam_floor = arena_y
+	_apply_level_visibility()
+	if status_label: status_label.visible = false
+	if objective_label: objective_label.visible = false
+	hero_x = arena_x
+	hero_dir = 1
+	hero_custom = "bt2-hero-idle-0"
+	hero_custom_z = 0.0
+	hero_custom_y = 0.12
+	if hero: hero.visible = false
+	bt_enemy.visible = false
+	bt_enemy_blob.visible = false
+	if bt_ui: bt_ui.visible = false
+	if bt_light: bt_light.light_energy = 0.0  # 不无故打白光，靠店铺侧光/轮廓光
+	if caption_label: caption_label.visible = false
+	if clue_hint_label: clue_hint_label.visible = false
+	battle_cam_x = bt_arena_x
+	battle_cam_z = CAM_Z
+	if dlg_panel: dlg_panel.visible = false
+	if bag_panel: bag_panel.visible = false
+	if shop_panel: shop_panel.visible = false
+	if auto_btn: auto_btn.visible = false
+	if skip_btn: skip_btn.visible = false
+	if bag_btn: bag_btn.visible = false
+	if load_btn: load_btn.visible = false
+	if version_btn: version_btn.visible = false
+	if dlg_hint: dlg_hint.visible = false
+	if zone_label: zone_label.visible = false
+	if battle_test_btn:
+		battle_test_btn.text = "退出战斗"
+		battle_test_btn.visible = true
+	for sb in battle_test_btns:
+		(sb as Button).visible = false
+	zoom_target = 1.0  # 推近靠摄影机位移（真实视差），不靠FOV裁切
+	var stam := clampf(100.0 - p14_fatigue * 0.35, 55.0, 100.0)
+	group_battle.arena_x = bt_arena_x
+	group_battle.arena_y = bt_arena_y
+	group_battle.arena_indoor = context == "office"
+	group_battle.start(sc, p14_hp, stam, w, boss)
+	if audio_unlocked and bt_music:
+		bt_music.volume_db = -13.0
+		bt_music.play()
+	_update_p14_hud()
+
+func _end_battle(win: bool) -> void:
+	bt_phase = "end"
+	bt_result = "win" if win else "lose"
+	if battle_test_mode:
+		return  # 测试战斗不发奖励、不扣钱、不写存档
+	if bt_context == "office":
+		var gid := String(bt_return.get("guard_id", ""))
+		if win:
+			for g in office_guards:
+				if String(g["id"]) == gid and not bool(g["defeated"]):
+					g["defeated"] = true
+					p14_money += int(g.get("reward", 15))
+		else:
+			p14_money -= mini(p14_money, 20)
+			p14_hp = maxf(p14_hp, 28.0)
+		var pu2: Dictionary = group_battle.player()
+		if not pu2.is_empty() and win:
+			p14_hp = clampf(pu2["hp"], 1.0, 100.0)
+		p14_clock += 20
+		_p14_save()
+		_update_p14_hud()
+		return
+	if win and not battle_done:
+		battle_done = true
+		p14_money += 45
+		p14_inv["shells"] = int(p14_inv["shells"]) + 2
+	elif not win:
+		var lost := mini(p14_money, 20)
+		p14_money -= lost
+		p14_hp = maxf(p14_hp, 28.0)
+	var pu: Dictionary = group_battle.player()
+	if not pu.is_empty():
+		p14_hp = clampf(pu["hp"], 1.0, 100.0) if win else maxf(p14_hp, 28.0)
+	p14_clock += 25
+	_p14_save()
+	_update_p14_hud()
+
+func _leave_battle() -> void:
+	if group_battle and group_battle.result in ["win", "lose"]:
+		_end_battle(group_battle.result == "win")
+	# result=="escape": 主动撤退脱离, 不发奖励不扣钱不算战败
+	battle_active = false
+	bt_phase = ""
+	if group_battle: group_battle.stop()
+	if bt_ui: bt_ui.visible = false
+	bt_enemy.visible = false
+	bt_enemy_blob.visible = false
+	bt_arc.visible = false
+	for pool in bt_pools:
+		(pool as MeshInstance3D).visible = false
+	if bt_light: bt_light.light_energy = 0.0
+	bt_dmg_label.visible = false
+	hero_custom = ""
+	hero_custom_z = -999.0
+	if bt_context == "office" and not bt_return.is_empty():
+		# 回办公楼原楼层原位; 撤退则退开守卫并给冷却防立刻再触发
+		var escaped: bool = group_battle != null and group_battle.result == "escape"
+		var lost_b: bool = group_battle != null and group_battle.result == "lose"
+		hero_level = 4
+		office_floor = int(bt_return.get("floor", 0))
+		hero_x = float(bt_return.get("x", OFF_X + 2.0))
+		if escaped:
+			hero_x = clampf(hero_x - 3.2, OFF_X + 0.8, OFF_X + OFF_W - 0.8)
+			for g in office_guards:
+				if String(g["id"]) == String(bt_return.get("guard_id", "")):
+					g["cool"] = 5.0
+		if lost_b:  # 战败被拖到车库侧门边醒来(不传送回家)
+			office_floor = 0
+			hero_x = OFF_X + 2.2
+		hero_floor = _floor_y()
+		cam_floor = hero_floor
+		indoor_factor = 1.0
+	else:
+		hero_level = 0
+		hero_x = BT_ARENA_X - 1.6
+		hero_floor = 0.0
+		cam_floor = 0.0
+	bt_context = "street"
+	bt_return = {}
+	bt_arena_x = BT_ARENA_X
+	bt_arena_y = 0.0
+	if hero: hero.visible = true
+	_apply_level_visibility()
+	if bt_music and bt_music.playing:
+		bt_music.stop()
+	zoom_target = 1.0
+	for pc in parked_cars:
+		(pc as Node3D).visible = true
+	if caption_label: caption_label.visible = true
+	if zone_label: zone_label.visible = true
+	if auto_btn: auto_btn.visible = true
+	if battle_test_mode and not battle_test_saved.is_empty():
+		p14_hp = float(battle_test_saved["hp"])
+		p14_money = int(battle_test_saved["money"])
+		p14_clock = int(battle_test_saved["clock"])
+		battle_done = bool(battle_test_saved["done"])
+	battle_test_mode = false
+	battle_test_saved = {}
+	if battle_test_btn:
+		battle_test_btn.text = "战斗测试 1V1"
+		battle_test_btn.visible = not pano
+	for sb in battle_test_btns:
+		(sb as Button).visible = not pano
+	_update_p14_hud()
+
+func _bt_toggle_weapon() -> void:
+	if bt_phase != "plan" or not bt_plan.is_empty():
+		return
+	if bt_weapon == "katana":
+		if int(p14_inv["knife"]) < 1:
+			bt_hint.text = "没有短刀——修理店有售（太刀重斩出血，短刀快、反击狠）。"
+			return
+		bt_weapon = "knife"
+	else:
+		bt_weapon = "katana"
+	_bt_refresh_ui()
+
+func _bt_projected_stam() -> float:
+	var ws := _bt_weapon_stats()
+	var s := bt_stam_p
+	for mv in bt_plan:
+		s = clampf(s - float(BT_MOVES[mv]["cost"]) * float(ws["cost_k"]), 0, 100)
+	return s
+
+func _bt_pick_move(id: String) -> void:
+	if bt_phase != "plan" or bt_plan.size() >= 3:
+		return
+	var ws := _bt_weapon_stats()
+	var cost := float(BT_MOVES[id]["cost"]) * float(ws["cost_k"])
+	if cost > 0 and _bt_projected_stam() < cost:
+		bt_hint.text = "体力不够排这一招——先调息，或换短刀（耗体六成）。"
+		return
+	bt_plan.append(id)
+	bt_hint.text = "%s · %s" % [BT_MOVES[id]["name"], BT_MOVES[id]["desc"]]
+	_bt_refresh_ui()
+
+func _bt_slot_clicked(i: int) -> void:
+	if bt_phase != "plan":
+		return
+	while bt_plan.size() > i:
+		bt_plan.pop_back()
+	_bt_refresh_ui()
+
+func _bt_refresh_ui() -> void:
+	if not bt_ui:
+		return
+	var ws := _bt_weapon_stats()
+	var glyph := {"slash": "斬", "low": "逆", "thrust": "刺", "heavy": "破",
+		"guard": "守", "dodge": "闪", "counter": "反", "breathe": "息"}
+	for i in 3:
+		var chip := bt_intent_chips[i] as Label
+		chip.visible = bt_phase == "plan"
+		chip.text = "？？？" if i == 1 else String(BT_MOVES[bt_enemy_plan[i]]["name"])
+		var b := bt_slot_btns[i] as Button
+		b.text = String(glyph[bt_plan[i]]) if i < bt_plan.size() else "·"
+	bt_weapon_btn.text = String(ws["name"])
+	bt_start_btn.disabled = bt_plan.size() < 3 or bt_phase != "plan"
+	for id in BT_ORDER:
+		var b := bt_move_btns[id] as Button
+		var cost := float(BT_MOVES[id]["cost"]) * float(ws["cost_k"])
+		b.disabled = bt_phase != "plan" or bt_plan.size() >= 3 \
+			or (cost > 0 and _bt_projected_stam() < cost)
+	var vals := [p14_hp / 100.0, bt_post_p / 100.0, bt_stam_p / 100.0,
+		bt_hp_e / 95.0, bt_post_e / 100.0, bt_stam_e / 100.0]
+	for i in 6:
+		(bt_bars[i] as ColorRect).size.x = 150.0 * clampf(vals[i], 0.0, 1.0)
+
+# 接触结算: 返回事件字典并直接改状态。无命中率, 结果由招式配对+武器决定。
+func _bt_resolve(pm: String, em: String) -> Dictionary:
+	var ws := _bt_weapon_stats()
+	var ev := {"p_pose": pm, "e_pose": em, "fx": "", "dmg_p": 0.0, "dmg_e": 0.0,
+		"text": "", "sfx": "", "shake": 0.0}
+	if bt_stagger_p:
+		pm = "stagger"; ev["p_pose"] = "stagger"
+	if bt_stagger_e:
+		em = "stagger"; ev["e_pose"] = "stagger"
+	# 体力消耗
+	bt_stam_p = clampf(bt_stam_p - float(BT_MOVES.get(pm, {"cost": 0})["cost"]) * float(ws["cost_k"]), 0, 100)
+	bt_stam_e = clampf(bt_stam_e - float(BT_MOVES.get(em, {"cost": 0})["cost"]), 0, 100)
+	var p_atk := String(BT_MOVES.get(pm, {"kind": "def"})["kind"]) == "atk"
+	var e_atk := String(BT_MOVES.get(em, {"kind": "def"})["kind"]) == "atk"
+	var p_dmg := float(ws["dmg"]) * float(BT_MOVES.get(pm, {"dmg": 0})["dmg"])
+	if pm == "thrust":
+		p_dmg *= float(ws["thrust_k"])
+	var e_dmg := 11.0 * float(BT_MOVES.get(em, {"dmg": 0})["dmg"])
+	var p_post := float(BT_MOVES.get(pm, {"post": 0})["post"]) * float(ws["post_k"])
+	var e_post := float(BT_MOVES.get(em, {"post": 0})["post"]) * 1.15  # 电击棍压架势
+	if pm == "stagger" and e_atk:
+		ev["dmg_p"] = e_dmg * 1.8; ev["fx"] = "blood_p"; ev["sfx"] = "bt_cut"
+		ev["text"] = "架势崩溃——清道夫重击得手！"
+		bt_stagger_p = false; bt_post_p = 55.0
+	elif em == "stagger" and p_atk:
+		ev["dmg_e"] = p_dmg * 1.8; ev["fx"] = "blood_e"; ev["sfx"] = "bt_cut"
+		ev["text"] = "破势追击——这一刀砍实了！"
+		if bool(ws["bleed"]): bt_bleed_e = mini(bt_bleed_e + 1, 3)
+		bt_stagger_e = false; bt_post_e = 55.0
+	elif p_atk and e_atk:
+		# 拼刀: 武器拼刀值+招式重量决定谁压过谁
+		var p_pow := float(ws["clash"]) + (1.6 if pm == "heavy" else 0.0)
+		var e_pow := 2.5 + (1.6 if em == "heavy" else 0.0)
+		ev["fx"] = "spark"; ev["sfx"] = "bt_clash"; ev["shake"] = 0.5
+		if p_pow > e_pow + 0.4:
+			ev["dmg_e"] = p_dmg * 0.55; bt_post_e -= p_post * 0.9
+			ev["text"] = "拼刀压过——火花里刀锋切进他肩头！"
+			ev["fx"] = "spark_blood_e"
+		elif e_pow > p_pow + 0.4:
+			ev["dmg_p"] = e_dmg * 0.55; bt_post_p -= e_post * 0.9
+			ev["text"] = "拼刀被压——电击棍擦过肋骨，半边身子发麻！"
+			ev["fx"] = "spark_blood_p"
+		else:
+			bt_post_p -= e_post * 0.55; bt_post_e -= p_post * 0.55
+			ev["text"] = "铛！双刃相撞，火花四溅，谁也没退！"
+	elif p_atk and not e_atk:
+		match em:
+			"guard":
+				if pm == "heavy":
+					ev["dmg_e"] = p_dmg * 0.45; bt_post_e -= p_post * 1.5
+					ev["fx"] = "spark"; ev["sfx"] = "bt_break"; ev["shake"] = 0.8
+					ev["text"] = "重斬砸开格挡——他架势要崩了！"
+				elif pm == "thrust":
+					ev["dmg_e"] = p_dmg * 0.6; bt_post_e -= p_post * 0.8
+					ev["fx"] = "blood_e"; ev["sfx"] = "bt_cut"
+					ev["text"] = "突刺穿过格挡缝隙，刺中！"
+				else:
+					ev["dmg_e"] = p_dmg * 0.12; bt_post_e -= p_post
+					ev["fx"] = "spark"; ev["sfx"] = "bt_guard"
+					ev["text"] = "被格挡——架势被压。"
+			"dodge":
+				if pm == "low":
+					ev["dmg_e"] = p_dmg; ev["fx"] = "blood_e"; ev["sfx"] = "bt_cut"
+					ev["text"] = "逆袈裟扫腿——他闪身正撞上刀锋！"
+					if bool(ws["bleed"]): bt_bleed_e = mini(bt_bleed_e + 1, 3)
+				else:
+					ev["fx"] = "miss_e"; ev["sfx"] = "bt_whoosh"
+					ev["text"] = "他侧身闪开，刀锋只切到空气。"
+					bt_post_p -= 6.0
+			"counter":
+				if pm == "thrust":
+					ev["dmg_e"] = p_dmg; ev["fx"] = "blood_e"; ev["sfx"] = "bt_cut"
+					ev["text"] = "突刺不吃弹反——正中他胸口！"
+				else:
+					ev["dmg_p"] = 10.0 * 0.9; bt_post_p -= 18.0
+					ev["fx"] = "spark_blood_p"; ev["sfx"] = "bt_clash2"
+					ev["text"] = "被弹反！电击棍顺势抽回你身上！"
+			"breathe":
+				ev["dmg_e"] = p_dmg; ev["fx"] = "blood_e"; ev["sfx"] = "bt_cut"
+				ev["text"] = "他调息露了破绽——一刀砍实！"
+				if bool(ws["bleed"]): bt_bleed_e = mini(bt_bleed_e + 1, 3)
+			_:
+				ev["dmg_e"] = p_dmg; ev["fx"] = "blood_e"; ev["sfx"] = "bt_cut"
+				ev["text"] = "命中！"
+	elif e_atk and not p_atk:
+		match pm:
+			"guard":
+				if em == "heavy":
+					ev["dmg_p"] = e_dmg * 0.45; bt_post_p -= e_post * 1.5
+					ev["fx"] = "spark"; ev["sfx"] = "bt_break"; ev["shake"] = 0.8
+					ev["text"] = "重击砸开你的格挡——架势要崩！"
+				elif em == "thrust":
+					ev["dmg_p"] = e_dmg * 0.6; bt_post_p -= e_post * 0.8
+					ev["fx"] = "blood_p"; ev["sfx"] = "bt_cut2"
+					ev["text"] = "电击棍穿过格挡，捅中你！"
+				else:
+					ev["dmg_p"] = e_dmg * 0.12; bt_post_p -= e_post
+					ev["fx"] = "spark"; ev["sfx"] = "bt_guard"
+					ev["text"] = "格挡住——手臂被震得发麻。"
+			"dodge":
+				if em == "low":
+					ev["dmg_p"] = e_dmg; ev["fx"] = "blood_p"; ev["sfx"] = "bt_cut2"
+					ev["text"] = "扫腿正中——闪避被克！"
+					bt_bleed_p = mini(bt_bleed_p + 1, 3)
+				else:
+					ev["fx"] = "miss_p"; ev["sfx"] = "bt_dodge"
+					ev["text"] = "闪开！棍风擦过耳边，他收势不及。"
+					bt_post_e -= 8.0
+			"counter":
+				if em == "thrust":
+					ev["dmg_p"] = e_dmg; ev["fx"] = "blood_p"; ev["sfx"] = "bt_cut2"
+					ev["text"] = "突刺不吃弹反——你被捅中！"
+				else:
+					ev["dmg_e"] = 12.0 * float(ws["counter_k"])
+					bt_post_e -= 20.0
+					ev["fx"] = "spark_blood_e"; ev["sfx"] = "bt_clash2"
+					ev["text"] = "弹反成功——回刺入肉！"
+					if bool(ws["bleed"]): bt_bleed_e = mini(bt_bleed_e + 1, 3)
+			"breathe":
+				ev["dmg_p"] = e_dmg; ev["fx"] = "blood_p"; ev["sfx"] = "bt_cut2"
+				ev["text"] = "调息被抓——电击棍砸实！"
+				bt_bleed_p = mini(bt_bleed_p + 1, 3)
+			_:
+				ev["dmg_p"] = e_dmg; ev["fx"] = "blood_p"; ev["sfx"] = "bt_cut2"
+				ev["text"] = "中招！"
+	else:
+		ev["text"] = "两人对峙，呼吸声压过雨声。"
+		ev["sfx"] = ""
+	# 架势崩溃判定
+	if bt_post_p <= 0 and not bt_stagger_p:
+		bt_stagger_p = true; bt_post_p = 0.0
+		ev["text"] += " 你的架势崩了！"
+	if bt_post_e <= 0 and not bt_stagger_e:
+		bt_stagger_e = true; bt_post_e = 0.0
+		ev["text"] += " 他架势崩了——下一拍追击！"
+	bt_post_p = clampf(bt_post_p, 0, 100)
+	bt_post_e = clampf(bt_post_e, 0, 100)
+	p14_hp = clampf(p14_hp - float(ev["dmg_p"]), 0, 100)
+	bt_hp_e = clampf(bt_hp_e - float(ev["dmg_e"]), 0, 95)
+	return ev
+
+func _bt_start_round() -> void:
+	if bt_phase != "plan" or bt_plan.size() < 3:
+		return
+	bt_phase = "anim"
+	bt_beat = 0
+	bt_beat_t = 0.0
+	bt_beat_applied = false
+	bt_whooshed = false
+	bt_panel.visible = false
+	bt_hint.text = ""
+	_bt_refresh_ui()
+
+func _bt_pose_name(who: String, move: String, stage: int) -> String:
+	# stage 0蓄势 1命中 2收招; 防御招2帧
+	var frames := {"slash": 3, "low": 3, "thrust": 3, "heavy": 3, "counter": 3,
+		"guard": 2, "dodge": 2, "breathe": 2, "stagger": 2, "hit": 2, "idle": 2}
+	var n := int(frames.get(move, 2))
+	var idx := mini(stage, n - 1)
+	if move == "counter" and stage == 0:
+		idx = 0
+	return "bt-%s-%s-%d" % [who, move, idx]
+
+func _bt_seg(u: float, a: float, b: float) -> float:
+	var t := clampf((u - a) / maxf(b - a, 0.001), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+func _bt_move_offset(move: String, u: float) -> Vector2:
+	# 返回 (前冲距离, 上跳) —— 多段: 蓄势后撤 -> 突进 -> 命中定格 -> 收招回位带过冲
+	var dash := {"slash": 0.88, "low": 0.98, "thrust": 1.22, "heavy": 0.82,
+		"guard": 0.14, "dodge": -0.80, "counter": 0.95, "breathe": 0.0,
+		"hit": -0.42, "stagger": -0.18, "idle": 0.0}
+	var hop := {"slash": 0.14, "low": -0.07, "thrust": 0.03, "heavy": 0.40,
+		"guard": -0.03, "dodge": 0.20, "counter": 0.10, "breathe": 0.0,
+		"hit": 0.06, "stagger": 0.0, "idle": 0.0}
+	var d := float(dash.get(move, 0.0))
+	var h := float(hop.get(move, 0.0))
+	var fwd := 0.0
+	var up := 0.0
+	if move in ["guard", "breathe", "idle"]:
+		fwd = d * _bt_seg(u, 0.0, 0.3) * (1.0 - _bt_seg(u, 0.7, 1.0))
+		up = h * sin(PI * clampf(u, 0.0, 1.0))
+	elif move == "dodge":
+		fwd = d * _bt_seg(u, 0.05, 0.32) * (1.0 - _bt_seg(u, 0.62, 0.98))
+		up = h * sin(PI * _bt_seg(u, 0.05, 0.55))
+	elif move == "counter":
+		# 先退半步卸力, 命中瞬间弹反突进
+		fwd = -0.30 * _bt_seg(u, 0.0, 0.30) + (d + 0.30) * _bt_seg(u, 0.34, 0.48)
+		fwd *= 1.0 - _bt_seg(u, 0.70, 1.0)
+		up = h * sin(PI * _bt_seg(u, 0.34, 0.75))
+	elif move in ["hit", "stagger"]:
+		fwd = d * _bt_seg(u, 0.36, 0.50) * (1.0 - _bt_seg(u, 0.72, 1.0))
+		up = h * sin(PI * _bt_seg(u, 0.36, 0.8))
+	else:
+		# 攻击招: 蓄势后撤 -> 爆发突进 -> 定格微震 -> 收招过冲回位
+		fwd = -0.22 * _bt_seg(u, 0.0, 0.26)
+		fwd += (d + 0.22) * _bt_seg(u, 0.26, 0.42)
+		if u > 0.42 and u < 0.62:
+			fwd += sin((u - 0.42) * 60.0) * 0.012
+		fwd *= 1.0 - _bt_seg(u, 0.66, 1.0)
+		up = h * sin(PI * _bt_seg(u, 0.24, 0.72))
+	return Vector2(fwd, up)
+
+func _bt_spawn_ghost(tex_name: String, pos: Vector3, flip: bool, col: Color) -> void:
+	for g in bt_ghosts:
+		var gs := g as Sprite3D
+		if not gs.visible:
+			gs.texture = load_tex(tex_name)
+			gs.position = pos
+			gs.flip_h = flip
+			gs.modulate = col
+			gs.set_meta("life", 0.30)
+			gs.visible = true
+			return
+
+func _bt_spawn_streak(pos: Vector3, dir: float, col: Color, tall := 1.0) -> void:
+	for st in bt_streaks:
+		var ss := st as Sprite3D
+		if not ss.visible:
+			ss.position = pos
+			ss.scale = Vector3(dir * randf_range(0.8, 1.25), tall, 1.0)
+			ss.modulate = col
+			ss.set_meta("life", 0.26)
+			ss.set_meta("vel", Vector3(dir * randf_range(5.0, 8.0), randf_range(-0.4, 0.4), 0.0))
+			ss.visible = true
+			return
+
+func _bt_fx_update(delta: float) -> void:
+	_bt_sync_enemy_outline()
+	# 残影淡出 / 光条飞散 / 闪光衰减 / 光池呼吸跟随 / 战斗光衰减
+	for g in bt_ghosts:
+		var gs := g as Sprite3D
+		if gs.visible:
+			var life := float(gs.get_meta("life")) - delta
+			gs.set_meta("life", life)
+			var c := gs.modulate
+			c.a = clampf(life / 0.30, 0.0, 1.0) * 0.55
+			gs.modulate = c
+			if life <= 0.0:
+				gs.visible = false
+	for st in bt_streaks:
+		var ss := st as Sprite3D
+		if ss.visible:
+			var life2 := float(ss.get_meta("life")) - delta
+			ss.set_meta("life", life2)
+			ss.position += (ss.get_meta("vel") as Vector3) * delta
+			var c2 := ss.modulate
+			c2.a = clampf(life2 / 0.26, 0.0, 1.0) * 0.85
+			ss.modulate = c2
+			if life2 <= 0.0:
+				ss.visible = false
+	if bt_flash > 0.0:
+		bt_flash = maxf(bt_flash - delta * 5.5, 0.0)
+	if bt_flash_rect:
+		bt_flash_rect.color.a = bt_flash * 0.30
+	if bt_light and battle_active:
+		bt_light.light_energy = lerpf(bt_light.light_energy, 2.6, clampf(delta * 7.0, 0, 1))
+		bt_light.light_color = bt_light.light_color.lerp(
+			Color(0.55, 0.80, 1.0), clampf(delta * 5.0, 0, 1))
+	for i in bt_pools.size():
+		var pool := bt_pools[i] as MeshInstance3D
+		if not pool.visible:
+			continue
+		var px := bt_hero_x if i == 0 else bt_enemy_x
+		pool.position.x = px
+		var pulse := 1.0 + 0.10 * sin(t_now * 5.0 + float(i) * 2.4) + bt_flash * 0.7
+		pool.scale = Vector3(pulse, 1.0, pulse)
+		var gm := bt_pool_mats[i] as StandardMaterial3D
+		var base_a := 0.24 if i == 0 else 0.22
+		gm.albedo_color.a = base_a + bt_flash * 0.35
+
+func _bt_sync_enemy_outline() -> void:
+	# 人物描边已去掉(Hao最新): 敌人靠单边轮廓光+目标标记识别, 不再红描边
+	var src: Sprite3D = bt_enemy if battle_active else bt_street_enemy
+	var show := false
+	var offs := [Vector2(0.035, 0), Vector2(-0.035, 0), Vector2(0, 0.035), Vector2(0, -0.035)]
+	var pulse := 0.80 + 0.20 * sin(t_now * 4.5)
+	for i in bt_enemy_outlines.size():
+		var o := bt_enemy_outlines[i] as Sprite3D
+		o.visible = show
+		if show:
+			o.texture = src.texture
+			o.position = src.position + Vector3(offs[i].x, offs[i].y, -0.03)
+			o.rotation.z = src.rotation.z
+			o.modulate = Color(1.0, 0.10, 0.12, pulse)
+
+func _bt_street_update() -> void:
+	# P1-4 完成后清道夫在东街站桩盯梢(红描边), 打完消失
+	if bt_street_enemy:
+		var show := story_dead and p14_stage >= 5 and not battle_done \
+			and not battle_active and hero_level == 0 and not opening
+		bt_street_enemy.visible = show
+		if show:
+			bt_street_enemy.texture = load_tex(
+				"bt2-enemy-idle-%d" % (int(t_now * 2.2) % 2))
+			bt_street_enemy.position = Vector3(BT_ARENA_X + 1.15, 1.12, 0.0)
+	_bt_sync_enemy_outline()
+
+func _update_battle(delta: float) -> void:
+	# P2-1A：共享连续时间轴由 battle_group.gd 推进
+	zoom_target = 1.0
+	hero_x = BT_ARENA_X
+	if hero: hero.visible = false
+	if group_battle:
+		group_battle.tick(delta)
+
+func _bt_apply_fx(ev: Dictionary) -> void:
+	var fx := String(ev["fx"])
+	var mid := Vector3(BT_ARENA_X, 1.30, 0.30)
+	var dmg := maxf(float(ev["dmg_p"]), float(ev["dmg_e"]))
+	# 火星克制: 只在拼刀/格挡出现一小簇
+	if fx.contains("spark"):
+		bt_spark_fx.position = mid
+		bt_spark_fx.restart()
+	if fx.contains("blood_e"):
+		bt_blood_fx.position = Vector3(bt_enemy_x - 0.2, 1.35 + bt_enemy_y, 0.30)
+		bt_blood_fx.restart()
+	if fx.contains("blood_p"):
+		bt_blood_fx.position = Vector3(bt_hero_x + 0.2, 1.35 + bt_hero_y, 0.30)
+		bt_blood_fx.restart()
+	if float(ev["shake"]) > 0.0:
+		cam_shake = maxf(cam_shake, float(ev["shake"]) * 0.45)
+	elif dmg >= 10.0:
+		cam_shake = maxf(cam_shake, 0.22)
+	# 顿帧+闪光+光源爆发: 重击/破势最强, 普通命中轻点
+	if dmg >= 16.0 or float(ev["shake"]) >= 0.8:
+		bt_hitstop = 0.11
+		bt_flash = 1.0
+	elif dmg >= 8.0 or fx.contains("spark"):
+		bt_hitstop = 0.065
+		bt_flash = 0.55
+	if bt_light:
+		bt_light.light_energy = 3.2 + bt_flash * 4.5
+		bt_light.light_color = Color(0.45, 0.95, 1.0) if float(ev["dmg_e"]) >= float(ev["dmg_p"]) \
+			else Color(1.0, 0.40, 0.65)
+		bt_light.position = Vector3(BT_ARENA_X, 2.4, 2.6)
+	# 光条: 命中方向飞散的霓虹光带
+	if dmg >= 4.0:
+		var dir := 1.0 if float(ev["dmg_e"]) >= float(ev["dmg_p"]) else -1.0
+		var col := Color(0.40, 0.95, 1.0, 0.9) if dir > 0.0 else Color(1.0, 0.40, 0.70, 0.9)
+		for i in 3:
+			_bt_spawn_streak(mid + Vector3(0, randf_range(-0.45, 0.45), 0.05 * i),
+				dir, col, randf_range(0.7, 1.6))
+	elif fx.contains("spark"):
+		_bt_spawn_streak(mid, 1.0, Color(1.0, 0.85, 0.45, 0.8), 0.8)
+		_bt_spawn_streak(mid, -1.0, Color(1.0, 0.85, 0.45, 0.8), 0.8)
+	if dmg >= 1.0:
+		var on_enemy := float(ev["dmg_e"]) >= float(ev["dmg_p"])
+		bt_dmg_label.text = "-%d" % int(round(dmg))
+		bt_dmg_label.modulate = Color(0.55, 0.98, 1.0) if on_enemy else Color(1.0, 0.42, 0.55)
+		bt_dmg_label.position = Vector3(
+			(bt_enemy_x if on_enemy else bt_hero_x), 2.25, 0.35)
+		bt_dmg_label.pixel_size = 0.0062
+		bt_dmg_label.visible = true
+		bt_dmg_t = 0.85
+	if String(ev["sfx"]) != "":
+		_bt_play_sfx(String(ev["sfx"]), -6.0, randf_range(0.95, 1.06))
+	elif fx.begins_with("miss"):
+		_bt_play_sfx("bt_whoosh", -10.0)
+
+func _bt_round_end() -> void:
+	# 出血结算 + 体力/架势恢复
+	var notes: Array = []
+	if bt_bleed_e > 0:
+		bt_hp_e = clampf(bt_hp_e - bt_bleed_e * 3.0, 0, 95)
+		notes.append("他伤口喷血 -%d" % (bt_bleed_e * 3))
+	if bt_bleed_p > 0:
+		p14_hp = clampf(p14_hp - bt_bleed_p * 3.0, 0, 100)
+		notes.append("你伤口渗血 -%d" % (bt_bleed_p * 3))
+	bt_stam_p = clampf(bt_stam_p + 14.0, 0, 100)
+	bt_stam_e = clampf(bt_stam_e + 14.0, 0, 100)
+	if not bt_stagger_p:
+		bt_post_p = clampf(bt_post_p + 7.0, 0, 100)
+	if not bt_stagger_e:
+		bt_post_e = clampf(bt_post_e + 7.0, 0, 100)
+	if bt_hp_e <= 0.0:
+		bt_enemy.texture = load_tex("bt-enemy-down-0")
+		hero_custom = "bt-hero-win-0"
+		_end_battle(true)
+		return
+	if p14_hp <= 0.0:
+		hero_custom = "bt-hero-down-0"
+		_end_battle(false)
+		return
+	bt_round += 1
+	bt_plan = []
+	bt_enemy_plan = _bt_enemy_plan()
+	bt_phase = "plan"
+	bt_panel.visible = true
+	bt_log.text = "第%d回合%s" % [bt_round,
+		(" · " + "，".join(notes)) if notes.size() > 0 else ""]
+	bt_hint.text = "重新排三拍"
+	_bt_refresh_ui()
+	_update_p14_hud()
+
+func _run_battletest() -> void:
+	var fails := 0
+	_p14_setup_free()
+	p14_stage = 5; p14_done = true; p14_hp = 80.0
+	p14_inv["knife"] = 1
+	_start_battle()
+	if not battle_active or bt_phase != "plan": fails += 1; print("FAIL bt start")
+	# 接触矩阵逐项
+	var cases := [
+		# [玩家招, 敌招, 期望: dmg_e>0 / dmg_p>0 / spark]
+		["slash", "breathe", "e"], ["slash", "dodge", "none"],
+		["low", "dodge", "e"], ["thrust", "counter", "e"],
+		["slash", "counter", "p"], ["counter", "slash", "e"],
+		["counter", "thrust", "p"], ["dodge", "slash", "none"],
+		["dodge", "low", "p"], ["breathe", "slash", "p"],
+	]
+	for c in cases:
+		p14_hp = 80.0; bt_hp_e = 95.0; bt_post_p = 100; bt_post_e = 100
+		bt_stam_p = 100; bt_stam_e = 100; bt_stagger_p = false; bt_stagger_e = false
+		var ev := _bt_resolve(String(c[0]), String(c[1]))
+		var got := "e" if float(ev["dmg_e"]) > 1.0 else ("p" if float(ev["dmg_p"]) > 1.0 else "none")
+		if got != String(c[2]):
+			fails += 1; print("FAIL bt matrix ", c, " got ", got, " ev=", ev)
+	# 拼刀火花 + 太刀压电击棍
+	p14_hp = 80.0; bt_hp_e = 95.0; bt_post_p = 100; bt_post_e = 100
+	bt_weapon = "katana"
+	var ev2 := _bt_resolve("slash", "slash")
+	if not String(ev2["fx"]).contains("spark"): fails += 1; print("FAIL bt clash spark")
+	if float(ev2["dmg_e"]) <= 0.0: fails += 1; print("FAIL bt katana clash win")
+	# 短刀拼刀被压 + 反击更狠 + 耗体少
+	bt_weapon = "knife"; bt_hp_e = 95.0; p14_hp = 80.0
+	bt_post_p = 100; bt_post_e = 100; bt_stam_p = 100
+	var ev3 := _bt_resolve("slash", "slash")
+	if float(ev3["dmg_p"]) <= 0.0: fails += 1; print("FAIL bt knife clash lose")
+	var stam_after_knife := bt_stam_p
+	bt_weapon = "katana"; bt_stam_p = 100; bt_post_p = 100; bt_post_e = 100
+	_bt_resolve("slash", "guard")
+	if bt_stam_p >= stam_after_knife: fails += 1; print("FAIL bt weapon cost diff")
+	# 重斬破格挡架势大损
+	bt_post_e = 100; bt_hp_e = 95.0
+	_bt_resolve("heavy", "guard")
+	if bt_post_e > 55.0: fails += 1; print("FAIL bt heavy guardbreak post=", bt_post_e)
+	# 架势崩 -> 下一拍追击暴击
+	bt_post_e = 5.0; bt_hp_e = 95.0; bt_stagger_e = false
+	_bt_resolve("slash", "guard")
+	if not bt_stagger_e: fails += 1; print("FAIL bt stagger set")
+	var ev4 := _bt_resolve("slash", "guard")
+	if float(ev4["dmg_e"]) < 20.0: fails += 1; print("FAIL bt stagger crit ", ev4["dmg_e"])
+	# 完整回合: 排三拍 -> 动画推进 -> 回到规划/结束
+	bt_weapon = "katana"; p14_hp = 90.0; bt_hp_e = 95.0
+	bt_post_p = 100; bt_post_e = 100; bt_stam_p = 100; bt_stam_e = 100
+	bt_stagger_p = false; bt_stagger_e = false; bt_bleed_e = 0; bt_bleed_p = 0
+	bt_phase = "plan"; bt_plan = []
+	bt_enemy_plan = ["slash", "guard", "thrust"]
+	_bt_pick_move("counter"); _bt_pick_move("heavy"); _bt_pick_move("low")
+	if bt_plan.size() != 3: fails += 1; print("FAIL bt plan pick")
+	_bt_start_round()
+	for i in 200:
+		if bt_phase != "anim": break
+		_update_battle(0.05)
+	if bt_phase != "plan" and bt_phase != "end":
+		fails += 1; print("FAIL bt round flow phase=", bt_phase)
+	# 胜利结算: 钱+存档+battle_done
+	var money0 := p14_money
+	bt_hp_e = 1.0; bt_phase = "plan"; bt_plan = []
+	bt_enemy_plan = ["breathe", "breathe", "breathe"]
+	bt_stagger_e = false; bt_post_e = 100
+	_bt_pick_move("slash"); _bt_pick_move("slash"); _bt_pick_move("slash")
+	_bt_start_round()
+	for i in 200:
+		if bt_phase != "anim": break
+		_update_battle(0.05)
+	if bt_result != "win" or not battle_done: fails += 1; print("FAIL bt win ", bt_result)
+	if p14_money != money0 + 45: fails += 1; print("FAIL bt loot money=", p14_money)
+	_leave_battle()
+	if battle_active or hero_custom != "": fails += 1; print("FAIL bt leave")
+	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	print("BATTLETEST ", "PASS 3beat-matrix-clash-weapons-stagger-round-win" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+func _run_battledemo(delta: float) -> void:
+	# 演示: 街道红描边敌人 -> 极简规划界面 -> 三拍交锋 -> 胜利, 截图+GIF帧
+	demo_frame += 1
+	delta = 1.0 / 15.0
+	if demo_frame == 1:
+		DirAccess.remove_absolute("user://nightingale_p14.cfg")
+		_p14_setup_free()
+		p14_stage = 5; p14_done = true; p14_hp = 86.0
+		p14_inv["knife"] = 1
+		audio_unlocked = true
+		opening = false
+		hero_level = 0
+		hero_x = BT_ARENA_X - 1.4
+		if dlg_panel: dlg_panel.visible = false
+		if dlg_hint: dlg_hint.visible = false
+		if version_btn: version_btn.visible = false
+		if skip_btn: skip_btn.visible = false
+		if auto_btn: auto_btn.visible = false
+		_update_p14_hud()
+		hero_dir = 1
+		_apply_level_visibility()
+	if demo_frame == 14:
+		_start_battle()
+		bt_enemy_plan = ["slash", "heavy", "guard"]
+		_bt_refresh_ui()
+	var script := {
+		38: func() -> void: _bt_pick_move("counter"),
+		53: func() -> void: _bt_pick_move("slash"),
+		68: func() -> void: _bt_pick_move("heavy"),
+		88: func() -> void: _bt_start_round(),
+	}
+	if script.has(demo_frame):
+		(script[demo_frame] as Callable).call()
+	_bt_street_update()
+	if battle_active:
+		_update_battle(delta)
+	if demo_frame == 183 and bt_phase == "plan":
+		bt_hp_e = 12.0
+		bt_enemy_plan = ["breathe", "slash", "guard"]
+		_bt_pick_move("slash"); _bt_pick_move("counter"); _bt_pick_move("thrust")
+		_bt_refresh_ui()
+	if demo_frame == 208 and bt_phase == "plan":
+		_bt_start_round()
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	DirAccess.make_dir_recursive_absolute("res://capture")
+	if demo_frame >= 16 and demo_frame % 2 == 0:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/btframe_%03d.png" % (demo_frame / 2))
+	if demo_frame == 10:
+		get_viewport().get_texture().get_image().save_png("res://battle-street.png")
+	if demo_frame == 79:
+		get_viewport().get_texture().get_image().save_png("res://battle-plan.png")
+	if demo_frame == 97:
+		get_viewport().get_texture().get_image().save_png("res://battle-clash.png")
+	if demo_frame == 133:
+		get_viewport().get_texture().get_image().save_png("res://battle-heavy.png")
+	if demo_frame >= 300:
+		get_viewport().get_texture().get_image().save_png("res://battle-end.png")
+		print("BATTLEDEMO DONE phase=", bt_phase, " result=", bt_result,
+			" hp=", p14_hp, " enemy=", bt_hp_e)
+		get_tree().quit()
+
+
+func _run_interactdemo(delta: float) -> void:
+	interact_t += delta
+	var acts := ["shower", "toilet", "cook", "eat", "sofa", "tv", "phone", "lamp", "smoke", "sleep"]
+	if interact_step == -1 and interact_t > 1.0:
+		interact_step = 0
+		interact_t = 0.0
+		_p14_setup_free()
+		hero_x = APT_X + 7.45
+		_start_action(acts[0], 30.0, func() -> void: pass)
+	elif interact_step >= 0 and interact_t > 1.2:
+		get_viewport().get_texture().get_image().save_png(
+			"res://interact-%s.png" % acts[interact_step])
+		interact_step += 1
+		interact_t = 0.0
+		if interact_step >= acts.size():
+			print("INTERACTDEMO DONE")
+			get_tree().quit()
+		else:
+			_start_action(acts[interact_step], 30.0, func() -> void: pass)
+	_update_action(delta)
+	_set_state(t_now + delta)
+
+func _run_rundemo(delta: float) -> void:
+	rundemo_t += delta
+	if rundemo_n == 0 and rundemo_t > 0.8 and not nav_has:
+		_p14_setup_free()
+		hero_level = 0
+		_apply_level_visibility()
+		hero_x = -16.0
+		_nav_to(14.0, 1)
+		hero_running = true
+	if nav_has:
+		_nav_step(delta)
+	_set_state(t_now + delta)
+	if rundemo_t > 1.0 and hero_running:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/runframe_%03d.png" % rundemo_n)
+		rundemo_n += 1
+		rundemo_t = 0.85
+	if rundemo_n >= 36:
+		print("RUNDEMO DONE frames=", rundemo_n, " x=", hero_x)
+		get_tree().quit()
+
+# ---------- P2-1A 群战验收 ----------
+func _group_sim(sc: String, seconds: float) -> Dictionary:
+	# 无头快进：玩家自动排指令链，验证时间轴/群战不卡死
+	_start_group_battle(sc)
+	var t := 0.0
+	var guard_used := false
+	while t < seconds and group_battle.result == "":
+		if group_battle.window_open:
+			group_battle.queue_player("heavy")
+			group_battle.queue_player("slash")
+			group_battle.queue_player("guard")  # 2+1+1=4时间槽
+			group_battle.execute_window()
+		group_battle.tick(0.05)
+		t += 0.05
+		if not guard_used and t > 3.0 and group_battle.player()["reserve"] >= 25.0:
+			group_battle.queue_player("dodge")  # 执行段临时闪避（行动资源）
+			guard_used = true
+	var dmg_dealt := 0.0
+	for u in group_battle.units:
+		if u["side"] == 1:
+			dmg_dealt += u["maxhp"] - u["hp"]
+	return {"result": group_battle.result, "t": t, "dmg": dmg_dealt,
+		"units": group_battle.units.size(), "guard": guard_used,
+		"player_hp": group_battle.player()["hp"]}
+
+func _run_grouptest() -> void:
+	var fails := 0
+	# 像素四动作帧: 探索同款人物, 横斩/重劈三收招/招架/侧闪帧序不同且可加载
+	var fake := {"side": 0, "state": "act", "act": "slash", "act_t": 0.58,
+		"act_dur": 1.0, "id": 0, "anim_outcome": "miss", "hit_kind": "light",
+		"impact_t": 0.0, "move_phase": 0.0, "dodge_lat": 1.0}
+	_start_group_battle("1v1")
+	var spr0 = group_battle.units[0].get("char")
+	if spr0 == null or not (spr0 is Sprite3D): fails += 1; print("FAIL no-pixel-char")
+	elif absf((spr0 as Sprite3D).pixel_size - 0.024) > 0.0001: fails += 1; print("FAIL pixel-size")
+	if group_battle.frame_name(fake) != "btp-hero-slash-6": fails += 1; print("FAIL slash-frame ", group_battle.frame_name(fake))
+	fake["act"] = "heavy"; fake["act_t"] = 0.80
+	var rec := {}
+	for oc in ["hit", "miss", "parried"]:
+		fake["anim_outcome"] = oc
+		rec[oc] = group_battle.frame_name(fake)
+	if rec["hit"] == rec["miss"] or rec["miss"] == rec["parried"]: fails += 1; print("FAIL heavy-recoveries-same ", rec)
+	fake["act"] = "parry"; fake["act_t"] = 0.48
+	if not group_battle.frame_name(fake).begins_with("btp-hero-parry-"): fails += 1; print("FAIL parry-frame")
+	fake["act"] = "dodge"; fake["act_t"] = 0.52
+	if not group_battle.frame_name(fake).begins_with("btp-hero-sidestep-"): fails += 1; print("FAIL sidestep-frame")
+	fake["side"] = 1; fake["act"] = "slash"; fake["act_t"] = 0.58
+	if group_battle.frame_name(fake) != "btp-enemy-slash-6": fails += 1; print("FAIL enemy-frame")
+	_leave_battle()
+	# 1V1：能造成伤害、时间轴推进
+	var r1 := _group_sim("1v1", 40.0)
+	print("GROUP 1v1 ", r1)
+	if r1["units"] != 2 or r1["dmg"] <= 0.0: fails += 1; print("FAIL 1v1")
+	# 1V2：两敌独立行动、自动接近
+	var r2 := _group_sim("1v2", 40.0)
+	print("GROUP 1v2 ", r2)
+	if r2["units"] != 3 or r2["dmg"] <= 0.0: fails += 1; print("FAIL 1v2")
+	# 1V3：三敌错落包夹、独立行动（多对多暂停，无队友）
+	var r3 := _group_sim("1v3", 45.0)
+	print("GROUP 1v3 ", r3, " stats=", group_battle.stats)
+	if r3["units"] != 4 or r3["dmg"] <= 0.0: fails += 1; print("FAIL 1v3")
+	for u in group_battle.units:
+		if u["side"] == 0 and not u["is_player"]:
+			fails += 1; print("FAIL ally-present")
+	if int(group_battle.stats["hits"]) <= 0: fails += 1; print("FAIL no-hits")
+	# 重击时间代价 > 轻击（去蓄势）
+	if float(group_battle.ACT["heavy"]["dur"]) <= float(group_battle.ACT["slash"]["dur"]):
+		fails += 1; print("FAIL heavy-time-cost")
+	# 战斗简化: 七牌/4时间槽(重斩2槽)/删前后带逼近后撤/自动接近/撤退
+	_start_group_battle("1v1")
+	if group_battle.cards.size() != 7: fails += 1; print("FAIL card-count ", group_battle.cards.size())
+	for bad in ["advance", "retreat", "lane_up", "lane_dn"]:
+		if group_battle.ACT.has(bad): fails += 1; print("FAIL removed-act ", bad)
+	group_battle.queue_player("heavy")
+	group_battle.queue_player("heavy")
+	group_battle.queue_player("slash")  # 2+2+1>4 应被拒
+	if group_battle.slots_used(group_battle.player()) != 4 or group_battle.player()["queue"].size() != 2:
+		fails += 1; print("FAIL slots ", group_battle.player()["queue"])
+	group_battle.undo_queue(); group_battle.undo_queue()
+	# 远距选攻击自动接近占时
+	group_battle.units[0]["x"] = -2.8
+	group_battle.units[1]["x"] = 1.8
+	var ap: float = group_battle.approach_time(group_battle.units[0], group_battle.units[1])
+	group_battle.queue_player("slash")
+	group_battle.execute_window()
+	var saw_approach := false
+	var guard_n := 0
+	while guard_n < 80 and group_battle.result == "":
+		group_battle.tick(0.05)
+		guard_n += 1
+		if float(group_battle.units[0].get("approach_t", 0.0)) > 0.0:
+			saw_approach = true
+		if group_battle.window_open:
+			break
+	print("SIMPLIFY approach_t=", ap, " saw=", saw_approach, " dist=", group_battle.dist_to(group_battle.units[0], group_battle.units[1]))
+	if ap <= 0.0 or not saw_approach: fails += 1; print("FAIL auto-approach")
+	# 撤退结束战斗 / BOSS无法撤离
+	if not group_battle.window_open:
+		group_battle._open_window()
+	group_battle.try_escape()
+	if group_battle.result != "escape": fails += 1; print("FAIL escape")
+	_leave_battle()
+	_start_group_battle("1v1")
+	group_battle.no_escape = true
+	group_battle.try_escape()
+	if group_battle.result == "escape": fails += 1; print("FAIL boss-escape")
+	_leave_battle()
+	# P2-1C 天气规则：雨夜移速/视线/招架窗打折，积水更滑，平衡耗尽滑倒，敌我同规
+	_start_group_battle("1v1", "clear")
+	group_battle.units[0]["x"] = -0.2; group_battle.units[0]["z"] = 0.0
+	var clear_move: float = group_battle.move_speed_mult(group_battle.units[0])
+	var clear_sight: float = group_battle.sight_mult()
+	group_battle.set_weather("rain")
+	var rain_move: float = group_battle.move_speed_mult(group_battle.units[0])
+	var rain_sight: float = group_battle.sight_mult()
+	var rain_parry: float = group_battle.parry_window_mult()
+	group_battle.units[0]["x"] = -1.15; group_battle.units[0]["z"] = 0.0
+	var puddle_move: float = group_battle.move_speed_mult(group_battle.units[0])
+	print("WEATHER clear_move=", clear_move, " rain_move=", rain_move, " puddle_move=", puddle_move,
+		" sight=", clear_sight, "->", rain_sight, " parry=", rain_parry)
+	if not (rain_move < clear_move and puddle_move < rain_move and rain_sight < clear_sight and rain_parry < 0.72):
+		fails += 1; print("FAIL weather-rules")
+	group_battle.units[1]["balance"] = 10.0
+	group_battle._lose_balance(group_battle.units[1], 20.0, "test")
+	if int(group_battle.stats["slips"]) <= 0 or group_battle.units[1]["state"] != "guardbreak":
+		fails += 1; print("FAIL slip")
+	if int(group_battle.stats["cards"]) <= 0: fails += 1; print("FAIL situation-card")
+	_leave_battle()
+	print("GROUPTEST ", "PASS 1v1-1v2-1v3-pixel4actions-7cards-4slots-approach-escape-weather" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+func _run_groupdemo(delta: float) -> void:
+	# 三场景依次演示并截图：1V1→1V2→1V3，帧存 capture/group_*.png
+	groupdemo_t += delta
+	if groupdemo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		_start_group_battle("1v1")
+		groupdemo_stage = 1
+		groupdemo_t = 0.0
+		return
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	if group_battle.window_open and group_battle.result == "" and groupdemo_t > 1.15:
+		# 四动作展示：逼近→横斩→重劈→招架（后续窗口侧闪/横斩）
+		if groupdemo_t < 3.0:
+			group_battle.queue_player("slash")
+			group_battle.queue_player("heavy")
+			group_battle.queue_player("parry")
+		else:
+			group_battle.queue_player("dodge")
+			group_battle.queue_player("slash")
+			group_battle.queue_player("heavy")
+		group_battle.execute_window()
+	var sc_name: String = ["", "1v1", "1v2", "1v3"][groupdemo_stage]
+	if groupdemo_t > 0.95 and groupdemo_t < 1.0:
+		get_viewport().get_texture().get_image().save_png("res://group-%s-plan.png" % sc_name)
+	for shot in [[2.05, "slash"], [3.05, "heavy"], [4.35, "sidestep"], [5.6, "clash"]]:
+		if absf(groupdemo_t - float(shot[0])) < delta * 0.6:
+			get_viewport().get_texture().get_image().save_png(
+				"res://battle-pixel-%s-%s.png" % [sc_name, String(shot[1])])
+	DirAccess.make_dir_recursive_absolute("res://capture")
+	if int(groupdemo_t * 12.0) != int((groupdemo_t - delta) * 12.0):
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/group_%s_%03d.png" % [sc_name, int(groupdemo_t * 12.0)])
+	if groupdemo_t > 6.5:
+		get_viewport().get_texture().get_image().save_png("res://group-%s.png" % sc_name)
+		groupdemo_stage += 1
+		groupdemo_t = 0.0
+		if groupdemo_stage > 3:
+			print("GROUPDEMO DONE")
+			get_tree().quit()
+		else:
+			_start_group_battle(["", "1v1", "1v2", "1v3"][groupdemo_stage])
+
+
+func _run_p2demo(delta: float) -> void:
+	# P2-1B 深化验收：正式夜市 15 秒连续交锋（横斩/突刺/招架/重劈/侧闪/受击）
+	# --p2demo 正常特效版 / --p2demo-nofx 关闭特效版，同脚本同动作对照
+	if p2demo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		_start_group_battle("1v1")
+		group_battle.fx_enabled = not p2demo_nofx
+		for u in group_battle.units:
+			u["hp"] = 400.0
+			u["maxhp"] = 400.0
+			u["posture"] = 400.0
+		p2demo_stage = 1
+		p2demo_t = 0.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		return
+	p2demo_t += delta
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	var t := p2demo_t
+	var script := [[1.2, ["slash", "thrust"]],
+		[4.6, ["parry", "slash"]],
+		[8.0, ["heavy", "slash"]],
+		[11.4, ["dodge", "slash", "heavy"]]]
+	if p2demo_stage >= 1 and p2demo_stage <= 4:
+		var row: Array = script[p2demo_stage - 1]
+		if t >= float(row[0]) and group_battle.window_open:
+			if p2demo_stage == 2:
+				# 保证招架成立：清道夫迎面横斩，主角第一指令招架接触
+				group_battle.units[1]["queue"] = [{"act": "slash", "target": 0}, {"act": "slash", "target": 0}]
+			if p2demo_stage == 4:
+				group_battle.units[1]["queue"] = [{"act": "slash", "target": 0},
+					{"act": "heavy", "target": 0}]
+			for a in row[1]:
+				group_battle.queue_player(String(a))
+			group_battle.execute_window()
+			p2demo_stage += 1
+	var tag := "p2nofx" if p2demo_nofx else "p2fx"
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 15.05:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/%s_%03d.png" % [tag, int(t * 12.0)])
+	for shot in [[2.6, "slash"], [6.2, "parry"], [9.6, "heavy"], [12.8, "dodge"]]:
+		if absf(t - float(shot[0])) < delta * 0.6:
+			get_viewport().get_texture().get_image().save_png(
+				"res://battle-p2-%s-%s.png" % [tag, String(shot[1])])
+	if t >= 15.05:
+		print("P2DEMO DONE fx=", group_battle.fx_enabled, " stats=", group_battle.stats, " sfx=", combat_played)
+		get_tree().quit()
+
+
+func _run_p21ddemo(delta: float) -> void:
+	# 战斗简化验收: 七牌/4时间槽(重斩2槽)/远距自动接近占时/闪避拉开/留空槽/撤退
+	if p21ddemo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		_start_group_battle("1v1")
+		for u in group_battle.units:
+			u["hp"] = 400.0; u["maxhp"] = 400.0; u["posture"] = 400.0
+		group_battle.units[0]["x"] = -2.8  # 远距开局
+		group_battle.units[1]["x"] = 1.8
+		group_battle.units[1]["queue"] = []
+		group_battle.log_line = "决策 · %s · 七牌排入4时间槽" % group_battle.dist_label(group_battle.units[0], group_battle.units[1])
+		group_battle._refresh_ui()
+		p21ddemo_stage = 1
+		p21ddemo_t = 0.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		return
+	p21ddemo_t += delta
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	var t := p21ddemo_t
+	if p21ddemo_stage == 1 and t >= 1.6:
+		group_battle.hover_act = "heavy"
+		group_battle.queue_player("heavy")  # 2槽
+		p21ddemo_stage = 2
+	elif p21ddemo_stage == 2 and t >= 2.2:
+		group_battle.queue_player("slash")
+		group_battle.queue_player("parry")  # 2+1+1=4槽满
+		p21ddemo_stage = 3
+	elif p21ddemo_stage == 3 and t >= 3.4:
+		group_battle.hover_act = ""
+		group_battle.execute_window()  # 远距自动接近(占时)后重斩
+		p21ddemo_stage = 4
+	elif p21ddemo_stage == 4 and group_battle.window_open and t >= 6.6:
+		group_battle.queue_player("dodge")  # 闪避拉开距离
+		group_battle.queue_player("rest")
+		group_battle.execute_window()
+		p21ddemo_stage = 5
+	elif p21ddemo_stage == 5 and group_battle.window_open and t >= 9.4:
+		group_battle.queue_player("slash")  # 只排1槽, 留3空槽应对意外
+		p21ddemo_stage = 6
+	elif p21ddemo_stage == 6 and t >= 11.0:
+		group_battle.try_escape()  # 主动撤退结束战斗
+		p21ddemo_stage = 7
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 12.2:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/p21ddemo_%03d.png" % int(t * 12.0))
+	for shot in [[1.3, "battle-simple-decision"], [2.9, "battle-simple-slots"],
+			[4.1, "battle-simple-approach"], [5.6, "battle-simple-clash"],
+			[10.2, "battle-simple-empty"], [11.6, "battle-simple-escape"]]:
+		if absf(t - float(shot[0])) < delta * 0.6:
+			get_viewport().get_texture().get_image().save_png(
+				"res://%s.png" % String(shot[1]))
+	if t >= 12.2:
+		print("P21DDEMO DONE stats=", group_battle.stats, " result=", group_battle.result,
+			" slots=", group_battle.slots_used(group_battle.player()))
+		get_tree().quit()
+
+func _run_stancedemo(delta: float) -> void:
+	# 对峙步法验收: 双方出招前慢速进退/呼吸/刀尖微晃, 末段主角出刀衔接
+	if stancedemo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		_start_group_battle("1v1")
+		for u in group_battle.units:
+			u["hp"] = 400.0
+			u["maxhp"] = 400.0
+		stancedemo_stage = 1
+		stancedemo_t = 0.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		return
+	stancedemo_t += delta
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	var t := stancedemo_t
+	if stancedemo_stage == 1 and t >= 5.4:
+		group_battle.queue_player("heavy")
+		group_battle.execute_window()
+		stancedemo_stage = 2
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 7.6:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/stancedemo_%03d.png" % int(t * 12.0))
+	if absf(t - 3.0) < delta * 0.6:
+		get_viewport().get_texture().get_image().save_png("res://battle-stance.png")
+	if t >= 7.6:
+		print("STANCEDEMO DONE stats=", group_battle.stats, " cam_shake=", cam_shake)
+		get_tree().quit()
+
+func _run_guarddemo(delta: float) -> void:
+	# P2-1B 格挡/招架/破防专项验收: 三种结果各两次, 正常速度连续演示
+	# 参考 Meifumado: 灰半透明刀影/接触点小火花/双方分离; 入战侧逆光单面轮廓
+	if guarddemo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		_start_group_battle("1v1")
+		for u in group_battle.units:
+			u["hp"] = 400.0
+			u["maxhp"] = 400.0
+		group_battle.ui_log.visible = true
+		group_battle.ui_log.position = Vector2(10, 6)
+		group_battle.ui_log.add_theme_font_size_override("font_size", 16)
+		guarddemo_stage = 1
+		guarddemo_t = 0.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		return
+	guarddemo_t += delta
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	var phases := ["guard", "guard", "parry", "parry", "break", "break"]
+	var names := {"guard": "普通格挡", "parry": "成功招架", "break": "破防 · 架势崩溃"}
+	var idx := guarddemo_stage - 1
+	if idx < phases.size() and guarddemo_t >= 1.2 + idx * 2.8:
+		var kind: String = phases[idx]
+		var pl: Dictionary = group_battle.units[0]
+		var en: Dictionary = group_battle.units[1]
+		for u in [pl, en]:
+			u["state"] = "idle"; u["act"] = ""; u["act_t"] = 0.0
+			u["queue"] = []; u["down"] = false; u["delay"] = 0.0
+			u["z"] = 0.0; u["home_z"] = 0.0
+			u["stam"] = 100.0; u["hp"] = 400.0
+		pl["x"] = -0.55; en["x"] = 0.55
+		pl["facing"] = 1; en["facing"] = -1
+		pl["posture"] = 10.0 if kind == "break" else 100.0
+		en["posture"] = 100.0
+		pl["queue"] = [{"act": "parry" if kind == "parry" else "guard", "target": 1}]
+		en["queue"] = [{"act": "heavy" if kind == "break" else "slash", "target": 0}]
+		group_battle.window_open = true
+		group_battle.execute_window()
+		group_battle.log_line = "第%d次 · %s" % [idx % 2 + 1, names[kind]]
+		group_battle._refresh_ui()
+		guarddemo_stage += 1
+	var t := guarddemo_t
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 18.4:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/guarddemo_%03d.png" % int(t * 12.0))
+	for shot in [[1.52, "battle-guard-contact"], [4.32, "battle-guard-recover"],
+			[7.12, "battle-parry-contact"], [9.92, "battle-parry-counter"],
+			[13.42, "battle-break-stagger"], [16.22, "battle-break-recover"]]:
+		if absf(t - float(shot[0])) < delta * 0.6:
+			get_viewport().get_texture().get_image().save_png(
+				"res://%s.png" % String(shot[1]))
+	if t >= 18.4:
+		print("GUARDDEMO DONE stats=", group_battle.stats, " sfx=", combat_played, " loaded=", combat_sfx.values().reduce(func(a, v): return a + v.size(), 0))
+		get_tree().quit()
+
+func _run_battlevisualdemo(delta: float) -> void:
+	# 10秒战斗视觉样片（现为1V2）：决策菜单出现→交锋菜单收起→再决策→再交锋
+	if bvisual_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		_start_group_battle("1v2")
+		for u in group_battle.units:
+			u["hp"] = 170.0
+			u["maxhp"] = 170.0
+		pass  # 1V2 两敌错落带逼近
+		bvisual_stage = 1
+		bvisual_t = 0.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		return
+	bvisual_t += delta
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	var t := bvisual_t
+	if bvisual_stage == 1 and t >= 1.5:
+		group_battle.queue_player("slash")
+		group_battle.queue_player("slash")
+		group_battle.execute_window()
+		bvisual_stage = 2
+	elif bvisual_stage == 2 and group_battle.window_open and t >= 5.0:
+		group_battle.queue_player("slash")
+		group_battle.queue_player("parry")
+		group_battle.queue_player("slash")
+		group_battle.execute_window()
+		bvisual_stage = 3
+	elif bvisual_stage == 3 and group_battle.window_open and t >= 8.3:
+		group_battle.queue_player("heavy")
+		group_battle.queue_player("slash")
+		group_battle.execute_window()
+		bvisual_stage = 4
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 10.05:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/bvisual_%03d.png" % int(t * 12.0))
+	for shot in [[1.25, "battle-visual-decision"], [3.4, "battle-visual-clash"],
+			[4.8, "battle-visual-menu2"], [9.2, "battle-visual-late"]]:
+		if absf(t - float(shot[0])) < delta * 0.6:
+			get_viewport().get_texture().get_image().save_png(
+				"res://%s.png" % String(shot[1]))
+	if t >= 10.05:
+		print("BATTLEVISUALDEMO DONE units=", group_battle.units.size(),
+			" cam_z=", battle_cam_z, " cam_x=", battle_cam_x)
+		get_tree().quit()
+
+
+func _run_weatherdemo(delta: float) -> void:
+	# P2-1C 验收：晴夜决策卡 -> 切雨夜 -> 湿滑/视线/失衡局势牌交锋触发
+	if weatherdemo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		_start_group_battle("1v2", "clear")
+		for u in group_battle.units:
+			u["hp"] = 400.0
+			u["maxhp"] = 400.0
+		group_battle.ui_log.visible = true
+		group_battle.ui_log.position = Vector2(10, 6)
+		group_battle.ui_log.add_theme_font_size_override("font_size", 15)
+		weatherdemo_stage = 1
+		weatherdemo_t = 0.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		return
+	weatherdemo_t += delta
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	var t := weatherdemo_t
+	if weatherdemo_stage == 1 and t >= 2.6:
+		group_battle.set_weather("rain", true)
+		group_battle.log_line = "切換雨夜：濕滑 + 視線受阻，敵我同規"
+		weatherdemo_stage = 2
+	elif weatherdemo_stage == 2 and t >= 5.2 and group_battle.window_open:
+		# 主角站积水区连用重招+侧闪耗平衡；敌人正面压上
+		var pl: Dictionary = group_battle.units[0]
+		pl["x"] = -1.15; pl["z"] = 0.0; pl["home_z"] = 0.0
+		pl["balance"] = 38.0
+		group_battle.units[1]["queue"] = [{"act": "slash", "target": 0}, {"act": "guard", "target": 0}]
+		group_battle.queue_player("heavy")
+		group_battle.queue_player("dodge")
+		group_battle.queue_player("slash")  # 2+1+1=4槽
+		group_battle.execute_window()
+		weatherdemo_stage = 3
+	elif weatherdemo_stage == 3 and t >= 9.2:
+		# 阵风局势牌（交锋触发）+ 敌人积水区失衡演示
+		group_battle.gust_t = 2.6
+		group_battle.stats["gusts"] = int(group_battle.stats.get("gusts", 0)) + 1
+		group_battle.show_card("視線受阻", "陣風捲起雨幕：攻擊距離與招架窗再縮短，敵我同規。",
+			"局勢牌 · 交鋒觸發", Color(0.72, 0.16, 0.12))
+		var en: Dictionary = group_battle.units[1]
+		en["x"] = 0.85; en["z"] = -0.42; en["home_z"] = -0.42
+		en["balance"] = 12.0
+		group_battle._lose_balance(en, 20.0, "積水區硬擋")
+		weatherdemo_stage = 4
+	elif weatherdemo_stage == 4 and t >= 12.4:
+		group_battle.lightning_t = 0.9  # 与真实触发一致, 平滑渐入
+		group_battle.stats["lightning"] = int(group_battle.stats.get("lightning", 0)) + 1
+		group_battle.show_card("雷電照亮", "閃電照亮街道一瞬：視線短暫恢復，招架窗回到正常。",
+			"局勢牌 · 交鋒觸發", Color(0.92, 0.92, 0.88))
+		weatherdemo_stage = 5
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 15.05:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/weatherdemo_%03d.png" % int(t * 12.0))
+	for shot in [[1.4, "battle-weather-clear"], [3.8, "battle-weather-rain-card"],
+			[8.4, "battle-weather-slip"], [10.4, "battle-weather-gust"],
+			[13.0, "battle-weather-lightning"]]:
+		if absf(t - float(shot[0])) < delta * 0.6:
+			get_viewport().get_texture().get_image().save_png(
+				"res://%s.png" % String(shot[1]))
+	if t >= 15.05:
+		print("WEATHERDEMO DONE weather=", group_battle.weather, " stats=", group_battle.stats)
+		get_tree().quit()
+
+# P2-2 办公楼暂停（Hao 叫停）：以下为占位，恢复时实现
+func _build_office() -> void:
+	pass
+
+func _office_tick(_delta: float) -> void:
+	pass
+
+func _run_officetest() -> void:
+	print("OFFICETEST SKIP office paused")
+	get_tree().quit()
+
+func _run_officedemo(_delta: float) -> void:
+	pass

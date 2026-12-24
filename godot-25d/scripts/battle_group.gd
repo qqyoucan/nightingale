@@ -1,0 +1,2066 @@
+extends Node3D
+
+# ---------- P2-1D 海报风绘制控件（斜切/剪影破框/胶片格，拒绝圆角描边钮） ----------
+class Poster:
+	extends Button
+	var kind := "card"        # card/chip/execute/react/timeline/status/subtitle/situation
+	var title := ""
+	var sub := ""
+	var accent := Color(0.72, 0.16, 0.12)
+	var tex: Texture2D
+	var hot := false          # hover/选中放大倾斜
+	var dim := false
+	var cells: Array = []     # timeline: [{glyph,tex,accent}] / status: unit dicts
+	var prog := 0.0           # timeline 执行进度
+	var phase := ""
+	func _ready() -> void:
+		focus_mode = Control.FOCUS_NONE
+		clip_contents = false
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for n in ["normal", "hover", "pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(n, StyleBoxEmpty.new())
+	func _font() -> Font:
+		return ThemeDB.fallback_font
+	func _txt(t: String, pos: Vector2, sz: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
+		draw_string(_font(), pos, t, align, w, sz, col)
+	func _poly(pts: PackedVector2Array, col: Color) -> void:
+		draw_colored_polygon(pts, col)
+	func _slant(inset := 10.0) -> PackedVector2Array:
+		return PackedVector2Array([Vector2(inset, 0), Vector2(size.x, inset * 0.55),
+			Vector2(size.x - inset, size.y), Vector2(0, size.y - inset * 0.55)])
+	func _draw() -> void:
+		var bone := Color(0.94, 0.91, 0.83)
+		var acid := Color(0.42, 0.98, 0.72)
+		var a := 0.45 if dim else 1.0
+		match kind:
+			"card", "react":
+				_poly(_slant(8.0), Color(0.015, 0.015, 0.02, 0.96 * a))
+				# 剪影只在牌面内（裁中心区放大），不破框遮字、不被邻牌裁切
+				_poly(PackedVector2Array([Vector2(3, size.y * 0.58), Vector2(size.x - 3, size.y * 0.34),
+					Vector2(size.x - 3, size.y * 0.52), Vector2(3, size.y * 0.76)]),
+					Color(accent.r, accent.g, accent.b, 0.50 * a))
+				if tex:
+					var tw := size.x - 10.0
+					draw_texture_rect_region(tex, Rect2(5, 9, tw, size.y - 50),
+						Rect2(28, 0, 104, 112), Color(1, 1, 1, 0.95 * a))
+				# 底部实心名牌：名字与槽位/体力永远可读，不与剪影重叠
+				draw_rect(Rect2(2, size.y - 38, size.x - 4, 36), Color(0.01, 0.01, 0.015, 0.97 * a))
+				draw_rect(Rect2(2, size.y - 38, size.x - 4, 2), Color(accent.r, accent.g, accent.b, a))
+				var pts := _slant(8.0)
+				pts.append(pts[0])
+				draw_polyline(pts, Color(accent.r, accent.g, accent.b, (1.0 if hot else 0.8) * a), 2.5 if hot else 1.6)
+				# 时间槽刻度（左上小格：重斩2格，其余1格）
+				for i in int(phase):
+					draw_rect(Rect2(5 + i * 11, 4, 8, 4), Color(0.42, 0.98, 0.72, a))
+				var gs := 19 if title.length() > 1 else 22
+				_txt(title, Vector2(2, size.y - 17), gs, Color(bone.r, bone.g, bone.b, a),
+					HORIZONTAL_ALIGNMENT_CENTER, size.x - 4)
+				if sub != "":
+					var ss := 9
+					while ss > 7 and _font().get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss).x > size.x - 6:
+						ss -= 1
+					_txt(sub, Vector2(3, size.y - 5), ss, Color(acid.r, acid.g, acid.b, 0.97 * a),
+						HORIZONTAL_ALIGNMENT_CENTER, size.x - 6)
+			"chip":
+				_poly(_slant(6.0), Color(0.02, 0.02, 0.025, 0.90 * a))
+				var pts2 := _slant(6.0); pts2.append(pts2[0])
+				draw_polyline(pts2, Color(accent.r, accent.g, accent.b, 0.8 * a), 1.4)
+				_txt(title, Vector2(0, size.y * 0.72), 12, Color(bone.r, bone.g, bone.b, a),
+					HORIZONTAL_ALIGNMENT_CENTER, size.x)
+			"execute":
+				_poly(_slant(16.0), Color(0.30, 0.045, 0.04, 0.96 * a))
+				_poly(PackedVector2Array([Vector2(0, size.y - 10), Vector2(size.x, size.y - 22),
+					Vector2(size.x - 8, size.y), Vector2(8, size.y)]), Color(0, 0, 0, 0.55 * a))
+				var pts3 := _slant(16.0); pts3.append(pts3[0])
+				draw_polyline(pts3, Color(bone.r, bone.g, bone.b, 0.9 * a), 2.2)
+				_txt("交锋", Vector2(4, 44), 34, Color(bone.r, bone.g, bone.b, a),
+					HORIZONTAL_ALIGNMENT_CENTER, size.x - 8)
+				_txt("EXECUTE >>", Vector2(4, 64), 11, Color(acid.r, acid.g, acid.b, a),
+					HORIZONTAL_ALIGNMENT_CENTER, size.x - 8)
+				var es := 9
+				while es > 7 and _font().get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, es).x > size.x - 14:
+					es -= 1
+				_txt(sub, Vector2(7, size.y - 8), es, Color(bone.r, bone.g, bone.b, 0.85 * a),
+					HORIZONTAL_ALIGNMENT_CENTER, size.x - 14)
+			"timeline":
+				draw_rect(Rect2(0, 0, size.x, size.y), Color(0.01, 0.01, 0.015, 0.94))
+				for i in int(size.x / 14.0):
+					draw_rect(Rect2(4 + i * 14, 3, 7, 4), Color(0.85, 0.83, 0.76, 0.75))
+					draw_rect(Rect2(4 + i * 14, size.y - 7, 7, 4), Color(0.85, 0.83, 0.76, 0.75))
+				var ps := 10
+				while ps > 8 and _font().get_string_size(phase, HORIZONTAL_ALIGNMENT_LEFT, -1, ps).x > size.x - 12:
+					ps -= 1
+				_txt(phase, Vector2(6, 18), ps, acid)
+				var cw := (size.x - 16.0) / 4.0
+				var slot := 0
+				for c in cells:
+					var span := int(c.get("span", 1))
+					var cx := 8.0 + slot * cw
+					var wdt := cw * span - 5.0
+					draw_rect(Rect2(cx, 22, wdt, size.y - 34), Color(0.12, 0.12, 0.13, 0.97))
+					draw_rect(Rect2(cx, 22, wdt, 2), c["accent"])
+					_txt(String(c["glyph"]), Vector2(cx + 2, size.y - 15), 15, bone,
+						HORIZONTAL_ALIGNMENT_CENTER, wdt - 4)
+					if span > 1:
+						_txt("2槽", Vector2(cx + 2, 33), 8, acid, HORIZONTAL_ALIGNMENT_CENTER, wdt - 4)
+					slot += span
+				while slot < 4:
+					var cx2 := 8.0 + slot * cw
+					draw_rect(Rect2(cx2, 22, cw - 5, size.y - 34), Color(0.07, 0.07, 0.08, 0.9))
+					_txt("空", Vector2(cx2, size.y - 16), 11, Color(0.48, 0.50, 0.48),
+						HORIZONTAL_ALIGNMENT_CENTER, cw - 5)
+					slot += 1
+				if prog > 0.0:
+					draw_rect(Rect2(0, size.y - 2, size.x * clampf(prog, 0.0, 1.0), 2), acid)
+			"status":
+				_poly(_slant(8.0), Color(0.01, 0.01, 0.015, 0.78))
+				var y := 15.0
+				for u in cells:
+					var foe: bool = int(u["side"]) == 1
+					_txt(String(u["name"]), Vector2(10, y), 11,
+						Color(0.98, 0.55, 0.48) if foe else bone)
+					var bx := 74.0; var bw := size.x - bx - 10.0
+					draw_rect(Rect2(bx, y - 8, bw, 5), Color(0.16, 0.16, 0.17))
+					draw_rect(Rect2(bx, y - 8, bw * clampf(float(u["hp"]) / maxf(float(u["maxhp"]), 1.0), 0, 1), 5),
+						Color(0.72, 0.16, 0.12) if foe else acid)
+					draw_rect(Rect2(bx, y - 1, bw, 3), Color(0.16, 0.16, 0.17))
+					draw_rect(Rect2(bx, y - 1, bw * clampf(float(u["posture"]) / 100.0, 0, 1), 3), bone)
+					if not foe:
+						draw_rect(Rect2(bx, y + 4, bw, 3), Color(0.16, 0.16, 0.17))
+						draw_rect(Rect2(bx, y + 4, bw * clampf(float(u["reserve"]) / 100.0, 0, 1), 3),
+							Color(0.35, 0.85, 0.95))
+					y += 17.0
+			"subtitle":
+				_poly(_slant(10.0), Color(0, 0, 0, 0.78))
+				var fs := 11
+				while fs > 8 and _font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 18:
+					fs -= 1
+				_txt(title, Vector2(9, size.y * 0.72), fs, bone, HORIZONTAL_ALIGNMENT_CENTER, size.x - 18)
+			"situation":
+				_poly(_slant(9.0), Color(0.012, 0.012, 0.016, 0.96))
+				# 黑白新闻照片区: 灰阶剪影 + 斜雨条
+				draw_rect(Rect2(8, 8, size.x - 16, 52), Color(0.20, 0.21, 0.22))
+				if tex:
+					draw_texture_rect_region(tex, Rect2(size.x * 0.42, 8, size.x * 0.48, 52),
+						Rect2(28, 0, 104, 112), Color(1, 1, 1, 0.95))
+				for i in 6:
+					draw_line(Vector2(16 + i * 28, 14 + (i % 3) * 12), Vector2(4 + i * 28, 34 + (i % 3) * 12),
+						Color(0.85, 0.86, 0.86, 0.5), 2.0)
+				_txt(sub, Vector2(12, 24), 10, Color(0.92, 0.92, 0.90))
+				draw_rect(Rect2(0, 64, size.x, 7), accent)  # 黄/暗红警示条
+				_txt(title, Vector2(12, 98), 25, bone)
+				var words := phase  # body 复用 phase 字段
+				var line := ""; var ly := 116.0
+				for ch in words:
+					if _font().get_string_size(line + ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > size.x - 38:
+						_txt(line, Vector2(12, ly), 10, Color(0.80, 0.82, 0.80)); line = ch; ly += 13.0
+					else:
+						line += ch
+				if line != "":
+					_txt(line, Vector2(12, ly), 10, Color(0.80, 0.82, 0.80))
+## P2 单对单/单对多（Hao 2026-12-24：暂停多对多，队友参战不做）
+## 动作参考武士零节奏姿态：极快出刀、翻滚旋转闪避、命中顿帧血雾、干脆收刀；
+## 保留重量速度反差。太刀(主角长刀) vs 单手刀(清道夫短刀快而短)。
+## 共享连续行动时间轴：决策窗口下指令，动作前后摇占用真实时间，
+## 可覆盖/打断/衔接；保留行动资源（reserve）在窗口外临时防御/闪避。
+## 去蓄势：重击靠更长前后摇付代价。2-3 条深度带，选目标/站位/包夹。
+## 人物为探索同款像素人物（Hao 2026-12-24 否决 3D 分节模型，定保持像素风格
+## 与探索一致）：btp-* 帧由 gen_battle_pixel.py 按四动作全身关键姿态绘制，
+## 主角蓝围巾长外套、清道夫灰甲面罩，pixel_size 与探索同为 0.024，
+## 脚踝接小腿末端、鞋底接地。
+## P2-1D 正式界面：地下拳场海报风（黑底/骨白/暗红/酸性青绿、斜切牌、
+## 扇形招式牌、胶片时间轴、局势牌侧滑、决策张扬/交锋菜单退场）。
+
+const FRAME_N := {"idle": 2, "stance": 12, "slash": 12, "heavy": 12, "heavyhit": 12, "heavymiss": 12,
+	"heavyparried": 12, "parry": 12, "sidestep": 12, "thrust": 6, "counter": 8,
+	"guard": 5, "break": 8, "walk": 8, "hit": 4, "down": 4, "getup": 4}
+var tex_cache := {}
+const ARENA_X := 18.6  # 街道默认竞技场
+var arena_x := ARENA_X  # P2-2: 办公楼内原地开打, 由 main 设置
+var arena_y := 0.0
+var arena_indoor := false
+const ENGAGE_DIST := 1.52  # 交锋距离(中心距): 以内正常出招, 以外选攻击自动接近占时
+const WINDOW_LEN := 2.6  # 一次执行段时长，之后开新决策窗口
+const SLOWMO := 0.10     # 决策窗口时间流速（世界不完全停止）
+const REACH := 1.25
+const STANDOFF := 1.52  # 对峙间距(中心距): 刀尖前伸约1.1m+身体半径, 未攻击不相碰
+const BODY_MIN := 1.52  # 同带碰撞最小中心距(非攻击状态)
+
+# 动作表：dur=总时长 strike=命中时刻 cost=体力 dmg post=架势伤害 move=位移
+const ACT := {
+	# slots=时间槽(每轮4槽, 可留空应对意外; 重斩占2槽), cost=体力
+	"slash":   {"name": "斩击", "dur": 0.48, "strike": 0.26, "cost": 11.0, "slots": 1, "dmg": 15.0, "post": 16.0, "lunge": 0.55},
+	"thrust":  {"name": "突刺", "dur": 0.62, "strike": 0.38, "cost": 13.0, "slots": 1, "dmg": 13.0, "post": 10.0, "lunge": 0.95, "pierce": true},
+	"heavy":   {"name": "重斩", "dur": 1.18, "strike": 0.70, "cost": 25.0, "slots": 2, "dmg": 30.0, "post": 44.0, "lunge": 0.45},
+	"counter": {"name": "反击", "dur": 0.42, "strike": 0.20, "cost": 6.0, "slots": 1, "dmg": 17.0, "post": 20.0, "lunge": 0.60},
+	"guard":   {"name": "格挡", "dur": 0.82, "strike": -1.0, "cost": 4.0, "slots": 1},
+	"parry":   {"name": "招架", "dur": 0.52, "strike": -1.0, "cost": 8.0, "slots": 1},
+	"dodge":   {"name": "闪避", "dur": 0.58, "strike": -1.0, "cost": 10.0, "slots": 1},
+	"rest":    {"name": "调息", "dur": 0.95, "strike": -1.0, "cost": 0.0, "slots": 1},
+}
+const CARD_ACTS := ["slash", "thrust", "heavy", "guard", "parry", "dodge", "rest"]
+const MAX_SLOTS := 4
+var main: Node3D
+var active := false
+var scenario := "1v1"
+var units: Array = []          # Array[Dictionary]
+var time := 0.0
+var window_open := true        # 决策窗口（慢动作）
+var exec_t := 0.0              # 执行段已走时间
+var player_target := -1
+var ally_mode := "focus"       # focus/protect/pin/retreat
+var result := ""               # win/lose/escape
+var no_escape := false         # BOSS战无法撤离
+var log_line := ""
+var rng := RandomNumberGenerator.new()
+var demo_mode := false
+
+var ui: Control
+var ui_top: Label
+var ui_log: Label
+var ui_timeline: Label
+var btn_execute: Button
+var cards: Array = []        # P2-1D 扇形招式牌 {node,act,base_pos,base_rot,idx}
+var timeline_ui: Poster
+var status_ui: Poster
+var subtitle_ui: Poster
+var situation_ui: Poster
+var hover_act := ""
+var last_queued_act := ""
+var prep_act := ""           # 选牌时人物同步准备姿态
+var prep_t := 0.0
+var fx_labels: Array = []      # {node,t}
+var menu_root: Control       # 决策菜单（交锋时收起退场）
+var react_root: Control      # 交锋中仅留极小临时防御
+var menu_t := 0.0
+var burst_pool: Array = []   # 血/火花粒子（只在攻击瞬间）
+var hitstop := 0.0           # 命中顿帧（武士零式短暂停顿）
+var sfx_alt := false
+var fx_enabled := true  # 关闭特效版验收开关（刀影/残影/粒子全关，动作不变）
+var ghost_pool: Array = []  # 闪避极短残影
+var fx_light_pool: Array = []  # 接触点短促光照（火花/剑气轻微光渲染）
+var swing_light: OmniLight3D   # 挥砍剑气跟随刀尖的微光
+var swing_light_t := 0.0
+var stats := {"hits": 0, "parries": 0, "rolls": 0, "downs": 0, "getups": 0, "contacts": 0, "guards": 0, "breaks": 0, "slips": 0, "gusts": 0, "lightning": 0, "cards": 0, "sparks": 0}
+var battle_rim_light: OmniLight3D  # 入战侧逆光: 场景侧后方店铺/霓虹方向的真实光源
+var rim_light_t := 0.0
+# P2-1C 天气与局势牌：晴夜/雨夜，湿滑/视线/失衡敌我同规则
+var weather := "rain"          # clear=晴夜 rain=雨夜
+var gust_t := 0.0              # 阵风剩余时间（视线进一步受阻）
+var lightning_t := 0.0         # 雷电照亮剩余时间（短暂恢复视线）
+var next_gust := 7.0
+var next_lightning := 11.0
+var puddles: Array = []        # {x,z,r,node,ripple,mat,phase}
+var card_root: Control
+var card_queue: Array = []
+var card_t := 0.0
+var card_shown := {}
+var weather_btn: Button
+var flash_rect: ColorRect
+
+func setup(m: Node3D) -> void:
+	main = m
+	rng.seed = 20261224
+	_build_fx_pools()
+	# 入战侧逆光: 位于参战者侧后方(店铺招牌一侧, z 为建筑侧), 入战渐亮,
+	# 轮廓光由此光单面形成(朝光一侧亮/背光一侧不亮), 来源可读非描边
+	battle_rim_light = OmniLight3D.new()
+	battle_rim_light.position = Vector3(arena_x - 2.6, arena_y + 2.5, -2.4)
+	battle_rim_light.light_color = Color(1.0, 0.62, 0.34)
+	battle_rim_light.light_energy = 0.0
+	battle_rim_light.omni_range = 7.0
+	battle_rim_light.shadow_enabled = false
+	battle_rim_light.layers = 1
+	add_child(battle_rim_light)
+	# 轻微光渲染: 接触闪光池 + 挥砍微光, 只在交锋瞬间亮, 不常驻不打白光
+	for i in 3:
+		var fl := OmniLight3D.new()
+		fl.light_energy = 0.0
+		fl.omni_range = 3.0
+		fl.shadow_enabled = false
+		fl.layers = 1
+		fl.set_meta("life", 0.0)
+		fl.set_meta("max", 0.2)
+		fl.set_meta("energy", 0.0)
+		add_child(fl)
+		fx_light_pool.append(fl)
+	swing_light = OmniLight3D.new()
+	swing_light.light_energy = 0.0
+	swing_light.omni_range = 2.4
+	swing_light.shadow_enabled = false
+	swing_light.layers = 1
+	add_child(swing_light)
+	_build_puddles()
+	_build_ui()
+	visible = false
+
+func _build_fx_pools() -> void:
+	# 血/火花：小球粒子（只在攻击瞬间）
+	for i in 280:  # 大量喷血池
+		var sm := SphereMesh.new()
+		sm.radius = 0.016
+		sm.height = 0.032
+		sm.radial_segments = 6
+		sm.rings = 4
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.88, 0.10, 0.13)
+		mat.emission_enabled = true
+		mat.emission = Color(0.88, 0.10, 0.13)
+		mat.emission_energy_multiplier = 0.7
+		sm.material = mat
+		var b := MeshInstance3D.new()
+		b.mesh = sm
+		b.layers = 1
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.visible = false
+		b.set_meta("life", 0.0)
+		b.set_meta("vel", Vector3.ZERO)
+		b.set_meta("grav", 5.5)
+		b.set_meta("drag", 0.0)
+		b.set_meta("mat", mat)
+		add_child(b)
+		burst_pool.append(b)
+	for i in 24:
+		var gs := Sprite3D.new()
+		gs.pixel_size = 0.024
+		gs.shaded = false
+		gs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		gs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		gs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gs.layers = 1
+		gs.visible = false
+		gs.set_meta("life", 0.0)
+		add_child(gs)
+		ghost_pool.append(gs)
+
+# ---------- 单位 ----------
+func _mk_unit(id: int, name: String, side: int, is_player: bool,
+		x: float, zoff: float, hp: float, stam: float, _tint: Color) -> Dictionary:
+	# 探索同款像素人物：Sprite3D 粗像素帧，shaded 受霓虹侧光，尺度同探索
+	var ch := Sprite3D.new()
+	ch.pixel_size = 0.024
+	ch.shaded = true
+	ch.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	ch.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	ch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	ch.layers = 1
+	ch.flip_h = side == 1
+	ch.modulate = Color(1.58, 1.50, 1.42) if side == 0 else Color(1.46, 1.42, 1.38)  # 降过曝, 保留像素明暗层次
+	add_child(ch)
+	# 侧面轮廓光：左右边缘白色掩模（gen_battle_rim.py 生成），运行时按场景
+	# 真实光源方位/颜色/距离染色（见 _rim_sample），光色随场景走非固定白光
+	var rims := {}
+	for sd in ["l", "r"]:
+		var rs := Sprite3D.new()
+		rs.pixel_size = 0.024
+		rs.shaded = false
+		rs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		rs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		rs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rs.layers = 1
+		rs.flip_h = side == 1
+		add_child(rs)
+		rims[sd] = rs
+	# 刀影轨迹带：沿刀尖真实行程的半透明弧带，置于人物身后不盖人物
+	var trail := MeshInstance3D.new()
+	var tmat := StandardMaterial3D.new()
+	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tmat.vertex_color_use_as_albedo = true
+	tmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD  # 剑气轻微发光, 暗背景上读轨迹
+	tmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	trail.material_override = tmat
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	trail.layers = 1
+	add_child(trail)
+	var blob := MeshInstance3D.new()
+	var bpm := PlaneMesh.new()
+	bpm.size = Vector2(1.05, 0.44)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_texture = load("res://assets/blob.png")
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bpm.material = bmat
+	blob.mesh = bpm
+	blob.layers = 1
+	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(blob)
+	# 目标标记：敌人头顶红色向下三角形箭头（无箭杆），慢速跳动（唯一保留的标记，无头顶文字）
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(1.0, 0.16, 0.14)
+	mm.emission_enabled = true
+	mm.emission = Color(1.0, 0.16, 0.14)
+	mm.emission_energy_multiplier = 1.6
+	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var av := PackedVector3Array([
+		# 纯三角形箭头（尖朝下，无箭杆）
+		Vector3(-0.11, -0.02, 0), Vector3(0.11, -0.02, 0), Vector3(0.0, -0.17, 0),
+	])
+	var aarr := []
+	aarr.resize(Mesh.ARRAY_MAX)
+	aarr[Mesh.ARRAY_VERTEX] = av
+	var amesh := ArrayMesh.new()
+	amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, aarr)
+	amesh.surface_set_material(0, mm)
+	var marker := MeshInstance3D.new()
+	marker.mesh = amesh
+	marker.layers = 1
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marker.visible = false
+	add_child(marker)
+	return {
+		"id": id, "name": name, "side": side, "is_player": is_player,
+		"x": x, "z": zoff, "home_z": zoff, "facing": 1 if side == 0 else -1,
+		"hp": hp, "maxhp": hp, "stam": stam, "posture": 100.0, "reserve": 50.0,
+		"state": "idle", "act": "", "act_t": 0.0, "act_dur": 0.0, "struck": false,
+		"target": -1, "queue": [], "ai_t": rng.randf_range(0.1, 0.5),
+		"hit_flash": 0.0, "down": false,
+		"char": ch, "blob": blob, "marker": marker,
+		"rim_l": rims["l"], "rim_r": rims["r"],
+		"rim_col": Color(0.35, 0.45, 0.65), "rim_wl": 0.0, "rim_wr": 0.0,
+		"trail": trail, "trail_pts": [], "ghost_t": 0.0,
+		"move_tx": x, "move_phase": 0.0,
+		"anim_outcome": "miss", "hit_kind": "light", "impact_t": 0.0,
+		"dodge_lat": 1.0, "prev_x": x, "prev_z": zoff,
+		"parry_ok_t": -9.0, "dodge_until": -9.0, "guard_until": -9.0, "immune_until": -9.0,
+		"dead": false, "delay": 0.0, "balance": 100.0, "pending_balance": 0.0,
+		"splash_t": 0.0, "stance_t": float(id) * 1.37, "render_dx": 0.0,
+		"approach_t": 0.0, "base_dur": 0.0, "strike_at": -1.0,
+	}
+
+func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss := false) -> void:
+	no_escape = boss
+	stop()
+	scenario = sc
+	active = true
+	visible = true
+	time = 0.0
+	result = ""
+	ally_mode = "focus"
+	# 错落站位：不同深度带形成层次，间距收拢让摄影机推得近
+	units.append(_mk_unit(0, "Hao", 0, true, -1.85, 0.0, maxf(player_hp, 40.0),
+		clampf(player_stam, 40.0, 100.0), Color(2.70, 2.60, 2.45)))
+	if sc == "2v2":
+		sc = "1v2"  # 多对多暂停：旧入口自动降为单对多，队友不参战
+		scenario = sc
+	match sc:
+		"1v1":
+			units.append(_mk_unit(1, "清道夫", 1, false, 1.55, 0.0, 95.0, 100.0, Color(2.58, 2.48, 2.38)))
+		"1v2":
+			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.70, -0.32, 85.0, 100.0, Color(2.58, 2.48, 2.38)))
+			units.append(_mk_unit(2, "清道夫乙", 1, false, 2.35, 0.34, 85.0, 100.0, Color(2.42, 2.36, 2.50)))
+		"1v3":
+			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.55, -0.34, 80.0, 100.0, Color(2.58, 2.48, 2.38)))
+			units.append(_mk_unit(2, "清道夫乙", 1, false, 2.25, 0.05, 80.0, 100.0, Color(2.42, 2.36, 2.50)))
+			units.append(_mk_unit(3, "清道夫丙", 1, false, 2.95, 0.40, 80.0, 100.0, Color(2.50, 2.42, 2.30)))
+	player_target = _first_enemy()
+	_open_window()
+	log_line = "决策：七牌排入4时间槽，可留空槽应对意外"
+	stats = {"hits": 0, "parries": 0, "rolls": 0, "downs": 0, "getups": 0, "contacts": 0, "guards": 0, "breaks": 0,
+		"slips": 0, "gusts": 0, "lightning": 0, "cards": 0, "sparks": 0}
+	rim_light_t = 0.0
+	hitstop = 0.0
+	gust_t = 0.0
+	lightning_t = 0.0
+	next_gust = rng.randf_range(6.0, 9.0)
+	next_lightning = rng.randf_range(9.0, 14.0)
+	card_queue.clear()
+	card_shown.clear()
+	card_t = 0.0
+	for pd in puddles:  # 积水跟随竞技场原点(室内隐藏)
+		(pd["node"] as MeshInstance3D).position = Vector3(arena_x + float(pd["x"]), arena_y + 0.018, float(pd["z"]))
+		pd["base"] = (pd["node"] as MeshInstance3D).position
+		(pd["ripple"] as MeshInstance3D).position = (pd["node"] as MeshInstance3D).position + Vector3(0, 0.012, 0)
+	set_weather(w, true)
+	main._combat_sfx("weapon_handling", -16.0)  # 入战拔刀/握刀
+	ui.visible = true
+	_refresh_ui()
+	_sync_units(0.0)
+
+func stop() -> void:
+	for u in units:
+		for k in ["char", "blob", "marker", "rim_l", "rim_r", "trail"]:
+			(u[k] as Node).queue_free()
+	units.clear()
+	for f in fx_labels:
+		(f["node"] as Node).queue_free()
+	fx_labels.clear()
+	active = false
+	for pd in puddles:
+		(pd["node"] as MeshInstance3D).visible = false
+		(pd["ripple"] as MeshInstance3D).visible = false
+	if card_root:
+		card_root.visible = false
+	if flash_rect:
+		flash_rect.visible = false
+	if battle_rim_light:
+		battle_rim_light.light_energy = 0.0
+	if ui:
+		ui.visible = false
+	visible = false
+
+
+# ---------- P2-1C 天气 / 局势牌 ----------
+func weather_name() -> String:
+	return "雨夜" if weather == "rain" else "晴夜"
+
+func set_weather(w: String, announce := false) -> void:
+	weather = "rain" if w == "rain" else "clear"
+	if weather == "clear":
+		gust_t = 0.0
+	for pd in puddles:
+		(pd["node"] as MeshInstance3D).visible = active and not arena_indoor
+		var m := pd["mat"] as StandardMaterial3D
+		m.albedo_color.a = 0.55 if weather == "rain" else 0.24
+	if weather_btn:
+		weather_btn.text = "天氣：" + weather_name()
+	if main and "battle_weather" in main:
+		main.battle_weather = weather
+	if announce and active:
+		if weather == "rain":
+			show_card("雨夜", "地面濕滑：移動變慢，重招/側閃耗平衡；視線受阻，招架窗縮短。敵我同規。", "局勢牌 · 決策提示", Color(0.95, 0.72, 0.12))
+		else:
+			show_card("晴夜", "無雨：移速、視線與平衡恢復正常；積水仍在，踩入仍會打滑。", "局勢牌 · 決策提示", Color(0.35, 0.85, 0.72))
+
+func toggle_weather() -> void:
+	set_weather("clear" if weather == "rain" else "rain", true)
+	log_line = "天氣切換：" + weather_name()
+	_refresh_ui()
+
+func _build_puddles() -> void:
+	# 固定積水區：站位本身有意義，踩入更滑、濺水、平衡流失更快
+	var defs := [[-1.15, -0.08, 0.78], [0.85, -0.42, 0.68], [1.95, 0.38, 0.82], [-2.45, 0.28, 0.58]]
+	for i in defs.size():
+		var d: Array = defs[i]
+		var cm := CylinderMesh.new()
+		cm.top_radius = float(d[2])
+		cm.bottom_radius = float(d[2])
+		cm.height = 0.012
+		cm.radial_segments = 28
+		var mat := StandardMaterial3D.new()
+		# 暗蓝水面：平色暗蓝不发光（金属/自发光在暗地面上不是发蓝盘就是全黑）
+		mat.albedo_color = Color(0.10, 0.19, 0.28, 0.55)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cm.material = mat
+		var mi := MeshInstance3D.new()
+		mi.mesh = cm
+		mi.position = Vector3(arena_x + float(d[0]), arena_y + 0.018, float(d[1]))
+		mi.scale = Vector3(1.0, 1.0, 0.55)
+		mi.layers = 1
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		add_child(mi)
+		# 微弱小涟漪：细环平贴水面（TorusMesh 默认即 XZ 平面，切勿旋转成竖拱）
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.11
+		tm.outer_radius = 0.125
+		tm.rings = 28
+		tm.ring_segments = 6
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(0.38, 0.55, 0.72, 0.12)
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tm.material = rmat
+		var rip := MeshInstance3D.new()
+		rip.mesh = tm
+		rip.position = mi.position + Vector3(0, 0.012, 0)
+		rip.scale = Vector3(1.0, 1.0, 0.55)
+		rip.layers = 1
+		rip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rip.visible = false
+		add_child(rip)
+		puddles.append({"x": float(d[0]), "z": float(d[1]), "r": float(d[2]),
+			"node": mi, "ripple": rip, "mat": mat, "rmat": rmat, "phase": float(i) * 0.37,
+			"base": mi.position})
+
+func _in_puddle(u: Dictionary) -> bool:
+	if arena_indoor:
+		return false  # 室内无积水湿滑
+	for pd in puddles:
+		if absf(float(u["z"]) - float(pd["z"])) <= 0.52 and absf(float(u["x"]) - float(pd["x"])) <= float(pd["r"]):
+			return true
+	return false
+
+func move_speed_mult(u: Dictionary) -> float:
+	# 濕滑：雨夜整體變慢，積水區再慢一檔；敵我同一函數
+	var m := 0.84 if weather == "rain" else 1.0
+	if _in_puddle(u):
+		m *= 0.78 if weather == "rain" else 0.90
+	return m
+
+func sight_mult() -> float:
+	# 視線：雨幕縮短有效攻擊距離；陣風更差；雷電一瞬照亮恢復
+	if lightning_t > 0.0:
+		return 1.0
+	if weather != "rain":
+		return 1.0
+	return 0.82 if gust_t > 0.0 else 0.90
+
+func parry_window_mult() -> float:
+	if lightning_t > 0.0 or weather != "rain":
+		return 0.72
+	return 0.50 if gust_t > 0.0 else 0.58
+
+func _lose_balance(u: Dictionary, amt: float, why: String) -> bool:
+	if u["down"] or u["state"] in ["guardbreak", "downfall", "getup", "down"]:
+		return false
+	u["balance"] = clampf(float(u["balance"]) - amt, 0.0, 100.0)
+	if float(u["balance"]) <= 28.0 and not card_shown.get("balance_" + str(u["id"]), false):
+		card_shown["balance_" + str(u["id"])] = true
+		show_card("失衡", "%s 平衡將盡：再用重招/側閃或硬擋重擊會滑倒。調息可恢復。" % u["name"],
+			"局勢牌 · 交鋒觸發", Color(0.72, 0.16, 0.12))
+	if float(u["balance"]) > 0.0:
+		return false
+	# 滑倒失衡：踉跄無法行動（複用破防姿態），不倒地不起
+	stats["slips"] += 1
+	u["state"] = "guardbreak"
+	u["act"] = "break"
+	u["act_t"] = 0.0
+	u["act_dur"] = 1.0
+	u["queue"].clear()
+	u["guard_until"] = -9.0
+	u["parry_ok_t"] = -9.0
+	u["posture"] = maxf(10.0, float(u["posture"]) - 18.0)
+	u["balance"] = 42.0
+	card_shown["balance_" + str(u["id"])] = false
+	_spawn_burst_at(Vector3(arena_x + float(u["x"]), arena_y + 0.12, float(u["z"]) + 0.15),
+		Color(0.55, 0.68, 0.85), 12, 1.3, Vector3(-float(u["facing"]) * 0.7, 0.8, 0.2))
+	main._combat_sfx("cloth", -18.0)
+	main._combat_sfx("footstep_wet" if weather == "rain" else "footstep_stone", -16.0)
+	if weather == "rain" or _in_puddle(u):
+		show_card("濕滑路面", "%s 在積水上失衡滑倒（%s）。避開積水區、少連用重招與側閃。" % [u["name"], why],
+			"局勢牌 · 交鋒觸發", Color(0.95, 0.72, 0.12))
+	else:
+		show_card("失衡", "%s 平衡耗盡，踉跄無法行動。" % u["name"], "局勢牌 · 交鋒觸發", Color(0.72, 0.16, 0.12))
+	log_line = "%s 失衡滑倒！" % u["name"]
+	_refresh_ui()
+	return true
+
+func show_card(title: String, body: String, tag: String, stripe: Color) -> void:
+	card_queue.append({"title": title, "body": body, "tag": tag, "stripe": stripe})
+	stats["cards"] = int(stats.get("cards", 0)) + 1
+
+func _tick_weather(delta: float, dt: float) -> void:
+	# 積水漣漪：雨滴落點小環平貼水面微弱擴散（半徑≤0.31m），每圈換落點
+	for pd in puddles:
+		var rip := pd["ripple"] as MeshInstance3D
+		rip.visible = active and weather == "rain"
+		if rip.visible:
+			var cyc := time * 0.55 + float(pd["phase"])
+			var ph := fmod(cyc, 1.0)
+			var seed := floorf(cyc) * 12.9898 + float(pd["phase"]) * 78.233
+			var ox := (fmod(absf(sin(seed)) * 43758.5453, 1.0) - 0.5) * float(pd["r"]) * 0.9
+			var oz := (fmod(absf(sin(seed + 4.7)) * 28001.8384, 1.0) - 0.5) * 0.16
+			rip.position = (pd["base"] as Vector3) + Vector3(ox, 0.012, oz)
+			var sc := 0.55 + ph * 1.9
+			rip.scale = Vector3(sc, 1.0, 0.55 * sc)
+			(pd["rmat"] as StandardMaterial3D).albedo_color.a = 0.22 * sin(PI * ph)
+	if weather == "rain" and result == "" and not window_open:
+		next_gust -= dt
+		next_lightning -= dt
+		if next_gust <= 0.0:
+			next_gust = rng.randf_range(8.0, 13.0)
+			gust_t = 2.6
+			stats["gusts"] = int(stats.get("gusts", 0)) + 1
+			show_card("視線受阻", "陣風捲起雨幕 2.6 秒：攻擊距離與招架窗再縮短，敵我同規。", "局勢牌 · 交鋒觸發", Color(0.72, 0.16, 0.12))
+		if next_lightning <= 0.0:
+			next_lightning = rng.randf_range(10.0, 16.0)
+			lightning_t = 0.9
+			stats["lightning"] = int(stats.get("lightning", 0)) + 1
+			show_card("雷電照亮", "閃電照亮街道一瞬：視線短暫恢復，招架窗回到正常。", "局勢牌 · 交鋒觸發", Color(0.92, 0.92, 0.88))
+	gust_t = maxf(0.0, gust_t - delta)
+	lightning_t = maxf(0.0, lightning_t - delta)
+	if flash_rect:
+		# 闪电平滑包络: 0.25s渐入+衰减, 峰值0.16, 不再整屏瞬时跳亮=频闪
+		var lk := clampf(lightning_t / 0.9, 0.0, 1.0)
+		flash_rect.color.a = 0.12 * sin(PI * (1.0 - lk))
+		flash_rect.visible = lightning_t > 0.0
+	# 局勢牌滑入/停留/滑出（右側，不擋人物；正式海報風歸 P2-1D）
+	if card_root:
+		if card_t <= 0.0 and not card_queue.is_empty():
+			var c: Dictionary = card_queue.pop_front()
+			situation_ui.title = String(c["title"])
+			situation_ui.phase = String(c["body"])
+			situation_ui.sub = String(c["tag"])
+			situation_ui.accent = c["stripe"]
+			situation_ui.tex = _tex("ui-sil-stance-3")
+			situation_ui.queue_redraw()
+			card_t = 3.0
+		if card_t > 0.0:
+			card_t -= delta
+			var slide := clampf(minf((3.0 - card_t) * 4.0, card_t * 3.0), 0.0, 1.0)
+			card_root.position.x = lerpf(790.0, 566.0, slide)
+			card_root.rotation = lerpf(0.06, -0.03, slide)
+			card_root.visible = true
+		else:
+			card_root.visible = false
+
+func _first_enemy() -> int:
+	for u in units:
+		if u["side"] == 1 and not u["down"]:
+			return u["id"]
+	return -1
+
+func unit(id: int) -> Dictionary:
+	for u in units:
+		if u["id"] == id:
+			return u
+	return {}
+
+func player() -> Dictionary:
+	return unit(0)
+
+func bounds() -> Dictionary:
+	# 参战者包围盒（摄影机推近/拉远依据）：中心/横向跨度/人数
+	var lo := 1e9
+	var hi := -1e9
+	var n := 0
+	for u in units:
+		# 击倒/死亡仍计入包围盒: 否则跨度瞬间塌缩, 镜头猛推近(泵动)
+		lo = minf(lo, u["x"])
+		hi = maxf(hi, u["x"])
+		if not u.get("dead", false):
+			n += 1
+	if n == 0:
+		return {"cx": 0.0, "span": 3.0, "n": 0}
+	return {"cx": (lo + hi) * 0.5, "span": hi - lo, "n": n}
+
+# ---------- 决策窗口 / 指令 ----------
+func _open_window() -> void:
+	window_open = true
+	exec_t = 0.0
+	# 敌人/队友在窗口开启时各自决策（独立队列，执行中也可再决策）
+	for u in units:
+		if not u["is_player"] and not u["down"]:
+			_ai_decide(u)
+			# 单对多错峰：敌人依次压上，不同一帧全砸下来
+			u["delay"] = float(int(u["id"]) - 1) * 0.38
+
+func execute_window() -> void:
+	if not active or not window_open or result != "":
+		return
+	window_open = false
+	exec_t = 0.0
+	log_line = "交锋——动作在同一条时间轴上展开"
+	_refresh_ui()
+
+func slots_used(u: Dictionary) -> int:
+	var n := 0
+	for q in u["queue"]:
+		n += int(ACT[q["act"]].get("slots", 1))
+	return n
+
+func dist_to(u: Dictionary, tgt: Dictionary) -> float:
+	return absf(float(tgt["x"]) - float(u["x"])) if not tgt.is_empty() else 99.0
+
+func approach_time(u: Dictionary, tgt: Dictionary) -> float:
+	# 远距选攻击: 自动接近到交锋距离, 接近占用真实时间(雨夜/积水更慢)
+	var excess := maxf(0.0, dist_to(u, tgt) - ENGAGE_DIST)
+	return minf(0.85, excess / (4.0 * move_speed_mult(u))) if excess > 0.02 else 0.0
+
+func dist_label(u: Dictionary, tgt: Dictionary) -> String:
+	var d := dist_to(u, tgt)
+	if d <= ENGAGE_DIST + 0.05:
+		return "交锋距 %.1fm" % d
+	return "远距 %.1fm · 攻击自动接近约%.1fs" % [d, approach_time(u, tgt)]
+
+func try_escape() -> void:
+	# 主动脱离: 结束战斗(非每轮后退); BOSS战无法撤离
+	if not active or result != "":
+		return
+	if no_escape:
+		log_line = "无法撤离——这场战斗必须打完"
+		_refresh_ui()
+		return
+	if not window_open:
+		log_line = "交锋中无法脱离——等下个决策窗口撤退"
+		_refresh_ui()
+		return
+	result = "escape"
+	player()["queue"].clear()
+	log_line = "撤退脱离——点击任意处离开"
+	main._combat_sfx("cloth", -16.0)
+	_refresh_ui()
+
+func queue_player(act: String) -> void:
+	if not active or result != "":
+		return
+	var p := player()
+	if p["down"]:
+		return
+	if not window_open:
+		# 执行段中：只有保留行动资源的临时防御/闪避能插队
+		if act in ["guard", "parry", "dodge"]:
+			_reaction(p, act)
+		else:
+			log_line = "执行中——只能用行动资源临时格挡/招架/闪避，等下个决策窗口"
+			_refresh_ui()
+		return
+	if act not in CARD_ACTS:
+		return
+	var need := int(ACT[act].get("slots", 1))
+	if slots_used(p) + need > MAX_SLOTS:
+		log_line = "时间槽不足：「%s」占%d槽，剩余%d槽（可撤牌）" % [ACT[act]["name"], need, MAX_SLOTS - slots_used(p)]
+		_refresh_ui()
+		return
+	p["queue"].append({"act": act, "target": player_target})
+	last_queued_act = act
+	prep_act = act; prep_t = 0.85  # 人物同步进入准备姿态
+	main._combat_sfx("weapon_handling", -19.0)  # 短促机械音
+	var tgt := unit(player_target)
+	if act in ["slash", "thrust", "heavy"] and approach_time(p, tgt) > 0.0:
+		log_line = "排入「%s」→ %s · %s" % [ACT[act]["name"], _target_name(player_target), dist_label(p, tgt)]
+	else:
+		log_line = "排入「%s」→ %s · 时间槽 %d/%d" % [ACT[act]["name"], _target_name(player_target), slots_used(p), MAX_SLOTS]
+	_refresh_ui()
+
+func undo_queue() -> void:
+	# 取消快速收回最后一张牌
+	var p := player()
+	if not window_open or p.is_empty() or p["queue"].is_empty():
+		return
+	var q: Dictionary = p["queue"].pop_back()
+	last_queued_act = String(p["queue"].back()["act"]) if not p["queue"].is_empty() else ""
+	prep_t = 0.0
+	main._combat_sfx("weapon_handling", -21.0)
+	log_line = "收回「%s」" % ACT[q["act"]]["name"]
+	_refresh_ui()
+
+func _reaction(u: Dictionary, act: String) -> void:
+	if u["reserve"] < 25.0:
+		log_line = "行动资源不足（需25）——刚才排太满了"
+		_refresh_ui()
+		return
+	if u["state"] in ["hit", "down"]:
+		return
+	u["reserve"] -= 25.0
+	u["queue"].clear()
+	_begin_action(u, act, u["target"])
+	log_line = "%s 临时%s！" % [u["name"], ACT[act]["name"]]
+	_refresh_ui()
+
+func cycle_target() -> void:
+	var foes: Array = []
+	for u in units:
+		if u["side"] == 1 and not u["down"]:
+			foes.append(u["id"])
+	if foes.is_empty():
+		return
+	var i := foes.find(player_target)
+	player_target = foes[(i + 1) % foes.size()]
+	# 已排指令的目标同步改（换目标真正成立）
+	for q in player()["queue"]:
+		q["target"] = player_target
+	log_line = "目标 → %s" % _target_name(player_target)
+	_refresh_ui()
+
+func set_ally_mode(_m: String) -> void:
+	# 多对多暂停：队友参战不做，此入口保留兼容旧调用但不生效
+	log_line = "多对多暂停——当前只单对单/单对多"
+	_refresh_ui()
+
+func _target_name(id: int) -> String:
+	var u := unit(id)
+	return u["name"] if not u.is_empty() else "—"
+
+# ---------- AI ----------
+func _ai_decide(u: Dictionary) -> void:
+	if u["down"] or result != "" or u["side"] == 0:
+		return
+	var tgt := player()
+	if tgt.is_empty() or tgt["down"]:
+		return
+	u["target"] = tgt["id"]
+	# 无前后带/逼近/后撤指令: 攻击自动接近占时, 闪避自然拉开, 低状态调息
+	if float(u["balance"]) < 30.0 or u["stam"] < 20.0:
+		u["queue"] = [{"act": "dodge", "target": tgt["id"]},
+			{"act": "rest", "target": tgt["id"]}]
+		return
+	var dist := dist_to(u, tgt)
+	var q: Array = []
+	var r := rng.randf()
+	var foes_alive := 0
+	for v in units:
+		if v["side"] == 1 and not v["down"]:
+			foes_alive += 1
+	if dist > ENGAGE_DIST + 0.9 and r < 0.45:
+		q.append({"act": "thrust", "target": tgt["id"]})  # 远距突刺: 自动接近+前送
+		q.append({"act": "slash", "target": tgt["id"]})
+	elif r < 0.46:
+		q.append({"act": "slash", "target": tgt["id"]})
+		if rng.randf() < 0.55:
+			q.append({"act": "slash", "target": tgt["id"]})
+	elif r < 0.64:
+		q.append({"act": "thrust", "target": tgt["id"]})
+		q.append({"act": "slash", "target": tgt["id"]})
+	elif r < 0.74 and foes_alive == 1 and not (weather == "rain" and _in_puddle(u)):
+		q.append({"act": "heavy", "target": tgt["id"]})
+		q.append({"act": "guard", "target": tgt["id"]})
+	elif r < 0.86:
+		q.append({"act": "parry", "target": tgt["id"]})
+		q.append({"act": "slash", "target": tgt["id"]})
+	elif r < 0.94:
+		q.append({"act": "guard", "target": tgt["id"]})
+		q.append({"act": "slash", "target": tgt["id"]})
+	else:
+		q.append({"act": "dodge", "target": tgt["id"]})
+		q.append({"act": "slash", "target": tgt["id"]})
+	# 敌人同样受4时间槽约束
+	var used := 0
+	u["queue"] = []
+	for item in q:
+		var need := int(ACT[item["act"]].get("slots", 1))
+		if used + need > MAX_SLOTS:
+			continue
+		used += need
+		u["queue"].append(item)
+
+# ---------- 动作执行（共享时间轴） ----------
+func _begin_action(u: Dictionary, act: String, target_id: int) -> void:
+	var def: Dictionary = ACT[act]
+	u["state"] = "act"
+	u["act"] = act
+	u["act_t"] = 0.0
+	# 单手刀更快更短，太刀稍慢但 reach/伤害占优
+	var wpn := 0.88 if u["side"] == 1 else 1.0
+	u["base_dur"] = float(def["dur"]) * wpn * (1.25 if u["stam"] < 15.0 else 1.0)
+	u["approach_t"] = 0.0
+	u["strike_at"] = -1.0
+	u["act_dur"] = u["base_dur"]
+	u["struck"] = false
+	u["anim_outcome"] = "miss"  # 重劈收招分支，strike 时定命中/落空/被招架
+	u["hit_kind"] = "light"
+	u["target"] = target_id
+	u["stam"] = maxf(0.0, u["stam"] - float(def["cost"]))
+	var tgt := unit(target_id)
+	if not tgt.is_empty():
+		u["facing"] = 1 if tgt["x"] >= u["x"] else -1
+	if act in ["slash", "thrust", "heavy", "counter"] and not tgt.is_empty():
+		# 自动走位: 远距先接近到交锋距离(占时, 走路帧), 再出招; 交锋距直接出招
+		u["approach_t"] = approach_time(u, tgt)
+		u["act_dur"] = float(u["base_dur"]) + float(u["approach_t"])
+		u["strike_at"] = float(u["approach_t"]) + float(def["strike"]) * (float(u["base_dur"]) / float(def["dur"]))
+	match act:
+		"guard":
+			u["guard_until"] = time + u["act_dur"]
+		"parry":
+			u["parry_ok_t"] = time + u["act_dur"] * parry_window_mult()  # 雨夜視線受阻，招架窗縮短
+		"dodge":
+			# 侧闪：降重心侧身让位+交叉步换带+后撤，真位移非平移
+			stats["rolls"] += 1
+			u["dodge_until"] = time + u["act_dur"] * 0.88
+			u["dodge_lat"] = 1.0
+			# 闪避成功自然拉开距离, 下一轮重新判断远距/交锋距
+			u["move_tx"] = clampf(u["x"] - u["facing"] * 1.30, -3.3, 3.3)
+			main._combat_sfx("dodge_whoosh", -14.0)
+			main._combat_sfx("cloth", -20.0)
+			# 脚下尘土/积水溅起（湿地夜市：灰蓝水尘，非魔法粒子）
+			_spawn_burst_at(Vector3(arena_x + u["x"], arena_y + 0.10, u["z"] + 0.15),
+				Color(0.45, 0.52, 0.60), 7, 0.9,
+				Vector3(-u["facing"] * 0.8, 0.55, 0.2))
+	# 平衡消耗在動作結束結算：重招/側閃最耗，雨夜與積水放大（敵我同規）
+	var bal_cost: float = float({"slash": 4.0, "thrust": 7.0, "heavy": 13.0, "counter": 6.0,
+		"dodge": 16.0}.get(act, 0.0))
+	if weather == "rain":
+		bal_cost *= 1.35
+	if _in_puddle(u):
+		bal_cost *= 1.35
+	u["pending_balance"] = bal_cost
+	u["swing_sfx_done"] = float(u["approach_t"]) <= 0.0
+	if act in ["slash", "thrust", "heavy", "counter"] and float(u["approach_t"]) <= 0.0:
+		# 挥砍剑气声与刀影轨迹同段触发(出手即响; 自动接近段不响)
+		if act == "heavy":
+			main._combat_sfx("blade_heavy", -9.0)
+			main._combat_sfx("heavy_whoosh", -17.0)
+		else:
+			main._combat_sfx("blade_light", -11.0)
+
+func _contact(u: Dictionary, tgt: Dictionary) -> Vector3:
+	# 武器实际接触点：攻方刀尖行程与守方胸口之间，火花/血都从这里出
+	# 预对齐接触点: 守方身前刀刃处, 双方同一交锋事件共用此点出火花
+	var cx: float = tgt["x"] - u["facing"] * 0.58
+	return Vector3(arena_x + cx, arena_y + 1.34, (u["z"] + tgt["z"]) * 0.5 + 0.22)
+
+func _strike(u: Dictionary) -> void:
+	var act: String = u["act"]
+	var def: Dictionary = ACT[act]
+	var tgt := unit(u["target"])
+	if tgt.is_empty() or tgt["down"]:
+		u["anim_outcome"] = "miss"
+		return
+	var dx: float = tgt["x"] - u["x"]
+	var reach := ((1.42 if u["side"] == 0 else 1.16) + float(def.get("lunge", 0.0)) * 0.55) * sight_mult()
+	var in_range := (absf(dx) <= reach and signf(dx) == float(u["facing"])) or absf(dx) < 0.35
+	if not in_range:
+		u["anim_outcome"] = "miss"  # 落空收招：劈地深蹲拖刀
+		if act == "heavy" and weather == "rain":
+			u["pending_balance"] = float(u["pending_balance"]) + 12.0  # 雨夜重劈落空更易失衡
+		return  # 挥空只有破风声，不出特效不飘字
+	var cp := _contact(u, tgt)
+	if time <= float(tgt["dodge_until"]):
+		u["anim_outcome"] = "miss"
+		return  # 侧闪躲开：刀从身侧过，攻方落空收招
+	# 招架：双刀在接触点相撞，火花+顿帧，攻方刀被拨开失衡，守方立刻反击
+	if time <= float(tgt["parry_ok_t"]) and tgt["state"] == "act" and tgt["act"] == "parry":
+		stats["parries"] += 1
+		stats["contacts"] += 1
+		_spawn_burst_at(cp, Color(1.0, 0.55, 0.18), 38, 2.7, Vector3(-u["facing"] * 1.5, 1.7, 0.3))  # 橙火花密集分散沿拨开方向
+		_spawn_burst_at(cp, Color(1.0, 0.92, 0.72), 16, 1.3, Vector3(-u["facing"] * 0.5, 1.0, 0.2))  # 接触点亮芯火星
+		_flash_light(cp, Color(1.0, 0.62, 0.28), 2.3, 3.6)
+		main._combat_sfx("parry", -6.0)  # 接触帧一次, 与火花/闪光同帧
+		hitstop = maxf(hitstop, 0.040 if act == "heavy" else 0.030)  # 接触瞬间短顿挫
+		if act == "heavy":
+			main.cam_shake = maxf(main.cam_shake, 0.14)
+		u["posture"] -= 36.0
+		_lose_balance(u, 20.0 if weather == "rain" else 12.0, "招架彈開")
+		u["anim_outcome"] = "parried"
+		# 双人同步：守方姿态跳到接触帧继续拨开，攻方进入被招架收招
+		tgt["act_t"] = float(tgt["act_dur"]) * 0.48
+		if act == "heavy":
+			u["act_t"] = float(u["act_dur"]) * 0.60  # 刀弹开后仰退步，不硬直打断
+		else:
+			_interrupt(u, 0.80, "parried")
+		tgt["queue"].push_front({"act": "counter", "target": u["id"]})
+		log_line = "%s 招架 %s，反击！" % [tgt["name"], u["name"]]
+		return
+	var dmg := float(def["dmg"]) * (0.62 if u["side"] == 1 else 1.0)
+	if u["side"] == 1:
+		var foes_n := 0
+		for v in units:
+			if v["side"] == 1 and not v["down"]:
+				foes_n += 1
+		dmg *= 1.0 if foes_n <= 1 else (0.78 if foes_n == 2 else 0.62)
+	var post := float(def["post"])
+	var guarded: bool = time <= float(tgt["guard_until"]) and tgt["state"] == "act" and tgt["act"] == "guard"
+	u["anim_outcome"] = "hit"  # 命中/被格挡：停刀卸力收招
+	var will_break := false
+	if guarded:
+		tgt["impact_t"] = 0.20  # 格挡受力：沉降+刀身震颤
+		stats["contacts"] += 1
+		stats["guards"] += 1
+		tgt["stam"] = maxf(0.0, tgt["stam"] - (16.0 if act == "heavy" else 9.0))  # 格挡耗体力
+		if def.get("pierce", false):
+			dmg *= 0.55
+			post *= 0.7
+		else:
+			dmg *= 0.16
+			post *= 1.2
+		if weather == "rain":
+			post *= 1.25  # 濕滑地面硬擋，架勢被推得更狠
+		_lose_balance(tgt, (22.0 if act == "heavy" else 10.0) * (1.3 if weather == "rain" else 1.0), "硬擋受力")
+		will_break = tgt["posture"] - post <= 0.0
+		_spawn_burst_at(cp, Color(1.0, 0.78, 0.40), 22, 1.9, Vector3(-u["facing"] * 0.9, 1.0, 0.3))  # 格挡金属火星密集向外散
+		_flash_light(cp, Color(1.0, 0.72, 0.40), 1.0, 2.8)
+		main._combat_sfx("block", -8.0)
+		main._combat_sfx("cloth", -19.0)  # 沉闷碰撞+衣物层
+		hitstop = maxf(hitstop, 0.025)
+	else:
+		# 命中：血雾从接触点喷出+顿帧+轻震，声音与帧同步
+		stats["hits"] += 1
+		_spawn_burst_at(cp, Color(0.92, 0.06, 0.10), 78 if act == "heavy" else 36, 3.4 if act == "heavy" else 2.6,
+			Vector3(u["facing"] * 1.6, 0.9, 0.4), "blood")  # 大量喷血沿刀行进方向
+		_spawn_burst_at(cp, Color(0.55, 0.02, 0.05), 30 if act == "heavy" else 14, 1.7,
+			Vector3(u["facing"] * 0.7, 0.35, 0.5), "blood")  # 暗血雾团跟随
+		if int(tgt["side"]) == 1:  # 清道夫护甲火花与血并出（材质反馈）
+			_spawn_burst_at(cp, Color(1.0, 0.80, 0.42), 24, 2.4,
+				Vector3(-u["facing"] * 1.1, 1.4, 0.3))
+			_flash_light(cp, Color(1.0, 0.74, 0.42), 0.9, 2.8)
+		if act == "heavy":
+			main._combat_sfx("hit_heavy", -7.0)
+		elif int(tgt["side"]) == 1:
+			main._combat_sfx("hit_armor", -9.0)
+			main._combat_sfx("hit_flesh", -13.0)
+		else:
+			main._combat_sfx("hit_flesh", -9.0)
+		# 重斬只在砍中见血瞬间短暂慢镜(约0.09s), 随后马上恢复全速; 轻击更短
+		hitstop = maxf(hitstop, 0.09 if act == "heavy" else 0.035)
+		if act == "heavy":  # 强力命中才极短顿挫轻震，普通命中不震
+			main.cam_shake = maxf(main.cam_shake, 0.20)
+	if not guarded:
+		_lose_balance(tgt, (18.0 if act == "heavy" else 9.0) * (1.3 if weather == "rain" else 1.0), "受擊")
+	tgt["hp"] -= dmg
+	tgt["posture"] -= post
+	tgt["hit_kind"] = "heavy" if act == "heavy" else "light"
+	tgt["hit_flash"] = 0.16
+	# 受击位移按打击方向与力度：重击推得远，轻击小退
+	tgt["x"] = clampf(tgt["x"] + u["facing"] * (0.42 if act == "heavy" else 0.18), -3.4, 3.4)
+	if tgt["hp"] <= 0.0:
+		tgt["hp"] = 0.0
+		tgt["dead"] = true
+		tgt["down"] = true
+		tgt["state"] = "downfall"
+		tgt["act"] = ""
+		tgt["act_t"] = 0.0
+		tgt["act_dur"] = 0.85
+		tgt["queue"].clear()
+		stats["downs"] += 1
+		hitstop = maxf(hitstop, 0.08)
+		log_line = "%s 倒下" % tgt["name"]
+		_check_end()
+	elif will_break:
+		# 破防: 武器偏离防御位+明显踉跄+暂时无法行动, 随后恢复(不倒地)
+		stats["breaks"] += 1
+		tgt["posture"] = 0.0
+		tgt["state"] = "guardbreak"
+		tgt["act"] = "break"
+		tgt["act_t"] = 0.0
+		tgt["act_dur"] = 1.15
+		tgt["queue"].clear()
+		tgt["guard_until"] = -9.0
+		tgt["immune_until"] = time + 1.35
+		_clash_attacker_stop(u)
+		_spawn_burst_at(cp, Color(1.0, 0.66, 0.26), 30, 2.6, Vector3(u["facing"] * 0.8, 1.5, 0.3))  # 破防火星迸散
+		_flash_light(cp, Color(1.0, 0.66, 0.30), 1.3, 3.2)
+		main._combat_sfx("guard_break", -7.0)
+		main._combat_sfx("block", -13.0)
+		hitstop = maxf(hitstop, 0.05)
+		log_line = "%s 架势崩溃！" % tgt["name"]
+	elif guarded:
+		# 普通格挡: 同一交锋事件双人同步到接触帧, 守方后退下沉, 攻方停挥, 双方分离恢复
+		tgt["state"] = "clash"
+		tgt["act"] = "guard"
+		tgt["act_t"] = 0.0
+		tgt["act_dur"] = 0.52
+		tgt["guard_until"] = -9.0
+		_clash_attacker_stop(u)
+		log_line = "%s 格挡住 %s" % [tgt["name"], u["name"]]
+	elif tgt["posture"] <= 0.0:
+		# 破势倒地→撑地起身完整链，起身后架势恢复一半
+		tgt["posture"] = 55.0
+		tgt["down"] = true
+		tgt["state"] = "downfall"
+		tgt["act"] = ""
+		tgt["act_t"] = 0.0
+		tgt["act_dur"] = 0.80
+		tgt["queue"].clear()
+		tgt["immune_until"] = time + 2.2
+		stats["downs"] += 1
+		main._combat_sfx("guard_break", -9.0)
+		log_line = "%s 破势倒地" % tgt["name"]
+	elif dmg >= 8.0 and not guarded:
+		_interrupt(tgt, 0.38 if act != "heavy" else 0.65, String(tgt["hit_kind"]))
+
+func _clash_attacker_stop(u: Dictionary) -> void:
+	# 攻方在接触点停挥并分离收招; 其他单位不受影响继续各自行动
+	u["state"] = "clash"
+	u["act_t"] = 0.0
+	u["act_dur"] = 0.52
+	u["x"] = clampf(u["x"] - u["facing"] * 0.16, -3.4, 3.4)
+
+func _interrupt(u: Dictionary, stun: float, kind := "light") -> void:
+	u["hit_kind"] = kind
+	if u["down"] or time < float(u["immune_until"]):
+		return
+	u["immune_until"] = time + stun + 0.55  # 防群殴无限硬直
+	u["state"] = "hit"
+	u["act"] = ""
+	u["act_t"] = 0.0
+	u["act_dur"] = stun
+	u["guard_until"] = -9.0
+	u["parry_ok_t"] = -9.0
+
+func _check_end() -> void:
+	var allies_alive := false
+	var foes_alive := false
+	for u in units:
+		if not u["down"]:
+			if u["side"] == 0:
+				allies_alive = true
+			else:
+				foes_alive = true
+	if not foes_alive:
+		result = "win"
+	elif player()["down"] or not allies_alive:
+		result = "lose"
+	if result != "":
+		log_line = "胜利——点击任意处离开" if result == "win" else "倒下——点击任意处离开，养好再战"
+		main._bt_play_sfx("bt_victory" if result == "win" else "bt_defeat", -8.0)
+	_refresh_ui()
+
+func tick(delta: float) -> void:
+	if not active:
+		return
+	var scale := SLOWMO if window_open else 1.0
+	if hitstop > 0.0:
+		hitstop -= delta
+		scale *= 0.22  # 短暂慢镜(非冻结): 只压见血/接触那一刻, 到时立刻恢复全速
+	var dt := delta * scale
+	time += dt
+	# 入战侧逆光渐亮(约0.8秒), 位置跟随参战者中心偏店铺侧后方
+	rim_light_t = minf(1.0, rim_light_t + delta / 0.8)
+	if battle_rim_light:
+		battle_rim_light.light_energy = 2.6 * rim_light_t
+		var bb := bounds()
+		battle_rim_light.position = Vector3(arena_x + bb["cx"] - 2.6, arena_y + 2.5, -2.4)
+	if not window_open and result == "":
+		exec_t += delta
+		if exec_t >= WINDOW_LEN:
+			_open_window()
+			log_line = "决策 · %s · 排牌或直接交锋" % dist_label(player(), unit(player_target))
+			_refresh_ui()
+	_tick_weather(delta, dt)
+	for u in units:
+		_tick_unit(u, dt)
+	_separation(maxf(dt, delta * 0.6))  # 决策慢动作里也缓慢拉开对峙间距
+	_sync_units(delta)
+	_tick_fx(dt)  # 特效与世界同流速: 慢镜里血/火花/剑气同步跟随, 不抢跑消失
+	# 菜单节奏：决策时滑入，交锋时收起退场；临时防御小钮交锋中保留
+	prep_t = maxf(0.0, prep_t - delta)
+	menu_t = move_toward(menu_t, 1.0 if window_open or result != "" else 0.0, delta * 4.5)
+	if menu_root:
+		# 决策张扬滑入 / 交锋整菜单退场把屏幕还给动作
+		menu_root.position.y = (1.0 - menu_t) * 120.0
+		menu_root.visible = menu_t > 0.02
+		menu_root.modulate.a = clampf(menu_t * 1.6, 0.0, 1.0)
+	# 扇形牌: 逐张错峰弹入 + hover/刚选放大倾斜
+	for c in cards:
+		var node := c["node"] as Poster
+		var stag := clampf(menu_t * 1.5 - float(c["idx"]) * 0.07, 0.0, 1.0)
+		var ease := 1.0 - pow(1.0 - stag, 3.0)
+		var hot: bool = hover_act == String(c["act"]) or last_queued_act == String(c["act"])
+		node.hot = hot
+		var bp: Vector2 = c["base_pos"]
+		node.position = bp + Vector2(0, (1.0 - ease) * 70.0 - (7.0 if hot else 0.0))
+		node.rotation = lerpf(0.35, float(c["base_rot"]) * (0.35 if hot else 1.0), ease)
+		var sc := lerpf(node.scale.x, 1.07 if hot else 1.0, clampf(delta * 14.0, 0.0, 1.0))
+		node.scale = Vector2(sc, sc)
+		node.queue_redraw()
+	if react_root:
+		var p := player()
+		react_root.visible = not window_open and result == "" and not p.is_empty() \
+			and float(p["reserve"]) >= 25.0
+	if int(time * 10.0) != int((time - dt) * 10.0):
+		_refresh_ui()
+
+func _tick_unit(u: Dictionary, dt: float) -> void:
+	u["reserve"] = minf(100.0, u["reserve"] + dt * 9.0)
+	u["impact_t"] = maxf(0.0, float(u.get("impact_t", 0.0)) - dt)
+	# 步态相位由实际位移驱动（支撑脚贴地）
+	var moved := Vector2(u["x"] - float(u["prev_x"]), u["z"] - float(u["prev_z"])).length()
+	var phase_before := float(u["move_phase"])
+	u["move_phase"] = phase_before + moved / 0.66
+	# 脚步着地: 步态相位跨整数触发, 雨夜湿地少量叠加; 永远弱于碰撞
+	if int(u["move_phase"]) != int(phase_before) and moved > 0.001 and not u["down"]:
+		main._combat_sfx("footstep_stone", -21.0)
+		if weather == "rain" and rng.randf() < 0.45:
+			main._combat_sfx("footstep_wet", -24.0)
+	u["prev_x"] = u["x"]
+	u["prev_z"] = u["z"]
+	if u["state"] in ["clash", "guardbreak"]:
+		u["act_t"] += dt
+		if u["act_t"] >= u["act_dur"]:
+			if u["state"] == "guardbreak":
+				u["posture"] = 45.0  # 恢复后架势回一半
+			u["state"] = "idle"
+			u["act"] = ""
+			u["act_t"] = 0.0
+		return
+	if u["state"] in ["downfall", "getup"]:
+		u["act_t"] += dt
+		if u["act_t"] >= u["act_dur"]:
+			if u["state"] == "downfall" and not u["dead"]:
+				main._combat_sfx("fall", -12.0)  # 触地才响
+				u["state"] = "getup"
+				u["act_t"] = 0.0
+				u["act_dur"] = 0.85
+				stats["getups"] += 1
+			elif u["state"] == "getup":
+				u["state"] = "idle"
+				u["down"] = false
+				u["act_t"] = 0.0
+				if not u["is_player"]:
+					_ai_decide(u)
+			else:
+				u["state"] = "down"
+		return
+	if u["down"]:
+		return
+	if u["state"] == "idle":
+		u["balance"] = minf(100.0, float(u["balance"]) + dt * (8.0 if weather == "rain" else 12.0))
+		if float(u["balance"]) > 55.0:
+			card_shown["balance_" + str(u["id"])] = false
+		u["stam"] = minf(100.0, u["stam"] + dt * 7.0)
+		u["posture"] = minf(100.0, u["posture"] + dt * 6.0)
+		# 朝目标保持对峙距离（不站桩挨打：空闲也小步调整）
+		var tgt := unit(u["target"])
+		if not tgt.is_empty() and not tgt["down"]:
+			u["facing"] = 1 if tgt["x"] >= u["x"] else -1
+		if float(u.get("delay", 0.0)) > 0.0 and not window_open:
+			u["delay"] = float(u["delay"]) - dt
+			return
+		if not u["queue"].is_empty() and not window_open:
+			var q: Dictionary = u["queue"].pop_front()
+			_begin_action(u, q["act"], q["target"])
+		elif u["queue"].is_empty() and not u["is_player"] and not window_open:
+			u["ai_t"] -= dt
+			if u["ai_t"] <= 0.0:
+				u["ai_t"] = rng.randf_range(0.25, 0.7)
+				_ai_decide(u)  # 独立行动：不等窗口
+		return
+	# act / hit
+	u["act_t"] += dt
+	var act: String = u["act"]
+	if u["state"] == "act":
+		var def: Dictionary = ACT[act]
+		# 位移：攻击突进 / 移动类走向目标点 / 换带
+		if act in ["slash", "thrust", "heavy", "counter"]:
+			var tgt2 := unit(u["target"])
+			if not tgt2.is_empty():
+				u["facing"] = 1 if tgt2["x"] >= u["x"] else -1
+				if float(u["act_t"]) < float(u.get("approach_t", 0.0)):
+					# 自动接近段: 走到交锋距离, 占用行动时间(湿滑更慢)
+					var want0 := clampf(tgt2["x"] - signf(tgt2["x"] - u["x"]) * ENGAGE_DIST, -3.3, 3.3)
+					u["x"] = move_toward(u["x"], want0, dt * 4.0 * move_speed_mult(u))
+				else:
+					if not u.get("swing_sfx_done", true):
+						u["swing_sfx_done"] = true
+						if act == "heavy":
+							main._combat_sfx("blade_heavy", -9.0)
+							main._combat_sfx("heavy_whoosh", -17.0)
+						else:
+							main._combat_sfx("blade_light", -11.0)
+					var stand := 1.18 if u["side"] == 0 else 1.04  # 出招突进才贴近到刀刃及体
+					var want := clampf(tgt2["x"] - signf(tgt2["x"] - u["x"]) * stand, -3.3, 3.3)
+					var local_t := float(u["act_t"]) - float(u.get("approach_t", 0.0))
+					var spd := 3.0 if local_t < float(def["strike"]) * 0.7 else 10.0
+					var k := clampf(dt * spd, 0.0, 1.0)
+					if absf(want - u["x"]) > 0.02 and signf(want - u["x"]) == float(u["facing"]):
+						u["x"] = lerpf(u["x"], want, k)
+		elif act == "dodge":
+			u["x"] = move_toward(u["x"], u["move_tx"], dt * 3.6 * move_speed_mult(u))
+		u["z"] = move_toward(u["z"], float(u.get("home_z", 0.0)), dt * 1.2)
+		if act == "rest":
+			u["balance"] = minf(100.0, float(u["balance"]) + dt * 30.0)
+			u["stam"] = minf(100.0, u["stam"] + dt * 34.0)
+			u["posture"] = minf(100.0, u["posture"] + dt * 20.0)
+		var strike_at := float(u.get("strike_at", -1.0))
+		if strike_at >= 0.0 and not u["struck"] and u["act_t"] >= strike_at:
+			u["struck"] = true
+			_strike(u)
+	if u["state"] == "act" and weather == "rain" and _in_puddle(u):
+		u["splash_t"] = float(u["splash_t"]) - dt
+		if float(u["splash_t"]) <= 0.0:
+			u["splash_t"] = 0.22
+			_spawn_burst_at(Vector3(arena_x + float(u["x"]), arena_y + 0.08, float(u["z"]) + 0.12),
+				Color(0.60, 0.72, 0.88), 4, 0.7, Vector3(0, 0.7, 0.15))
+	if u["act_t"] >= u["act_dur"]:
+		var pending := float(u.get("pending_balance", 0.0))
+		u["pending_balance"] = 0.0
+		u["state"] = "idle"
+		u["act"] = ""
+		u["act_t"] = 0.0
+		if pending > 0.0:
+			_lose_balance(u, pending, "動作收招")
+
+func _separation(dt: float) -> void:
+	# 碰撞体积: 身体半径约0.42m + 架势刀尖前伸约1.1m。非攻击状态保持
+	# 对峙间距, 没出招剑不碰到对方; 出招突进/交锋分离段允许贴近到刃及体。
+	for i in units.size():
+		for j in range(i + 1, units.size()):
+			var a: Dictionary = units[i]
+			var b: Dictionary = units[j]
+			if a["down"] or b["down"]:
+				continue
+			var attacking := false
+			for u in [a, b]:
+				if u["state"] == "act" and String(u["act"]) in ["slash", "thrust", "heavy", "counter"]:
+					attacking = true
+			var min_dx := BODY_MIN
+			if attacking:
+				min_dx = 1.00
+			elif a["state"] == "clash" or b["state"] == "clash":
+				min_dx = 1.18  # 分离收招中逐步拉开, 不瞬间弹开
+			var dx: float = b["x"] - a["x"]
+			if absf(dx) < min_dx:
+				var push := (min_dx - absf(dx)) * 0.5 * clampf(dt * 6.0, 0.0, 0.25)
+				var s := signf(dx) if dx != 0.0 else 1.0
+				a["x"] = clampf(a["x"] - s * push, -3.4, 3.4)
+				b["x"] = clampf(b["x"] + s * push, -3.4, 3.4)
+
+# ---------- 渲染同步（探索同款像素人物） ----------
+func _tex(n: String) -> Texture2D:
+	if not tex_cache.has(n):
+		tex_cache[n] = load("res://assets/" + n + ".png")
+	return tex_cache[n]
+
+func frame_name(u: Dictionary) -> String:
+	# 状态/动作进度 -> btp 帧名（四动作全身关键姿态帧序）
+	var who := "hero" if int(u["side"]) == 0 else "enemy"
+	var act := "idle"
+	var prog := 0.0
+	match String(u["state"]):
+		"act":
+			if float(u.get("approach_t", 0.0)) > 0.0 and float(u["act_t"]) < float(u["approach_t"]):
+				act = "walk"; prog = fmod(float(u["move_phase"]), 1.0)
+				var nw: int = FRAME_N[act]
+				return "btp-%s-%s-%d" % [who, act, clampi(int(prog * float(nw)), 0, nw - 1)]
+			prog = clampf((float(u["act_t"]) - float(u.get("approach_t", 0.0))) / maxf(float(u.get("base_dur", u["act_dur"])), 0.01), 0.0, 1.0)
+			match String(u["act"]):
+				"slash": act = "slash"
+				"counter": act = "counter"
+				"thrust": act = "thrust"
+				"parry": act = "parry"
+				"guard": act = "guard"
+				"dodge": act = "sidestep"
+				"heavy":
+					# 主干 0..0.62, 之后按命中/落空/被招架分三种收招
+					if prog < 0.62:
+						act = "heavy"; prog = prog / 0.62 * 0.88
+					else:
+						act = "heavy" + String(u.get("anim_outcome", "miss"))
+						prog = (prog - 0.62) / 0.38
+				"rest": act = "stance"; prog = fmod(float(u["stance_t"]) / 2.6, 1.0)
+				_: act = "stance"; prog = fmod(float(u["stance_t"]) / 2.6, 1.0)
+		"clash":
+			prog = clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0)
+			match String(u["act"]):
+				"guard": act = "guard"; prog = 0.4 + 0.6 * prog  # 接触帧->下沉->恢复
+				"heavy": act = "heavyhit"; prog = prog
+				"counter": act = "counter"; prog = 0.45 + 0.55 * prog
+				_: act = "slash"; prog = 0.45 + 0.55 * prog  # 停挥分离收招
+		"guardbreak":
+			act = "break"
+			prog = clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0)
+		"hit":
+			act = "hit"
+			prog = clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0)
+		"downfall":
+			act = "down"
+			prog = clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0)
+		"getup":
+			act = "getup"
+			prog = clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0)
+		"down":
+			act = "down"; prog = 1.0
+		_:
+			act = "stance"; prog = fmod(float(u["stance_t"]) / 2.6, 1.0)
+			# P2-1D 选牌准备姿态: 决策窗口选攻击/防御牌时同步摆出起手式
+			if u.get("is_player", false) and window_open and prep_t > 0.0:
+				match prep_act:
+					"slash": act = "slash"; prog = 0.16
+					"thrust": act = "thrust"; prog = 0.16
+					"heavy": act = "heavy"; prog = 0.14
+					"guard": act = "guard"; prog = 0.25
+					"parry": act = "parry"; prog = 0.16
+					"dodge": act = "sidestep"; prog = 0.16
+	var n: int = FRAME_N[act]
+	var idx := clampi(int(prog * float(n)), 0, n - 1)
+	return "btp-%s-%s-%d" % [who, act, idx]
+
+func _rim_sample(pos: Vector3) -> Array:
+	# 按场景真实光源算侧面轮廓光（同探索 _update_hero_rim 口径）：
+	# 光在左亮左缘、光在右亮右缘，身后光成轮廓最强，颜色按光源色加权
+	# （高饱和霓虹权重更高不被暖光洗白），不同场景自动不同光色。
+	var col_acc := Color(0, 0, 0)
+	var w_l := 0.0
+	var w_r := 0.0
+	var w_sum := 0.0
+	if main and "light_registry" in main:
+		for l in main.light_registry:
+			var li := l as Light3D
+			if not li or not li.visible or not li.is_inside_tree():
+				continue
+			var lp: Vector3 = li.global_position
+			var d := pos.distance_to(lp)
+			var rng_m := 8.0
+			if li is OmniLight3D:
+				rng_m = (li as OmniLight3D).omni_range
+			elif li is SpotLight3D:
+				rng_m = (li as SpotLight3D).spot_range
+			if d > rng_m * 1.6:
+				continue
+			var att := li.light_energy / (1.0 + pow(d / maxf(rng_m * 0.55, 0.1), 2.0))
+			if att < 0.02:
+				continue
+			var behind := clampf((pos.z - lp.z) / 3.0, -1.0, 1.0)
+			var rim_f := 0.30 + 0.70 * maxf(behind, 0.0)
+			var side := clampf((lp.x - pos.x) / 2.2, -1.0, 1.0)
+			var w := att * rim_f
+			w_l += w * pow(maxf(-side, 0.0), 0.7)
+			w_r += w * pow(maxf(side, 0.0), 0.7)
+			var lc := li.light_color
+			var sat := maxf(lc.r, maxf(lc.g, lc.b)) - minf(lc.r, minf(lc.g, lc.b))
+			col_acc += lc * w * (1.0 + sat * 2.2)
+			w_sum += w * (1.0 + sat * 2.2)
+	# 入战侧逆光同入取样: 它是轮廓的主光源, 位置在侧后方店铺侧
+	if battle_rim_light and battle_rim_light.light_energy > 0.01:
+		var lp2: Vector3 = battle_rim_light.global_position
+		var d2 := pos.distance_to(lp2)
+		var att2 := battle_rim_light.light_energy / (1.0 + pow(d2 / 3.8, 2.0))
+		var side2 := clampf((lp2.x - pos.x) / 2.2, -1.0, 1.0)
+		w_l += att2 * maxf(-side2, 0.0)
+		w_r += att2 * maxf(side2, 0.0)
+		col_acc += battle_rim_light.light_color * att2 * 2.4
+		w_sum += att2 * 2.4
+	var col := Color(0.35, 0.45, 0.65)  # 无光处极弱冷边
+	if w_sum > 0.001:
+		col = col_acc / w_sum
+		# 推饱和：多盏光混合易洗成白，轮廓光要读得出场景光色（暖/青/粉）
+		var mx := maxf(col.r, maxf(col.g, col.b))
+		var mn := minf(col.r, minf(col.g, col.b))
+		var mid := (mx + mn) * 0.5
+		col = Color(clampf(mid + (col.r - mid) * 1.9, 0.0, 1.2),
+			clampf(mid + (col.g - mid) * 1.9, 0.0, 1.2),
+			clampf(mid + (col.b - mid) * 1.9, 0.0, 1.2))
+		# 单面轮廓光: 只亮朝向环境光源的一侧边缘, 另一侧完全不亮(非整圈描边)
+	var wl := clampf(w_l * 0.42, 0.0, 0.62)
+	var wr := clampf(w_r * 0.42, 0.0, 0.62)
+	if wl >= wr:
+		wr = 0.0
+	else:
+		wl = 0.0
+	return [col, wl, wr]
+
+
+func _blade_tip(u: Dictionary) -> Array:
+	# 刀尖/刀根真实行程估计（与帧姿态同相位）：横斩横扫弧、重劈过顶下劈弧、
+	# 突刺线性前送；返回 [tip, base, width, life]，非挥砍段返回空
+	if u["state"] != "act" or not fx_enabled:
+		return []
+	var act: String = u["act"]
+	if act not in ["slash", "heavy", "thrust", "counter"]:
+		return []
+	var prog := clampf((float(u["act_t"]) - float(u.get("approach_t", 0.0))) / maxf(float(u.get("base_dur", u["act_dur"])), 0.01), 0.0, 1.0)
+	var f := float(u["facing"])
+	var hand := Vector3(arena_x + u["x"] + f * 0.34, arena_y + 1.28, u["z"] - 0.04)
+	var reach := 1.05 if int(u["side"]) == 0 else 0.82
+	# 太刀反(sori): 刀身向刃口侧单调上弯、刀尖上翘, 剑气刀尖点同步偏向刃口侧法线
+	# (帧内弯幅主角13/清道夫10.5单位 *0.52px*0.024m ≈ 0.16/0.13m)
+	var sori := 0.16 if int(u["side"]) == 0 else 0.13
+	match act:
+		"slash", "counter":
+			if prog < 0.30 or prog > 0.90:  # 跟随收招余势, 慢镜后不脱刀
+				return []
+			var t := clampf((prog - 0.30) / 0.48, 0.0, 1.0)
+			var ang := lerpf(2.25, -0.85, t * t * (3.0 - 2.0 * t))
+			var dir := Vector3(cos(ang) * f, sin(ang), 0)
+			var nrm := Vector3(-sin(ang) * f, cos(ang), 0)  # 刃口侧法线(朝向镜像)
+			return [hand + dir * reach + nrm * sori,
+				hand + dir * reach * 0.18 + nrm * sori * 0.06, 0.15, 0.24]
+		"heavy":
+			if prog < 0.38 or prog > 0.92:  # 重斩剑气跟随到收招, 见血慢镜不脱节
+				return []
+			var t2 := clampf((prog - 0.38) / 0.34, 0.0, 1.0)
+			var ang2 := lerpf(2.65, -1.35, pow(t2, 1.65))  # 加速下劈但末端不硬停, 轨迹顺滑
+			var dir2 := Vector3(cos(ang2) * f, sin(ang2), 0)
+			var nrm2 := Vector3(-sin(ang2) * f, cos(ang2), 0)
+			return [hand + dir2 * reach + nrm2 * sori,
+				hand + dir2 * reach * 0.12 + nrm2 * sori * 0.03, 0.30, 0.44]
+		"thrust":
+			if prog < 0.35 or prog > 0.80:
+				return []
+			var t3 := (prog - 0.35) / 0.45
+			var tip := hand + Vector3(f * reach * (0.35 + 0.75 * t3), 0.06 - 0.10 * t3 + sori, 0)
+			return [tip, hand + Vector3(0, sori * 0.06, 0), 0.06, 0.24]
+	return []
+
+func _catmull(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	# Catmull-Rom 样条: 剑气带过采样点时曲率连续, 不再折线台阶
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((p1 * 2.0) + (p2 - p0) * t
+		+ (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2
+		+ (p3 - p0 + (p1 - p2) * 3.0) * t3)
+
+func _update_trail(u: Dictionary, delta: float) -> void:
+	var pts: Array = u["trail_pts"]
+	var bt := _blade_tip(u)
+	if not bt.is_empty():
+		# 亚像素采样(不再量化到0.024网格成台阶); 快挥时在上一点与新刀尖间
+		# 按距离补插中间点, 轨迹不断裂不跳格
+		var tip: Vector3 = bt[0]
+		var base: Vector3 = bt[1]
+		if not pts.is_empty():
+			var last: Array = pts[pts.size() - 1]
+			var gap: float = (last[0] as Vector3).distance_to(tip)
+			var sub := clampi(int(gap / 0.045), 0, 6)
+			for k in range(1, sub + 1):
+				var f := float(k) / float(sub + 1)
+				pts.append([(last[0] as Vector3).lerp(tip, f),
+					(last[1] as Vector3).lerp(base, f), 0.0, bt[2], bt[3]])
+		pts.append([tip, base, 0.0, bt[2], bt[3]])
+		if pts.size() > 72:
+			pts = pts.slice(pts.size() - 72)
+			u["trail_pts"] = pts
+		# 挥砍微光跟随刀尖: 剑气轻微照亮人物侧面与湿地面, 非白光常驻
+		if swing_light:
+			var accent0 := Color(0.45, 0.82, 0.95) if int(u["side"]) == 0 else Color(1.0, 0.58, 0.32)
+			swing_light.position = tip + Vector3(0, 0, 0.35)
+			swing_light.light_color = (u["rim_col"] as Color).lerp(accent0, 0.55)
+			swing_light.light_energy = 0.85 if u["act"] == "heavy" else 0.5
+			swing_light_t = 0.10
+	# 慢镜瞬间剑气近乎停住随刀, 恢复全速后正常衰减(不提前消失)
+	var age_dt := delta * (0.22 if hitstop > 0.0 else (SLOWMO if window_open else 1.0))  # 与世界同流速
+	for i in range(pts.size() - 1, -1, -1):
+		pts[i][2] = float(pts[i][2]) + age_dt
+		if float(pts[i][2]) > float(pts[i][4]):
+			pts.remove_at(i)
+	var mi := u["trail"] as MeshInstance3D
+	if pts.size() < 2 or not fx_enabled:
+		mi.mesh = null
+		return
+	# 剑气三层: 外晕(宽淡) + 主轨迹带 + 刃口亮芯, 沿刀刃真实行程,
+	# 颜色=场景轮廓光色混武器色(主角青/清道夫暖橙), 置人物身后不盖人物,
+	# 加色混合轻微发光但不做魔法大光圈。样条细分后曲率/透明度都连续渐变。
+	var accent := Color(0.45, 0.82, 0.95) if int(u["side"]) == 0 else Color(1.0, 0.58, 0.32)
+	var col: Color = (u["rim_col"] as Color).lerp(accent, 0.55)
+	col = Color(col.r * 1.35, col.g * 1.35, col.b * 1.35)  # 加色混合下提亮但不糊成白扇面
+	var core := col.lerp(Color(1.0, 1.0, 1.0), 0.55)
+	# 先把采样点样条细分成平滑脊线: [tip, base, alpha, width]
+	var spine: Array = []
+	var n := pts.size()
+	for i in n - 1:
+		var p0: Array = pts[maxi(i - 1, 0)]
+		var p1: Array = pts[i]
+		var p2: Array = pts[i + 1]
+		var p3: Array = pts[mini(i + 2, n - 1)]
+		var steps := 3
+		for k in steps:
+			var f := float(k) / float(steps)
+			var tip_s := _catmull(p0[0], p1[0], p2[0], p3[0], f)
+			var base_s := _catmull(p0[1], p1[1], p2[1], p3[1], f)
+			# 钳回本段包围盒附近: 样条只平滑不甩出尖角白片
+			tip_s.x = clampf(tip_s.x, minf((p1[0] as Vector3).x, (p2[0] as Vector3).x) - 0.04, maxf((p1[0] as Vector3).x, (p2[0] as Vector3).x) + 0.04)
+			tip_s.y = clampf(tip_s.y, minf((p1[0] as Vector3).y, (p2[0] as Vector3).y) - 0.04, maxf((p1[0] as Vector3).y, (p2[0] as Vector3).y) + 0.04)
+			base_s.x = clampf(base_s.x, minf((p1[1] as Vector3).x, (p2[1] as Vector3).x) - 0.04, maxf((p1[1] as Vector3).x, (p2[1] as Vector3).x) + 0.04)
+			base_s.y = clampf(base_s.y, minf((p1[1] as Vector3).y, (p2[1] as Vector3).y) - 0.04, maxf((p1[1] as Vector3).y, (p2[1] as Vector3).y) + 0.04)
+			var age := lerpf(float(p1[2]) / float(p1[4]), float(p2[2]) / float(p2[4]), f)
+			var fade := 1.0 - clampf(age, 0.0, 1.0)
+			var alpha := 0.62 * fade * fade * (3.0 - 2.0 * fade)  # smoothstep衰减无硬边
+			spine.append([tip_s, base_s, alpha, lerpf(float(p1[3]), float(p2[3]), f)])
+	var lastp: Array = pts[n - 1]
+	var lfade := 1.0 - clampf(float(lastp[2]) / float(lastp[4]), 0.0, 1.0)
+	spine.append([lastp[0], lastp[1], 0.62 * lfade * lfade * (3.0 - 2.0 * lfade), float(lastp[3])])
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	for i in spine.size() - 1:
+		var a: Array = spine[i]
+		var b: Array = spine[i + 1]
+		for layer in [[0.05, 2.2, col, 0.16], [0.18, 1.0, col, 0.52], [0.78, 0.6, core, 0.85]]:
+			var pa0: Vector3 = (a[1] as Vector3).lerp(a[0], float(layer[0]))
+			var pb0: Vector3 = (b[1] as Vector3).lerp(b[0], float(layer[0]))
+			var da: Vector3 = ((a[0] as Vector3) - (a[1] as Vector3)).normalized()
+			var db: Vector3 = ((b[0] as Vector3) - (b[1] as Vector3)).normalized()
+			var pa1: Vector3 = (a[0] as Vector3) + da * float(a[3]) * float(layer[1])
+			var pb1: Vector3 = (b[0] as Vector3) + db * float(b[3]) * float(layer[1])
+			var lc: Color = layer[2]
+			var la := float(a[2]) * float(layer[3])
+			var lb := float(b[2]) * float(layer[3])
+			var quad := [pa0, pa1, pb1, pa0, pb1, pb0]
+			var qcol := [la * 0.15, la, lb, la * 0.15, lb, lb * 0.15]
+			for j in 6:
+				verts.append(quad[j])
+				cols.append(Color(lc.r, lc.g, lc.b, qcol[j]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mi.mesh = mesh
+
+func _spawn_ghost(u: Dictionary) -> void:
+	for g in ghost_pool:
+		if float(g.get_meta("life")) > 0.0:
+			continue
+		var gs := g as Sprite3D
+		var spr := u["char"] as Sprite3D
+		gs.texture = spr.texture
+		gs.position = spr.position + Vector3(0, 0, -0.03)
+		gs.flip_h = spr.flip_h
+		var rc: Color = u["rim_col"]
+		gs.modulate = Color(rc.r, rc.g, rc.b, 0.30)
+		gs.visible = true
+		gs.set_meta("life", 0.20)
+		return
+
+func _sync_units(delta: float) -> void:
+	for u in units:
+		var spr := u["char"] as Sprite3D
+		# 帧画布 160x112, 地面 y=104: 中心高=(104-56)*0.024=1.152, 鞋底落地面
+		# 对峙小碎步相位用真实时间推进(决策慢动作里也不冻住): 主角2.6s四小步,
+		# 清道夫更慢更沉; 不做整身渲染位移, 支撑脚落点固定避免滑步
+		if u["state"] == "idle" or (u["state"] == "act" and u["act"] == "rest"):
+			u["stance_t"] = float(u["stance_t"]) + delta * (1.0 if int(u["side"]) == 0 else 0.74)
+		var stance_prog := fmod(float(u["stance_t"]) / 2.6, 1.0)
+		var in_stance: bool = u["state"] == "idle" or (u["state"] == "act" and u["act"] == "rest")
+		var want_dx := 0.0  # 小碎步靠帧内交替抬脚, 整身平移会让支撑脚滑行
+		u["render_dx"] = lerpf(float(u["render_dx"]), want_dx, clampf(delta * 6.0, 0.0, 1.0) if delta > 0.0 else 1.0)
+		spr.position = Vector3(arena_x + u["x"] + float(u["render_dx"]), arena_y + 1.152, u["z"])
+		spr.flip_h = int(u["facing"]) < 0
+		var fname := frame_name(u)
+		spr.texture = _tex(fname)
+		# 侧面轮廓光掩模跟随同帧/朝向，颜色强度按所在位置场景光源平滑取样
+		var sample := _rim_sample(spr.position + Vector3(0, 0, 0))
+		var k := 1.0 if delta <= 0.0 else 1.0 - exp(-delta * 5.0)  # 指数平滑, 帧率变化不跳
+		u["rim_col"] = (u["rim_col"] as Color).lerp(sample[0], k)
+		u["rim_wl"] = lerpf(float(u["rim_wl"]), float(sample[1]), k)
+		u["rim_wr"] = lerpf(float(u["rim_wr"]), float(sample[2]), k)
+		var rc: Color = u["rim_col"]
+		# flip_h 时左右掩模互换：光在世界左侧应亮画面左侧边缘
+		var wl := float(u["rim_wr"]) if spr.flip_h else float(u["rim_wl"])
+		var wr := float(u["rim_wl"]) if spr.flip_h else float(u["rim_wr"])
+		for pair in [[u["rim_l"], "l", wl], [u["rim_r"], "r", wr]]:
+			var rs := pair[0] as Sprite3D
+			rs.texture = _tex(fname + "-rim" + String(pair[1]))
+			rs.position = spr.position + Vector3(0, 0, 0.02)
+			rs.flip_h = spr.flip_h
+			rs.modulate = Color(rc.r, rc.g, rc.b, 1.0) * float(pair[2])  # 背光侧 0, 不描边
+		u["hit_flash"] = maxf(0.0, u["hit_flash"] - delta)
+		var base := Color(1.58, 1.50, 1.42) if int(u["side"]) == 0 else Color(1.46, 1.42, 1.38)
+		var f := clampf(u["hit_flash"] / 0.16, 0.0, 1.0)
+		spr.modulate = base.lerp(Color(2.2, 0.55, 0.45), f)
+		_update_trail(u, delta)
+		if fx_enabled and u["state"] == "act" and u["act"] == "dodge":
+			u["ghost_t"] = float(u["ghost_t"]) - delta
+			if float(u["ghost_t"]) <= 0.0:
+				u["ghost_t"] = 0.045
+				_spawn_ghost(u)
+		var blob := u["blob"] as MeshInstance3D
+		blob.position = Vector3(arena_x + u["x"] + float(u["render_dx"]), arena_y + 0.02, u["z"] + 0.05)
+		var marker: MeshInstance3D = u["marker"]
+		marker.visible = u["id"] == player_target and not u["down"]
+		# 红色向下三角形箭头慢速跳动（约2.9秒一周期），不旋转
+		marker.position = Vector3(arena_x + u["x"] + float(u["render_dx"]),
+			arena_y + 2.22 + sin(time * 2.2) * 0.06, u["z"] + 0.1)
+		marker.rotation = Vector3.ZERO
+		marker.scale = Vector3(1.3, 1.3, 1.0)
+
+func _flash_light(cp: Vector3, col: Color, energy: float, rng_m: float) -> void:
+	# 接触瞬间短促光照: 照亮双方侧面/地面反射, 约0.18秒衰减, 不常驻
+	if not fx_enabled:
+		return
+	for fl in fx_light_pool:
+		if float(fl.get_meta("life")) > 0.0:
+			continue
+		var li := fl as OmniLight3D
+		li.position = cp + Vector3(0, 0.05, 0.45)
+		li.light_color = col
+		li.omni_range = rng_m
+		li.light_energy = energy * 0.55  # 接触光收敛, 不整屏跳亮
+		fl.set_meta("life", 0.22)
+		fl.set_meta("max", 0.22)
+		fl.set_meta("energy", energy * 0.55)
+		return
+
+func _spawn_burst_at(cp: Vector3, col: Color, n: int, speed: float, dir := Vector3.ZERO, kind := "spark") -> void:
+	if not fx_enabled:
+		return
+	var spawned := 0
+	var dirn := dir.normalized() if dir.length() > 0.01 else Vector3.UP
+	for b in burst_pool:
+		if spawned >= n:
+			break
+		if b.get_meta("life") > 0.0:
+			continue
+		var mi := b as MeshInstance3D
+		mi.position = cp + Vector3(rng.randf_range(-0.05, 0.05),
+			rng.randf_range(-0.08, 0.10), rng.randf_range(-0.03, 0.03))
+		var mat: StandardMaterial3D = b.get_meta("mat")
+		mat.albedo_color = col
+		mat.emission = col
+		if kind == "spark":
+			# 火星: 密集迸出后向外分散, 速度/方向大幅随机, 拉长成短线, 余烬慢落
+			var vel := dirn * speed * rng.randf_range(0.25, 1.6) + Vector3(
+				rng.randf_range(-1.0, 1.0), rng.randf_range(-0.55, 1.0),
+				rng.randf_range(-0.45, 0.45)) * speed * 0.78
+			b.set_meta("vel", vel)
+			b.set_meta("grav", rng.randf_range(2.4, 4.2))
+			b.set_meta("drag", rng.randf_range(0.7, 1.6))
+			b.set_meta("life", rng.randf_range(0.30, 0.78))
+			mat.emission_energy_multiplier = 3.6
+			var sc := rng.randf_range(1.0, 2.1)
+			mi.scale = Vector3(sc, sc, sc * rng.randf_range(2.2, 3.6))
+			if vel.length() > 0.1:
+				mi.look_at(mi.position + vel, Vector3.UP)
+		else:
+			b.set_meta("vel", dir * rng.randf_range(0.8, 1.9) + Vector3(
+				rng.randf_range(-speed, speed) * 0.55,
+				rng.randf_range(0.2, 2.4), rng.randf_range(-0.6, 0.6)))
+			b.set_meta("grav", 6.5)
+			b.set_meta("drag", 0.35)
+			b.set_meta("life", rng.randf_range(0.45, 0.95))
+			mat.emission_energy_multiplier = 1.15
+			mi.rotation = Vector3.ZERO
+			mi.scale = Vector3.ONE * rng.randf_range(1.8, 3.6)
+		mi.visible = true
+		spawned += 1
+	if kind == "spark":
+		stats["sparks"] = int(stats.get("sparks", 0)) + spawned
+
+func _fx_text(u: Dictionary, txt: String, col: Color) -> void:
+	return  # 去头顶文字：反馈靠动作/血/火花，不靠字
+	var l := Label3D.new()
+	l.text = txt
+	l.font_size = 56
+	l.pixel_size = 0.004
+	l.modulate = col
+	l.outline_size = 10
+	l.outline_modulate = Color(0, 0, 0, 0.9)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.layers = 1
+	l.position = Vector3(arena_x + u["x"], arena_y + 2.0, u["z"] + 0.2)
+	add_child(l)
+	fx_labels.append({"node": l, "t": 0.85})
+
+func _tick_fx(delta: float) -> void:
+	for g in ghost_pool:
+		var gl: float = g.get_meta("life")
+		if gl > 0.0:
+			gl -= delta
+			g.set_meta("life", gl)
+			var gs := g as Sprite3D
+			gs.modulate.a = 0.30 * clampf(gl / 0.20, 0.0, 1.0)
+			gs.visible = gl > 0.0 and fx_enabled
+	for b in burst_pool:
+		var bl: float = b.get_meta("life")
+		if bl > 0.0:
+			bl -= delta
+			b.set_meta("life", bl)
+			var vel: Vector3 = b.get_meta("vel")
+			vel.y -= float(b.get_meta("grav")) * delta
+			vel *= clampf(1.0 - float(b.get_meta("drag")) * delta, 0.0, 1.0)
+			b.set_meta("vel", vel)
+			var mi := b as MeshInstance3D
+			mi.position += vel * delta
+			mi.scale = mi.scale * clampf(1.0 - delta * 2.2, 0.0, 1.0)
+			mi.visible = bl > 0.0
+	for fl in fx_light_pool:
+		var fll: float = fl.get_meta("life")
+		if fll > 0.0:
+			fll -= delta
+			fl.set_meta("life", fll)
+			(fl as OmniLight3D).light_energy = float(fl.get_meta("energy")) * clampf(fll / float(fl.get_meta("max")), 0.0, 1.0) if fx_enabled else 0.0
+	if swing_light:
+		swing_light_t -= delta
+		if swing_light_t <= 0.0 or not fx_enabled:
+			swing_light.light_energy = maxf(0.0, swing_light.light_energy - delta * 6.0)
+	for i in range(fx_labels.size() - 1, -1, -1):
+		var f: Dictionary = fx_labels[i]
+		f["t"] -= delta
+		(f["node"] as Label3D).position.y += delta * 0.8
+		if f["t"] <= 0.0:
+			(f["node"] as Node).queue_free()
+			fx_labels.remove_at(i)
+
+# ---------- P2-1D 正式战斗界面（海报风） ----------
+const CARD_DEFS := [
+	# act, 全名, 小字(槽位/体力), 强调色, 剪影帧 —— 主界面只此七张牌
+	["slash", "斩击", "1槽 · 体力11", Color(0.72, 0.16, 0.12), "ui-sil-slash-6"],
+	["thrust", "突刺", "1槽 · 穿挡", Color(0.72, 0.16, 0.12), "ui-sil-thrust-3"],
+	["heavy", "重斩", "2槽 · 体力25", Color(0.85, 0.22, 0.14), "ui-sil-heavy-6"],
+	["guard", "格挡", "1槽 · 体力4", Color(0.30, 0.85, 0.95), "ui-sil-guard-2"],
+	["parry", "招架", "1槽 · 体力8", Color(0.30, 0.85, 0.95), "ui-sil-parry-5"],
+	["dodge", "闪避", "1槽 · 拉开", Color(0.42, 0.98, 0.72), "ui-sil-sidestep-5"],
+	["rest", "调息", "1槽 · 回复", Color(0.55, 0.85, 0.62), "ui-sil-stance-3"],
+]
+
+func _mk_poster(kind: String, pos: Vector2, sz: Vector2, parent: Control) -> Poster:
+	var b := Poster.new()
+	b.kind = kind
+	b.position = pos
+	b.size = sz
+	b.pivot_offset = Vector2(sz.x * 0.5, sz.y)
+	parent.add_child(b)
+	return b
+
+func _build_ui() -> void:
+	# 左下扇形招式牌 / 中下胶片时间轴 / 右下交锋确认 / 上方清爽
+	var layer := CanvasLayer.new()
+	layer.layer = 21
+	add_child(layer)
+	ui = Control.new()
+	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.visible = false
+	layer.add_child(ui)
+	ui_top = _mk_label(Vector2(10, 6), 12)
+	ui_timeline = _mk_label(Vector2(10, 268), 12)
+	ui_log = _mk_label(Vector2(10, 286), 13)
+	for l in [ui_top, ui_timeline, ui_log]:
+		l.visible = false  # 状态改海报条/字幕行呈现
+	# 多人状态海报条（左上，薄条不抢画面）
+	status_ui = _mk_poster("status", Vector2(8, 48), Vector2(252, 62), ui)
+	status_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 天气切换小牌（右上常驻验收）
+	var wb := _mk_poster("chip", Vector2(662, 8), Vector2(98, 24), ui)
+	wb.title = "天氣：雨夜"
+	wb.accent = Color(0.42, 0.98, 0.72)
+	wb.pressed.connect(func() -> void:
+		toggle_weather()
+		wb.title = "天氣：雨夜" if weather == "rain" else "天氣：晴夜"
+		wb.queue_redraw())
+	weather_btn = wb
+	menu_root = Control.new()
+	menu_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(menu_root)
+	# 底部黑带（海报下沿，斜切上缘）
+	var band := Poster.new()
+	band.kind = "chip"; band.title = ""
+	band.position = Vector2(-20, 214); band.size = Vector2(808, 130)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_root.add_child(band)
+	# 七张牌一排不重叠: 60宽+2间隔, 底部留9px安全边, 字不遮挡不裁切
+	cards.clear()
+	for i in CARD_DEFS.size():
+		var d: Array = CARD_DEFS[i]
+		var pos := Vector2(6.0 + i * 62.0, 224.0 - sin(float(i) / 6.0 * PI) * 5.0)
+		var card := _mk_poster("card", pos, Vector2(60, 96), menu_root)
+		card.title = d[1]; card.sub = d[2]; card.accent = d[3]
+		card.tex = _tex(d[4])
+		card.phase = str(int(ACT[d[0]].get("slots", 1)))  # 槽位刻度数
+		card.z_index = i
+		var act_id: String = d[0]
+		card.pressed.connect(func() -> void: queue_player(act_id))
+		card.mouse_entered.connect(func() -> void: hover_act = act_id)
+		card.mouse_exited.connect(func() -> void:
+			if hover_act == act_id: hover_act = "")
+		cards.append({"node": card, "act": act_id, "base_pos": pos,
+			"base_rot": deg_to_rad(-3.0 + i * 1.0), "idx": i})
+	# 工具小牌(非招式牌): 目标/撤牌/撤退脱离
+	var chips := [["目标", "target"], ["撤牌", "undo"], ["撤退", "escape"]]
+	for i in chips.size():
+		var chip := _mk_poster("chip", Vector2(446.0 + i * 66.0, 222), Vector2(62, 24), menu_root)
+		chip.title = chips[i][0]
+		chip.accent = Color(0.85, 0.30, 0.22) if chips[i][1] == "escape" else Color(0.42, 0.98, 0.72)
+		var cid: String = chips[i][1]
+		chip.pressed.connect(func() -> void:
+			if cid == "target": cycle_target()
+			elif cid == "undo": undo_queue()
+			else: try_escape())
+	# 胶片时间轴: 4时间槽, 重斩占2槽, 空槽明示可留空
+	timeline_ui = _mk_poster("timeline", Vector2(446, 252), Vector2(196, 68), menu_root)
+	timeline_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 字幕行在牌上方, 不压牌面
+	subtitle_ui = _mk_poster("subtitle", Vector2(6, 196), Vector2(434, 24), menu_root)
+	subtitle_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 右下交锋确认（暗红大牌）
+	var ex := _mk_poster("execute", Vector2(650, 222), Vector2(112, 98), menu_root)
+	ex.rotation = deg_to_rad(-2.0)
+	ex.pressed.connect(execute_window)
+	btn_execute = ex
+	# 雷电闪光层
+	flash_rect = ColorRect.new()
+	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash_rect.color = Color(0.92, 0.95, 1.0, 0.0)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_rect.visible = false
+	ui.add_child(flash_rect)
+	# 局势牌：黑白新闻照片+警示条，事件时右侧滑入
+	card_root = Control.new()
+	card_root.position = Vector2(790, 40)
+	card_root.size = Vector2(188, 142)
+	card_root.pivot_offset = Vector2(94, 71)
+	card_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_root.visible = false
+	ui.add_child(card_root)
+	situation_ui = _mk_poster("situation", Vector2.ZERO, Vector2(188, 142), card_root)
+	situation_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 交锋中临时防御小牌（右下，冷青，菜单退场后仅留此）
+	react_root = Control.new()
+	react_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	react_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	react_root.visible = false
+	ui.add_child(react_root)
+	var reacts := [["格挡", "guard", "ui-sil-guard-2"], ["招架", "parry", "ui-sil-parry-5"],
+		["闪避", "dodge", "ui-sil-sidestep-5"]]
+	for i in reacts.size():
+		var rc := _mk_poster("react", Vector2(584.0 + i * 60.0, 238), Vector2(56, 82), react_root)
+		rc.title = reacts[i][0]
+		rc.sub = "资源25"
+		rc.phase = "1"
+		rc.accent = Color(0.30, 0.85, 0.95)
+		rc.tex = _tex(reacts[i][2])
+		rc.rotation = deg_to_rad(-6.0 + i * 6.0)
+		rc.modulate.a = 0.88
+		var rid: String = reacts[i][1]
+		rc.pressed.connect(func() -> void: queue_player(rid))
+
+func _mk_label(pos: Vector2, size: int) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color(0.93, 0.91, 0.85))
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	ui.add_child(l)
+	return l
+
+func _mk_btn(txt: String, pos: Vector2, sz: Vector2) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.position = pos
+	b.size = sz
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_color_override("font_color", Color(0.93, 0.90, 0.82))
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.03, 0.04, 0.88)
+	st.border_color = Color(0.30, 0.95, 0.78, 0.55)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(0)
+	b.add_theme_stylebox_override("normal", st)
+	var st2 := st.duplicate() as StyleBoxFlat
+	st2.bg_color = Color(0.10, 0.16, 0.14, 0.95)
+	b.add_theme_stylebox_override("hover", st2)
+	b.add_theme_stylebox_override("pressed", st2)
+	b.add_theme_stylebox_override("disabled", st)
+	# 按钮挂到当前菜单根（menu/react），_build_ui 外调用时挂 ui
+	if menu_root and react_root == null:
+		menu_root.add_child(b)
+	elif react_root:
+		react_root.add_child(b)
+	else:
+		ui.add_child(b)
+	return b
+
+func _refresh_ui() -> void:
+	if not ui or units.is_empty():
+		return
+	var lines: Array = []
+	for u in units:
+		lines.append("%s %d/%d/%d/%d%s" % [u["name"], int(u["hp"]),
+			int(u["stam"]), int(u["posture"]), int(u["reserve"]),
+			" 倒" if u["down"] else ""])
+	ui_top.text = "  |  ".join(lines)
+	var p := player()
+	var qnames: Array = []
+	if not p.is_empty():
+		if p["state"] == "act":
+			qnames.append("▶" + ACT[p["act"]]["name"])
+		for q in p["queue"]:
+			qnames.append(ACT[q["act"]]["name"])
+	var phase := "决策窗口(慢动作)" if window_open else "执行中 %.1f/%.1fs" % [exec_t, WINDOW_LEN]
+	ui_timeline.text = "时间轴 %s · 目标:%s · 指令链:%s" % [phase,
+		_target_name(player_target), "→".join(qnames) if not qnames.is_empty() else "—"]
+	ui_log.text = log_line
+	# P2-1D 海报界面数据
+	if status_ui:
+		status_ui.cells = units.duplicate()
+		status_ui.size.y = 14.0 + units.size() * 17.0
+		status_ui.queue_redraw()
+	if subtitle_ui:
+		subtitle_ui.title = log_line
+		subtitle_ui.queue_redraw()
+	if timeline_ui:
+		var glyphs := {"slash": "斩击", "thrust": "突刺", "heavy": "重斩", "guard": "格挡",
+			"parry": "招架", "dodge": "闪避", "rest": "调息", "counter": "反击"}
+		timeline_ui.cells.clear()
+		if not p.is_empty():
+			for q in p["queue"]:
+				var qa: String = q["act"]
+				timeline_ui.cells.append({"glyph": glyphs.get(qa, "?"),
+					"span": int(ACT[qa].get("slots", 1)),
+					"accent": Color(0.72, 0.16, 0.12) if qa in ["slash", "thrust", "heavy"]
+						else Color(0.30, 0.85, 0.95)})
+		timeline_ui.phase = ("决策 · %s · 槽%d/4" % [dist_label(p, unit(player_target)), slots_used(p)]) if window_open and not p.is_empty() \
+			else "交锋 %.1f / %.1fs" % [exec_t, WINDOW_LEN]
+		timeline_ui.prog = 0.0 if window_open else exec_t / WINDOW_LEN
+		timeline_ui.queue_redraw()
+	if btn_execute:
+		(btn_execute as Poster).sub = "时间槽 %d/4 · 可留空" % (slots_used(p) if not p.is_empty() else 0)
+		(btn_execute as Poster).dim = not window_open
+		btn_execute.disabled = not window_open
+		btn_execute.queue_redraw()
