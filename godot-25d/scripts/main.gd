@@ -2685,7 +2685,8 @@ func _dot_fade(dist: float, keep := false) -> float:
 	return k * k * (3.0 - 2.0 * k)
 
 func _is_outdoor_level(level: int) -> bool:
-	# Hao 2026-12-24 23:59: 户外(街道/屋顶/地下通道)细圆点+扩散慢细圈;
+	# Hao 2026-12-24 23:59 户外细圆点+扩散慢细圈; 2026-12-25 00:18 判过于不明显,
+	# 圆点放大一档+扩散圈加粗提亮(黄任务点同放大), 仍不挡画面。
 	# 室内保留细感叹号。普通2米内/任务事件黄色无距离规则不变。
 	return level in [0, 1, 2]
 
@@ -2700,20 +2701,20 @@ void vertex() {
 		INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
 float ring_line(float d, float cyc, float wmul) {
-	float r = mix(0.16, 0.94, cyc);
-	float w = mix(0.058, 0.034, cyc) * wmul;
+	float r = mix(0.24, 0.96, cyc);
+	float w = mix(0.095, 0.058, cyc) * wmul;
 	return smoothstep(w, 0.0, abs(d - r)) * pow(1.0 - cyc, 1.6);
 }
 void fragment() {
 	float d = length(UV - vec2(0.5)) * 2.0;
 	float cyc = fract(anim_t * 0.26 + phase);
 	float cyc2 = fract(anim_t * 0.26 + phase + 0.5);
-	float dot_a = smoothstep(0.13, 0.095, d);
+	float dot_a = smoothstep(0.215, 0.165, d);
 	float ring_a = max(ring_line(d, cyc, 1.0),
-		ring_line(d, cyc2, 1.0) * 0.5);
-	float col_a = max(dot_a, ring_a * 0.92);
-	float dark_a = max(smoothstep(0.175, 0.125, d) * (1.0 - dot_a) * 0.8,
-		max(ring_line(d, cyc, 2.4), ring_line(d, cyc2, 2.4) * 0.5) * 0.32);
+		ring_line(d, cyc2, 1.0) * 0.68);
+	float col_a = max(dot_a, ring_a);
+	float dark_a = max(smoothstep(0.275, 0.21, d) * (1.0 - dot_a) * 0.92,
+		max(ring_line(d, cyc, 2.2), ring_line(d, cyc2, 2.2) * 0.68) * 0.48);
 	ALBEDO = mix(vec3(0.02, 0.02, 0.03), col.rgb,
 		col_a / max(col_a + dark_a, 0.001));
 	ALPHA = clamp(col_a + dark_a, 0.0, 1.0) * col.a;
@@ -2739,23 +2740,23 @@ func _mark_set_color(mat: Material, col: Color, anim_t := -1.0) -> void:
 	elif mat is StandardMaterial3D:
 		(mat as StandardMaterial3D).albedo_color = col
 
-# 高亮提示音(Hao 2026-12-25): 电子科技短促双音上扫, 程序合成无二进制
+# 高亮提示音(Hao 2026-12-25): 清脆短促单音一声(不要双音上扫), 程序合成无二进制
 var _hl_player: AudioStreamPlayer = null
 var hl_beep_count := 0
 func _hl_beep() -> void:
 	hl_beep_count += 1
 	if _hl_player == null:
 		var rate := 22050
-		var frames := int(0.11 * rate)
+		var frames := int(0.075 * rate)
 		var data := PackedByteArray()
 		data.resize(frames * 2)
 		var phase := 0.0
 		for i in frames:
 			var tt := float(i) / rate
-			var f := lerpf(1480.0, 2210.0, tt / 0.11)
+			var f := 1760.0  # 单音, 不扫频
 			phase += TAU * f / rate
-			var env := minf(tt / 0.004, 1.0) * exp(-tt * 34.0)
-			var v := (sin(phase) * 0.62 + sin(phase * 2.0) * 0.22) * env
+			var env := minf(tt / 0.003, 1.0) * exp(-tt * 52.0)
+			var v := (sin(phase) * 0.72 + sin(phase * 2.0) * 0.10) * env
 			data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32767.0))
 		var wav := AudioStreamWAV.new()
 		wav.format = AudioStreamWAV.FORMAT_16_BITS
@@ -2806,7 +2807,7 @@ func _excl_texture() -> ImageTexture:
 func _mark_quad(mat: Material, outdoor := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.68, 0.68) if outdoor else Vector2(0.17, 0.51)
+	q.size = Vector2(0.92, 0.92) if outdoor else Vector2(0.17, 0.51)
 	q.material = mat
 	mi.mesh = q
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -8113,6 +8114,10 @@ func _run_clicktest() -> void:
 		fails += 1; print("FAIL ordinary ripple near not visible")
 	if (mark_by_id["shop_16.3"]["node"] as MeshInstance3D).visible:
 		fails += 1; print("FAIL ordinary ripple far visible")
+	var oq := ((mark_by_id["stall_11.0"]["node"] as MeshInstance3D).mesh
+			as QuadMesh).size
+	if oq.x < 0.88:
+		fails += 1; print("FAIL outdoor dot not enlarged ", oq)
 	var bcol: Color = (mark_by_id["battle"]["mat"] as ShaderMaterial) \
 		.get_shader_parameter("col")
 	if bcol.g < 0.7 or bcol.b > 0.35:
