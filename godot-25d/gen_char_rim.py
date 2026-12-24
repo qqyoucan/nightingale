@@ -29,6 +29,8 @@ PREFIXES = [
     "shen-l-talk", "shen-l-trade", "shen-l-wash", "shen-l-phone",
     "shen-r-idle", "shen-r-walk", "shen-r-write", "shen-r-examine",
     "shen-r-talk", "shen-r-trade", "shen-r-wash", "shen-r-phone",
+    "lin-idle", "lin-walk", "lin-stock", "lin-weigh", "lin-talk",
+    "lin-trade", "lin-write", "lin-phone", "lin-rest",
     "amb_man", "amb_woman", "amb_old", "amb_teen", "amb_child",
     "amb_pusher", "amb_dog", "amb_cat",
     "npcv0", "npcv1", "npcv2", "npcv3", "npcv4", "npcv5", "npcv6",

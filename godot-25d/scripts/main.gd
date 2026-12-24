@@ -409,11 +409,13 @@ var ali_lights: Array = []
 var ali_emissives: Array = []
 var ali_guests: Node3D
 var ali_staff_leaf: Node3D
-var lin_spr: Sprite3D  # 林姨占位暗剪影(专属帧待Hao供包, 不冒充)
+var lin_spr: Sprite3D  # 林姨专属帧(72PNG九动作, Hao 2026-12-25供包)
 var lin_blob: MeshInstance3D
 var lin_phase := 0.0
 var lin_routine := 0
+var lin_act := "write"
 var lin_act_t := 0.0
+var lin_one_shot_t := 0.0  # 真实成交后递商品trade单次(开面板不算)
 var ali_staff_door_open := false
 var ali_quest_stage := 0  # 0未触发1送货发现留饭2调查5结算
 var ali_facts := {}
@@ -10454,6 +10456,8 @@ func _buy(key: String, price: int) -> void:
 	if cur_shop == "1.9":  # 沈医生递药盒交易动作(单次, 不重复扣款)
 		doctor_one_shot = "trade"
 		doctor_one_shot_t = 2.2
+	if cur_shop == "12.9":  # 林姨递纸袋(真实成交才播, 开面板不播)
+		lin_one_shot_t = 2.2
 	if key in ["weapon1", "weapon2", "armor1", "armor2"]:
 		match key:
 			"weapon1":
@@ -16100,8 +16104,8 @@ func _run_clinicdemo(delta: float) -> void:
 # ================= I3 ALIMENTARI杂货店(docs/13, Hao 2026-12-24) =================
 # 表层原8GLB layout坐标9.6x3.95, 街道入口x=12.9不变, 前墙全删只留左门;
 # 员工门入口对侧东端墙z=0.85净宽0.95, 门后独立储藏室4.5x3.5,
-# 后巷卸货出口预留接口锁闭不扩街。老板娘林姨专属帧待Hao供包,
-# 店内仅暗剪影占位站位, 不用路人改色冒充(设计图grocery-owner-design.png)。
+# 后巷卸货出口预留接口锁闭不扩街。老板娘林姨专属72PNG九动作已接入
+# (Hao 2026-12-25供包, 与阿May/沈医生同152x168规格, 归档assets-lin-v1)。
 const ALI_FOOTPRINTS := [
 	[1.22, 2.50, 1.72, 0.726], [3.03, 3.35, 1.62, 0.564],
 	[4.90, 3.35, 1.62, 0.564], [6.73, 3.27, 1.38, 0.761],
@@ -16398,15 +16402,28 @@ func _build_ali() -> void:
 			{"pos": Vector2(4.90, 2.55), "kind": "stand", "face": -1},
 			{"pos": Vector2(6.20, 2.30), "kind": "stand", "face": 1},
 			{"pos": Vector2(2.10, 0.85), "kind": "stand", "face": -1}]})
-	# 林姨占位暗剪影(专属帧待供包): 收银台后站位, 日常巡走
-	lin_spr = sprite(self, _frames("amb_woman"),
-		Vector3(ALI_X + 2.05, 0.95, -2.95), 0.045,
-		Color(0.16, 0.15, 0.14))
+	# 柜台后旧木凳: 林姨write/rest坐姿对座椅, 不凭空坐
+	var stool_m := mat_color(Color(0.34, 0.25, 0.16), 0.85)
+	cyl(ali_root, Vector3(ALI_X + 2.62, 0.54, -3.02), 0.21, 0.05,
+		stool_m, L_WORLD)
+	for sx in [-0.14, 0.14]:
+		for sz in [-0.14, 0.14]:
+			cyl(ali_root, Vector3(ALI_X + 2.62 + sx, 0.26, -3.02 + sz),
+				0.025, 0.52, stool_m, L_WORLD)
+	# 林姨专属帧(72PNG九动作右向源图flip_h, 与阿May同尺寸152x168,
+	# pixel0.012/offset-4/Y0.984脚底基准, 不沿用旧占位0.045暗灰;
+	# 柜台东端站位, 坐姿不被柜台挡只露头)
+	lin_spr = sprite(self, _frames("lin-write"),
+		Vector3(ALI_X + 2.80, 0.984, -2.95), 0.012,
+		Color(0.94, 0.92, 0.88))
+	lin_spr.offset = Vector2(-4, 0)
+	lin_spr.shaded = true  # 常驻规矩: 经场景光照+环境光, 非unshaded
 	lin_spr.visible = false
-	lin_blob = blob(self, Vector3(ALI_X + 2.05, 0.02, -2.89), 0.8)
+	lin_blob = blob(self, Vector3(ALI_X + 2.80, 0.02, -2.89), 0.85)
 	lin_blob.visible = false
-	_register_char_lighting(lin_spr, Color(0.16, 0.15, 0.14), 0.9,
+	_register_char_lighting(lin_spr, Color(0.94, 0.92, 0.88), 0.95,
 		lin_blob)
+	_add_indoor_face_light(lin_spr, 0.55)  # 室内脸部顺暖光同阿May口径
 	ali_root.visible = false
 	_build_ali_storage()
 
@@ -16481,6 +16498,15 @@ func _build_ali_storage() -> void:
 		Color(0.80, 0.86, 1.0), 0.55, 6.0, "window")
 	ali_s_root.visible = false
 
+func _set_lin_act(act: String) -> void:
+	if lin_act == act or not lin_spr:
+		return
+	lin_act = act
+	lin_act_t = 0.0
+	lin_phase = 0.0
+	lin_spr.set_meta("frames", _frames("lin-" + act))
+	_anim_smooth(lin_spr, 0.0)
+
 func _update_lin(dt: float) -> void:
 	if not lin_spr:
 		return
@@ -16490,30 +16516,53 @@ func _update_lin(dt: float) -> void:
 	if not show:
 		return
 	lin_act_t += dt
-	# 日常: 柜台记账 -> 货架整理 -> 称重台 -> 柜台接电话/休息
-	var spots := [Vector2(ALI_X + 2.05, -2.95),
-		Vector2(ALI_X + 4.35, -2.85), Vector2(ALI_X + 8.10, -2.75),
-		Vector2(ALI_X + 2.05, -2.95)]
-	var tgt: Vector2 = spots[lin_routine % spots.size()]
+	if lin_one_shot_t > 0.0:
+		lin_one_shot_t -= dt
+	# 日常循环: 柜台坐记账 -> 走货架整理 -> 走称重台称重 ->
+	# 回柜台接电话 -> 坐下休息 -> 站柜台待机 (walk帧无箱, 巡走搬货动线)
+	var routine := [
+		[Vector2(ALI_X + 2.80, -2.95), "write", 11.0],
+		[Vector2(ALI_X + 4.35, -2.85), "stock", 9.0],
+		[Vector2(ALI_X + 8.10, -2.75), "weigh", 8.0],
+		[Vector2(ALI_X + 2.80, -2.95), "phone", 7.0],
+		[Vector2(ALI_X + 2.80, -2.95), "rest", 9.0],
+		[Vector2(ALI_X + 2.80, -2.95), "idle", 6.0]]
+	var entry: Array = routine[lin_routine % routine.size()]
+	var tgt: Vector2 = entry[0]
 	var cur := Vector2(lin_spr.position.x, lin_spr.position.z)
 	var d := tgt - cur
-	if exam_active or (shop_panel and shop_panel.visible
-			and cur_shop == "12.9"):
-		_anim_smooth(lin_spr, lin_act_t * 1.2)  # 对话/递商品
+	# 优先级: 成交递商品 > 对话交谈 > 日常 (开商店面板不等于成交)
+	if lin_one_shot_t > 0.0:
+		_set_lin_act("trade")
+		lin_spr.flip_h = hero_x < lin_spr.position.x
+		_anim_smooth(lin_spr, lin_act_t * 1.8)
+	elif exam_active and hero_level == 8:
+		_set_lin_act("talk")
+		lin_spr.flip_h = hero_x < lin_spr.position.x
+		_anim_smooth(lin_spr, lin_act_t * 1.8)
 	elif d.length() > 0.08:
+		_set_lin_act("walk")
 		var step := minf(d.length(), dt * 0.8)
 		cur += d.normalized() * step
 		lin_spr.position.x = cur.x
 		lin_spr.position.z = cur.y
-		lin_spr.flip_h = d.x < 0.0
+		if absf(d.x) > 0.05:
+			lin_spr.flip_h = d.x < 0.0
 		lin_phase += step / 0.42
 		_anim_smooth(lin_spr, lin_phase)
 	else:
-		_anim_smooth(lin_spr, lin_act_t * 0.9)
-		if lin_act_t > 9.0:
+		var act := String(entry[1])
+		_set_lin_act(act)
+		# 整理/称重/记账/休息面向家具(右), 电话/待机面向玩家
+		lin_spr.flip_h = hero_x < lin_spr.position.x \
+			if act in ["phone", "idle"] else false
+		var rate := 0.7 if act == "rest" else (0.9 if act == "idle"
+			else (1.2 if act in ["write", "phone"] else 1.4))
+		_anim_smooth(lin_spr, lin_act_t * rate)
+		if lin_act_t > float(entry[2]):
 			lin_act_t = 0.0
-			lin_routine = (lin_routine + 1) % spots.size()
-	lin_spr.position.y = 0.95
+			lin_routine = (lin_routine + 1) % routine.size()
+	lin_spr.position.y = 0.984
 	lin_blob.position = Vector3(lin_spr.position.x, 0.02,
 		lin_spr.position.z + 0.06)
 
@@ -16671,6 +16720,22 @@ func _run_alitest() -> void:
 		fails += 1; print("FAIL ali enter level=", hero_level, " x=", hero_x)
 	if not ali_root.visible or not lin_spr.visible:
 		fails += 1; print("FAIL ali visible/lin")
+	# 林姨专属帧: lin-前缀/pixel0.012/offset-4/shaded, 九动作帧齐
+	var lfr: Array = lin_spr.get_meta("frames")
+	if not String(lfr[0]).begins_with("lin-") \
+			or absf(lin_spr.pixel_size - 0.012) > 0.0001 \
+			or lin_spr.offset != Vector2(-4, 0) or not lin_spr.shaded:
+		fails += 1; print("FAIL ali lin frames ", lfr[0],
+			" px=", lin_spr.pixel_size)
+	for act in ["idle", "walk", "stock", "weigh", "talk", "trade",
+			"write", "phone", "rest"]:
+		_set_lin_act(act)
+		var afr: Array = lin_spr.get_meta("frames")
+		if lin_act != act or not String(afr[0]).begins_with("lin-") \
+				or load_tex(afr[0]) == null:
+			fails += 1; print("FAIL ali lin act/tex ", act, " ", afr[0])
+	lin_one_shot_t = 0.0; lin_routine = 0; lin_act = ""
+	_set_lin_act("write")
 	# 员工门初始锁闭
 	_click_dot("ali_staff"); _nav_until_done()
 	_click_dot("ali_staff"); _p14_finish_dialogue()
@@ -16689,6 +16754,11 @@ func _run_alitest() -> void:
 			or int(ali_stock.get("raw_food", 0)) != 7:
 		fails += 1; print("FAIL ali buy money=", p14_money,
 			" stock=", ali_stock)
+	# 真实成交播trade单次(开面板时不播已由上面顺序保证)
+	_update_lin(0.016)
+	if lin_one_shot_t <= 0.0 or lin_act != "trade":
+		fails += 1; print("FAIL ali lin trade one-shot act=", lin_act)
+	lin_one_shot_t = 0.0
 	ali_credit_mode = true
 	p14_money = 0
 	_buy("snack", _shop_price(6))
