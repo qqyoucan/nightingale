@@ -28,7 +28,7 @@ PREFIXES = [
     "amb_man", "amb_woman", "amb_old", "amb_teen", "amb_child",
     "amb_pusher", "amb_dog", "amb_cat",
     "npcv0", "npcv1", "npcv2", "npcv3", "npcv4", "npcv5", "npcv6",
-    "bt-hero", "bt-enemy", "bt2-hero", "bt2-enemy",
+    # bt-hero/bt2-*/bt-enemy 老模型已冻结禁用(Hao 2026-12-24), 不再生成掩模
 ]
 
 

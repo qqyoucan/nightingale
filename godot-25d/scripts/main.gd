@@ -293,6 +293,9 @@ var fourcmdemo := false
 var fourcmdemo_t := 0.0
 var fourcmdemo_stage := 0
 var fourcmdemo_emerg_done := false
+var dodgedemo := false
+var dodgedemo_t := 0.0
+var dodgedemo_stage := 0
 var p21ddemo := false
 var p21ddemo_t := 0.0
 var p21ddemo_stage := 0
@@ -483,7 +486,25 @@ var loop_frame := 0
 var t_now := 0.0
 var rng := RandomNumberGenerator.new()
 
+# 老主角/老敌人模型冻结禁用(Hao 2026-12-24定版): 资产已移出工程至
+# ~/workspace/games/nightingale/frozen-old-hero/(保留可回滚), 全游戏只用
+# Hao人物包新模型(btp-*/hero2-*/hero-<生活动作>-*/woman-*/may-*)。
+# 任何路径引用老资产直接报错拦截并记录, 不静默回退; 缺新帧列清单报Hao。
+const FROZEN_OLD_PREFIXES := ["bt-hero-", "bt2-hero-", "bt-enemy-", "bt2-enemy-", "hero2-eye-"]
+var frozen_old_blocked := 0
+func is_frozen_old(n: String) -> bool:
+	for pre in FROZEN_OLD_PREFIXES:
+		if n.begins_with(pre):
+			return true
+	if n.begins_with("hero-") and n.length() > 5 and n[5].is_valid_int():
+		return true  # hero-0..7 旧走路帧
+	return false
+
 func load_tex(n: String) -> Texture2D:
+	if is_frozen_old(n):
+		frozen_old_blocked += 1
+		push_error("FROZEN_OLD_MODEL_BLOCKED load_tex: " + n)
+		return null
 	if not tex.has(n):
 		tex[n] = load("res://assets/" + n + ".png")
 	return tex[n]
@@ -633,6 +654,7 @@ func _ready() -> void:
 	weatherdemo = "--weatherdemo" in args
 	statusdemo = "--statusdemo" in args
 	fourcmdemo = "--fourcmdemo" in args
+	dodgedemo = "--dodgedemo" in args
 	p21ddemo = "--p21ddemo" in args
 	officedemo = "--officedemo" in args
 	officetest = "--officetest" in args
@@ -1560,7 +1582,7 @@ func _build_characters() -> void:
 	_ghost_of(hero)
 	# 眼睛霓虹绿微光层（不打光，克制小点）
 	hero_eye_spr = Sprite3D.new()
-	hero_eye_spr.texture = load_tex("hero2-eye-0")
+	# 眼罩层已停用(老资产冻结), 脸由新帧主图表现
 	hero_eye_spr.pixel_size = 0.024
 	hero_eye_spr.offset = Vector2(-2, 0)
 	hero_eye_spr.position = hero.position + Vector3(0, 0, 0.03)
@@ -2623,10 +2645,6 @@ func _set_state(t: float) -> void:
 		hero.pixel_size = 0.024  # 人物帧大包战斗帧 160x112
 		hero.offset = Vector2(0, 0)
 		hero.modulate = Color(1.28, 1.24, 1.20)
-	elif hero_custom.begins_with("bt-hero"):
-		hero.pixel_size = 0.024
-		hero.offset = Vector2(0, 0)
-		hero.modulate = Color(1.85, 1.76, 1.66)
 	elif hero_running and hero_custom == "":
 		hero.pixel_size = 0.024
 		hero.offset = Vector2(-11, 0)
@@ -2653,7 +2671,6 @@ func _set_state(t: float) -> void:
 	var hfr := int(floor(hphase)) % 8
 	if hero_eye_spr:
 		hero_eye_spr.pixel_size = hero.pixel_size
-		hero_eye_spr.texture = load_tex("hero2-eye-%d" % hfr)
 		hero_eye_spr.position = hero.position + Vector3(0, 0, 0.03)
 		hero_eye_spr.flip_h = hero.flip_h
 		hero_eye_spr.visible = false  # 新帧眼罩有意透明, 脸由主图/真实光源表现
@@ -3083,6 +3100,8 @@ func _process(delta: float) -> void:
 		_run_officedemo(delta)
 	elif statusdemo:
 		_run_statusdemo(delta)
+	elif dodgedemo:
+		_run_dodgedemo(delta)
 	elif fourcmdemo:
 		_run_fourcmdemo(delta)
 	elif p21ddemo:
@@ -10286,14 +10305,16 @@ func _bt_start_round() -> void:
 	_bt_refresh_ui()
 
 func _bt_pose_name(who: String, move: String, stage: int) -> String:
-	# stage 0蓄势 1命中 2收招; 防御招2帧
-	var frames := {"slash": 3, "low": 3, "thrust": 3, "heavy": 3, "counter": 3,
-		"guard": 2, "dodge": 2, "breathe": 2, "stagger": 2, "hit": 2, "idle": 2}
-	var n := int(frames.get(move, 2))
-	var idx := mini(stage, n - 1)
-	if move == "counter" and stage == 0:
-		idx = 0
-	return "bt-%s-%s-%d" % [who, move, idx]
+	# 旧三拍系统已停用; 帧名映射到Hao人物包新帧, 老帧冻结禁用不回退
+	var act_map := {"slash": "slash", "low": "slash", "thrust": "thrust",
+		"heavy": "heavy", "counter": "counter", "guard": "guard",
+		"dodge": "sidestep", "breathe": "guard", "stagger": "break",
+		"hit": "hit", "idle": "guard"}
+	var act := String(act_map.get(move, "guard"))
+	var idx: int = [1, 6, 10][clampi(stage, 0, 2)] if act in ["slash", "heavy"] else clampi(stage * 2, 0, 3)
+	if act == "guard":
+		idx = clampi(stage + 1, 0, 4)
+	return "btp-%s-%s-%d" % [who, act, idx]
 
 func _bt_seg(u: float, a: float, b: float) -> float:
 	var t := clampf((u - a) / maxf(b - a, 0.001), 0.0, 1.0)
@@ -11494,6 +11515,66 @@ func _run_statusdemo(delta: float) -> void:
 	if statusdemo_t >= 2.8:  # 等战斗镜头推近到位再拍(1.4s时人物虚小)
 		get_viewport().get_texture().get_image().save_png("res://battle-status-bars.png")
 		print("STATUSDEMO DONE")
+		get_tree().quit()
+
+func _run_dodgedemo(delta: float) -> void:
+	# 闪避展示(Hao 2026-12-24): 雨夜湿地, 清道夫重斩贴身, 主角闪避擦身
+	# 多重残影/衣摆随动/水花/刀风线/落地刹停, 数值判定不变
+	if dodgedemo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		p14_hp = 90.0
+		_start_group_battle("1v1", "rain")
+		group_battle.set_weather("rain", false, 0.50)  # 湿地水花但不滑倒(>0.55才滑)
+		for u in group_battle.units:
+			u["hp"] = 400.0
+			u["maxhp"] = 400.0
+		group_battle.ui_log.visible = true
+		group_battle.ui_log.position = Vector2(300, 58)
+		group_battle.ui_log.add_theme_font_size_override("font_size", 15)
+		dodgedemo_stage = 1
+		dodgedemo_t = 0.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		return
+	dodgedemo_t += delta
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	# 两轮: 重斩擦身闪避 -> 快攻连闪, 间隔重置站位
+	for round_i in 2:
+		var t0 := 1.0 + round_i * 3.2
+		if dodgedemo_stage == 1 + round_i and dodgedemo_t >= t0:
+			var pl: Dictionary = group_battle.units[0]
+			var en: Dictionary = group_battle.units[1]
+			for u in [pl, en]:
+				u["state"] = "idle"; u["act"] = ""; u["act_t"] = 0.0
+				u["queue"] = []; u["down"] = false; u["delay"] = 0.0
+				u["z"] = 0.0; u["home_z"] = 0.0
+				u["stam"] = 100.0; u["hp"] = 400.0; u["reserve"] = 0
+			pl["x"] = -0.75; en["x"] = 0.75
+			pl["facing"] = 1; en["facing"] = -1
+			if round_i == 0:
+				en["queue"] = [{"act": "heavy", "target": 0}]
+				pl["queue"] = [{"act": "dodge", "target": 1},
+					{"act": "quick", "target": 1}]
+				pl["delay"] = 0.30  # 刀锋临身才闪, 擦身而过
+			else:
+				en["queue"] = [{"act": "quick", "target": 0},
+					{"act": "quick", "target": 0}]
+				pl["queue"] = [{"act": "dodge", "target": 1}]
+				pl["delay"] = 0.10
+			group_battle.window_open = true
+			group_battle.execute_window()
+			group_battle.log_line = "闪避 · 擦身" if round_i == 0 else "闪避 · 连闪"
+			group_battle._refresh_ui()
+			dodgedemo_stage += 1
+	var t := dodgedemo_t
+	if int(t * 20.0) != int((t - delta) * 20.0) and t <= 7.6:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/dodge_%03d.png" % int(t * 20.0))
+	if t >= 7.6:
+		print("DODGEDEMO DONE stats=", group_battle.stats,
+			" frozen_blocked=", frozen_old_blocked)
 		get_tree().quit()
 
 func _run_fourcmdemo(delta: float) -> void:

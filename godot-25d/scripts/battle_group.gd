@@ -387,7 +387,7 @@ func _build_fx_pools() -> void:
 		var gs := Sprite3D.new()
 		gs.pixel_size = 0.024
 		gs.shaded = false
-		gs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		gs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED  # 残影必须半透明, discard会成实心剪影像旧模型
 		gs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		gs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		gs.layers = 1
@@ -402,13 +402,13 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 	# 探索同款像素人物：Sprite3D 粗像素帧，shaded 受霓虹侧光，尺度同探索
 	var ch := Sprite3D.new()
 	ch.pixel_size = 0.024
-	ch.shaded = true
+	ch.shaded = false  # 同探索口径 unshaded+调制+单边轮廓光; shaded会被挥砍/接触光近距离打成整人纯蓝旧剪影感(Hao 2026-12-24判)
 	ch.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	ch.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	ch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	ch.layers = 1
 	ch.flip_h = side == 1
-	ch.modulate = Color(2.35, 2.22, 2.05) if side == 0 else Color(2.15, 2.08, 1.98)  # 新帧色板偏暗(Hao判糊成剪影), 提亮保蓝围巾/甲胄可辨
+	ch.modulate = Color(1.32, 1.27, 1.22) if side == 0 else Color(1.44, 1.40, 1.36)  # unshaded基底同探索, 蓝围巾/甲胄可辨不爆蓝
 	add_child(ch)
 	# 侧面轮廓光：左右边缘白色掩模（gen_battle_rim.py 生成），运行时按场景
 	# 真实光源方位/颜色/距离染色（见 _rim_sample），光色随场景走非固定白光
@@ -1159,9 +1159,11 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 			u["move_tx"] = clampf(u["x"] - u["facing"] * dist, -3.3, 3.3)
 			main._combat_sfx("dodge_whoosh", -14.0)
 			main._combat_sfx("cloth", -20.0)
-			_spawn_burst_at(Vector3(arena_x + u["x"], arena_y + 0.10, u["z"] + 0.15),
-				Color(0.45, 0.52, 0.60) if wetness > 0.3 else Color(0.55, 0.48, 0.38), 7, 0.9,
-				Vector3(-u["facing"] * 0.8, 0.55, 0.2))
+			# 蹬地起闪: 脚下雨水/尘土飞溅(湿地水花/干地尘土)
+			_spawn_burst_at(Vector3(arena_x + u["x"], arena_y + 0.08, u["z"] + 0.15),
+				Color(0.55, 0.66, 0.80) if wetness > 0.3 else Color(0.58, 0.50, 0.40),
+				14 if wetness > 0.3 else 10, 1.25,
+				Vector3(u["facing"] * 0.9, 0.75, 0.2), "splash")
 	u["swing_sfx_done"] = float(u["approach_t"]) <= 0.0
 	if act in ["quick", "heavy", "counter"] and float(u["approach_t"]) <= 0.0:
 		if act == "heavy":
@@ -1198,6 +1200,12 @@ func _strike(u: Dictionary) -> void:
 		return
 	var cp := _contact(u, tgt)
 	if time <= float(tgt["dodge_until"]):
+		# 刀刃擦身而过: 极短慢镜+刀风线贴身掠过, 惊险感(判定/数值不变)
+		hitstop = maxf(hitstop, 0.05)
+		_spawn_burst_at(Vector3(arena_x + tgt["x"] + u["facing"] * 0.35,
+			arena_y + 1.25, tgt["z"] + 0.18), Color(0.82, 0.90, 1.0), 7, 3.2,
+			Vector3(u["facing"], -0.12, 0), "wind")
+		main._combat_sfx("dodge_whoosh", -11.0)
 		u["anim_outcome"] = "miss"
 		if act == "heavy" and wetness > 0.55 and _in_puddle(u):
 			u["pending_slip"] = true
@@ -1572,6 +1580,14 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 		u["act"] = ""
 		u["act_t"] = 0.0
 		# 滑倒确定性条件: 积水上闪避落点仍在积水 / 重攻落空(pending_slip)
+		if finished_act == "dodge":
+			# 落地滑步刹停: 脚跟铲起水花/尘土, 随即回架势(idle guard循环)
+			_spawn_burst_at(Vector3(arena_x + u["x"] - u["facing"] * 0.25,
+				arena_y + 0.07, u["z"] + 0.15),
+				Color(0.58, 0.68, 0.82) if wetness > 0.3 else Color(0.60, 0.52, 0.42),
+				12 if wetness > 0.3 else 8, 1.05,
+				Vector3(-u["facing"] * 1.1, 0.55, 0.2), "splash")
+			main._combat_sfx("footstep_wet" if wetness > 0.3 else "footstep_stone", -17.0)
 		if finished_act == "dodge" and wetness > 0.55 and _in_puddle(u):
 			_slip(u, "閃避落點在積水")
 		elif u.get("pending_slip", false):
@@ -1604,7 +1620,22 @@ func _separation(dt: float) -> void:
 				b["x"] = clampf(b["x"] + s * push, -3.4, 3.4)
 
 # ---------- 渲染同步（探索同款像素人物） ----------
+# 老主角/老敌人模型冻结禁用(Hao 2026-12-24定版): 资产已移出工程至
+# frozen-old-hero/, 任何路径引用直接报错拦截, 不静默回退老帧。
+const FROZEN_OLD_PREFIXES := ["bt-hero-", "bt2-hero-", "bt-enemy-", "bt2-enemy-", "hero2-eye-"]
+static func is_frozen_old(n: String) -> bool:
+	for pre in FROZEN_OLD_PREFIXES:
+		if n.begins_with(pre):
+			return true
+	# hero-0..7 为旧走路帧(新走路 hero2-*, 生活帧 hero-<动作>-*)
+	if n.begins_with("hero-") and n.length() > 5 and n[5].is_valid_int():
+		return true
+	return false
+
 func _tex(n: String) -> Texture2D:
+	if is_frozen_old(n):
+		push_error("FROZEN_OLD_MODEL_BLOCKED battle_group _tex: " + n)
+		return null
 	if not tex_cache.has(n):
 		tex_cache[n] = load("res://assets/" + n + ".png")
 	return tex_cache[n]
@@ -1923,7 +1954,7 @@ func _spawn_ghost(u: Dictionary) -> void:
 		gs.position = spr.position + Vector3(0, 0, -0.03)
 		gs.flip_h = spr.flip_h
 		var rc: Color = u["rim_col"]
-		gs.modulate = Color(rc.r, rc.g, rc.b, 0.30)
+		gs.modulate = Color(rc.r, rc.g, rc.b, 0.22)
 		gs.visible = true
 		gs.set_meta("life", 0.20)
 		return
@@ -1950,6 +1981,12 @@ func _sync_units(delta: float) -> void:
 		var want_dx := 0.0  # 小碎步靠帧内交替抬脚, 整身平移会让支撑脚滑行
 		u["render_dx"] = lerpf(float(u["render_dx"]), want_dx, clampf(delta * 6.0, 0.0, 1.0) if delta > 0.0 else 1.0)
 		spr.position = Vector3(arena_x + u["x"] + float(u["render_dx"]), arena_y + 1.152, u["z"])
+		# 闪避衣摆/围巾随动: 身体顺势倾斜, 落地回正(帧内衣摆+倾斜双随动)
+		if u["state"] == "act" and u["act"] == "dodge":
+			var dp := clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0)
+			spr.rotation.z = float(u["facing"]) * 0.075 * sin(PI * dp)
+		else:
+			spr.rotation.z = move_toward(spr.rotation.z, 0.0, delta * 0.9)
 		spr.flip_h = int(u["facing"]) < 0
 		var fname := frame_name(u)
 		spr.texture = _tex(fname)
@@ -1970,7 +2007,7 @@ func _sync_units(delta: float) -> void:
 			rs.flip_h = spr.flip_h
 			rs.modulate = Color(rc.r, rc.g, rc.b, 1.0) * float(pair[2])  # 背光侧 0, 不描边
 		u["hit_flash"] = maxf(0.0, u["hit_flash"] - delta)
-		var base := Color(2.35, 2.22, 2.05) if int(u["side"]) == 0 else Color(2.15, 2.08, 1.98)
+		var base := Color(1.32, 1.27, 1.22) if int(u["side"]) == 0 else Color(1.44, 1.40, 1.36)
 		# 环境明暗/色温调制(同探索全角色): 近光提亮染光色, 远光压暗, 不洗白
 		var env_w := float(sample[3])
 		var tint := Color.WHITE.lerp(sample[4], 0.30 * env_w)
@@ -1978,7 +2015,7 @@ func _sync_units(delta: float) -> void:
 		base = Color(base.r * tint.r * bright, base.g * tint.g * bright,
 			base.b * tint.b * bright)
 		var f := clampf(u["hit_flash"] / 0.16, 0.0, 1.0)
-		spr.modulate = base.lerp(Color(2.2, 0.55, 0.45), f)
+		spr.modulate = base.lerp(Color(1.95, 0.52, 0.44), f)  # 受击只在新帧上短暂红偏, 不换图不整人纯色
 		if u.get("dead", false) and int(u["id"]) != gauntlet_current:
 			# 已换下的尸体淡出, 画面回到仅1V1
 			u["corpse_a"] = maxf(0.0, float(u.get("corpse_a", 1.0)) - delta * 0.8)
@@ -1989,7 +2026,7 @@ func _sync_units(delta: float) -> void:
 		if fx_enabled and u["state"] == "act" and u["act"] == "dodge":
 			u["ghost_t"] = float(u["ghost_t"]) - delta
 			if float(u["ghost_t"]) <= 0.0:
-				u["ghost_t"] = 0.045
+				u["ghost_t"] = 0.030  # 多重残影加密
 				_spawn_ghost(u)
 		var blob := u["blob"] as MeshInstance3D
 		blob.position = Vector3(arena_x + u["x"] + float(u["render_dx"]), arena_y + 0.02, u["z"] + 0.05)
@@ -2039,7 +2076,17 @@ func _spawn_burst_at(cp: Vector3, col: Color, n: int, speed: float, dir := Vecto
 		var mat: StandardMaterial3D = b.get_meta("mat")
 		mat.albedo_color = col
 		mat.emission = col
-		if kind == "spark":
+		if kind == "wind":
+			# 刀风线: 水平拉长细线贴身掠过, 无重力极短命
+			b.set_meta("vel", dirn * speed * rng.randf_range(0.8, 1.3)
+				+ Vector3(0, rng.randf_range(-0.25, 0.25), 0))
+			b.set_meta("grav", 0.0)
+			b.set_meta("drag", 2.2)
+			b.set_meta("life", rng.randf_range(0.14, 0.24))
+			mat.emission_energy_multiplier = 1.6
+			mi.scale = Vector3(rng.randf_range(3.2, 5.0), 0.45, 0.45)
+			mi.rotation = Vector3.ZERO
+		elif kind == "spark":
 			# 火星: 密集迸出后向外分散, 速度/方向大幅随机, 拉长成短线, 余烬慢落
 			var vel := dirn * speed * rng.randf_range(0.25, 1.6) + Vector3(
 				rng.randf_range(-1.0, 1.0), rng.randf_range(-0.55, 1.0),
@@ -2090,7 +2137,7 @@ func _tick_fx(delta: float) -> void:
 			gl -= delta
 			g.set_meta("life", gl)
 			var gs := g as Sprite3D
-			gs.modulate.a = 0.30 * clampf(gl / 0.20, 0.0, 1.0)
+			gs.modulate.a = 0.34 * clampf(gl / 0.26, 0.0, 1.0)
 			gs.visible = gl > 0.0 and fx_enabled
 	for b in burst_pool:
 		var bl: float = b.get_meta("life")
