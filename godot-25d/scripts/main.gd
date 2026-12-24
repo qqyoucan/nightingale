@@ -353,10 +353,43 @@ var bar_entering := false  # 街道门廊走入中, 到位切室内
 var bar_path: Array = []  # 室内导航航点 [Vector2(世界x, 图纸z)]
 var nav_tz := -1.0  # 室内导航目标图纸深度
 var bar_lights: Array = []  # [light, base, kind] kind=warm/window/neon
-var bar_emissives: Array = []  # [mat, base, kind] kind=warm/neon/glass
+var bar_emissives: Array = []  # [mat, base, kind] kind=warm/neon(无玻璃)
 var bar_fan: Node3D
 var bar_guests: Node3D  # 公共室内客人通用系统(interior_guests.gd), BAR先行
 var bartest := false
+# ---- I2 诊所（level 6 表层 / 7 地下，docs/13）----
+const CLINIC_X := 340.0
+const CLINIC_W := 10.4
+const CLINIC_D := 4.4
+const CLINIC_B_X := 380.0
+const CLINIC_B_W := 12.0
+const CLINIC_B_D := 4.6
+var clinic_root: Node3D
+var clinic_b_root: Node3D
+var hero_clinic_z := 0.85
+var clinic_entering := false
+var clinic_path: Array = []
+var clinic_lights: Array = []
+var clinic_emissives: Array = []
+var clinic_guests: Node3D
+var clinic_staff_leaf: Node3D
+var doctor_spr: Sprite3D
+var doctor_blob: MeshInstance3D
+var doctor_phase := 0.0
+var clinic_treating := false
+var clinic_staff_door_open := false
+var clinic_quest_stage := 0  # 0未触发1听闻2调查3抉择后待深夜5结算
+var clinic_facts := {}
+var clinic_choice := ""
+var clinic_doctor_rel := 0
+var clinic_night_done := false
+var clinic_reward_done := false
+var clinic_prosthetic_hook := false
+var clinictest := false
+var clinictest_done := false
+var clinicdemo := false
+var clinicdemo_t := 0.0
+var clinicdemo_stage := 0
 var lifedemo := false
 var bardemo := false
 var npcdemo := false
@@ -702,6 +735,8 @@ func _ready() -> void:
 	officedemo = "--officedemo" in args
 	officetest = "--officetest" in args
 	bartest = "--bartest" in args
+	clinictest = "--clinictest" in args
+	clinicdemo = "--clinicdemo" in args
 	lifedemo = "--lifedemo" in args
 	bardemo = "--bardemo" in args
 	npcdemo = "--npcdemo" in args
@@ -771,6 +806,7 @@ func _ready() -> void:
 	_build_apartment()
 	_build_office()
 	_build_bar()
+	_build_clinic()
 	_build_p13()
 	_build_click_dots()
 	_load_door()
@@ -2652,7 +2688,7 @@ func _set_state(t: float) -> void:
 	cam_shake *= exp(-dt_state * 9.0)
 	if cam_shake < 0.004:
 		cam_shake = 0.0
-	if zone_label and hero_level in [3, 4, 5]:
+	if zone_label and hero_level in [3, 4, 5, 6, 7]:
 		zone_label.text = _zone_name()
 	if city_demo != "":
 		if city_demo_t == 0.0:  # 录像起点晴干, 不继承开局雨夜
@@ -2763,6 +2799,8 @@ func _set_state(t: float) -> void:
 		hero.modulate *= Color(0.74, 0.64, 0.56)  # 室内暖压收高光: 脸手层次靠帧内色阶, 不平亮
 	elif hero_level == 5:
 		hero.modulate *= Color(0.82, 0.72, 0.64)  # BAR暖压: 家具真实米制, 人物不缩
+	elif hero_level in [6, 7]:
+		hero.modulate *= Color(0.78, 0.82, 0.80)  # 诊所冷压融入荧光环境
 	if woman:
 		woman.position = Vector3(woman_x, 0.92, woman_z)
 		woman.pixel_size = 0.012 * 0.92
@@ -2834,6 +2872,14 @@ func _set_state(t: float) -> void:
 	if bar_guests and hero_level == 5:
 		bar_guests.update_guests(dt_state, t,
 			Vector2(hero_x - BAR_X, hero_bar_z), true)
+	if clinic_guests and hero_level == 6:
+		clinic_guests.update_guests(dt_state, t,
+			Vector2(hero_x - CLINIC_X, hero_clinic_z), true)
+	_update_doctor(dt_state)
+	if clinic_staff_leaf:
+		clinic_staff_leaf.rotation.y = lerpf(
+			clinic_staff_leaf.rotation.y,
+			-1.9 if clinic_staff_door_open else 0.0, 0.12)
 	if battle_active:
 		for a in ambient:
 			if absf(float(a["x"]) - BT_ARENA_X) < 9.5:
@@ -2890,6 +2936,10 @@ func _set_state(t: float) -> void:
 	var cam_x := lerpf(hero_x, battle_cam_x, bc)
 	if hero_level == 5:  # BAR 10m宽: 镜头轻跟随不跑出店面
 		cam_x = clampf(hero_x, BAR_X + 3.9, BAR_X + 6.1)
+	elif hero_level == 6:
+		cam_x = clampf(hero_x, CLINIC_X + 4.1, CLINIC_X + 6.3)
+	elif hero_level == 7:
+		cam_x = clampf(hero_x, CLINIC_B_X + 4.4, CLINIC_B_X + 7.6)
 	if far_root:  # 远景慢视差：跟随系数0.30 + z=-34 距离，约中景1/3速度
 		far_root.position.x = 16.6 + (cam_x - 15.0) * 0.30
 		var tcyc := fmod(t, 72.0)
@@ -2915,6 +2965,8 @@ func _set_state(t: float) -> void:
 		var cz := lerpf(lerpf(CAM_Z, 11.5, indoor_factor), 14.5, tf)
 		if hero_level == 5:
 			cz = 9.4
+		elif hero_level in [6, 7]:
+			cz = 9.6
 		var ly := lerpf(lerpf(CAM_LOOK_Y, 1.25, indoor_factor), -0.7, tf)
 		# 战斗机位：略低、看向人物腰胸，商铺退到上沿背景
 		ch = lerpf(ch, 1.62, bc)
@@ -2982,6 +3034,9 @@ func _set_state(t: float) -> void:
 		var cdist2 := absf(hero_x - float(cd["stand"]))
 		if int(cd["level"]) == 5:
 			cdist2 = Vector2(hero_x, hero_bar_z).distance_to(
+				Vector2(float(cd["stand"]), float(cd.get("stand_z", 0.85))))
+		elif int(cd["level"]) in [6, 7]:
+			cdist2 = Vector2(hero_x, hero_clinic_z).distance_to(
 				Vector2(float(cd["stand"]), float(cd.get("stand_z", 0.85))))
 		var fade_c := _dot_fade(cdist2, keep_c)
 		var pulse2 := (0.72 + 0.28 * sin(t * (5.0 if armed else 2.6) \
@@ -3064,7 +3119,7 @@ func _set_state(t: float) -> void:
 		mm.albedo_color.a = click_marker_t / 0.6 * 0.9
 		click_marker.scale = Vector3.ONE * (1.6 - click_marker_t)
 		click_marker.visible = click_marker_t > 0.0 and not battle_active
-	var indoor_target := 1.0 if hero_level in [3, 4, 5] else 0.0
+	var indoor_target := 1.0 if hero_level in [3, 4, 5, 6, 7] else 0.0
 	indoor_factor = lerpf(indoor_factor, indoor_target, 0.16)
 	_apply_indoor_transition()
 	_update_audio_mix(0.016)
@@ -3086,6 +3141,11 @@ func _process(delta: float) -> void:
 			if shot_name != "char-street":
 				char_page = int(shot_name.trim_prefix("char-p"))
 				char_panel.visible = true; _refresh_char_card()
+		if shot_name.begins_with("clinic-") and shot_frame == 8:
+			story_dead = true; hero_clinic_z = 0.95
+			if clinic_guests and hero_level == 6:
+				clinic_guests.populate_instant()
+			_apply_level_visibility(); _update_doctor(0.016)
 		if shot_name == "bag-durability" and shot_frame == 8:
 			story_dead = true; p14_weapon_dur = 38.0; p14_money = 86
 			_update_p14_hud(); bag_panel.visible = true; _refresh_bag()
@@ -3220,6 +3280,10 @@ func _process(delta: float) -> void:
 		_run_battlevisualdemo(delta)
 	elif bartest:
 		_run_bartest()
+	elif clinictest:
+		_run_clinictest()
+	elif clinicdemo:
+		_run_clinicdemo(delta)
 	elif npcdemo:
 		_run_npcdemo(delta)
 	elif bardemo:
@@ -4333,6 +4397,8 @@ func _build_loop() -> void:
 	omni(root, Vector3(MANHOLE_X, 1.3, 1.8), Color(1.0, 0.74, 0.46), 0.9, 4.5)
 
 func _hero_z() -> float:
+	if hero_level in [6, 7]:
+		return -hero_clinic_z
 	if hero_level == 5:
 		return -hero_bar_z  # 图纸深度转 Godot z
 	if hero_level == 4:
@@ -4349,7 +4415,7 @@ func _hero_z() -> float:
 func _floor_y() -> float:
 	if hero_level == 4:
 		return OFF_FLOOR_Y[clampi(office_floor, 0, 3)]
-	if hero_level == 0 or hero_level == 3 or hero_level == 5:
+	if hero_level in [0, 3, 5, 6, 7]:
 		return 0.0  # 街道/安全屋/BAR同为地面层（缺此分支曾落入地下-3.6）
 	if hero_level == 1:
 		# 脚高=所在踏步顶面，上下楼贴台阶不飘不陷
@@ -4369,6 +4435,10 @@ func _floor_y() -> float:
 	return 0.0
 
 func _zone_name() -> String:
+	if hero_level == 7:
+		return "診所 · 地下诊疗区"
+	if hero_level == 6:
+		return "診所 · AMBULATORIO"
 	if hero_level == 5:
 		return "BAR · 意式咖啡酒吧"
 	if hero_level == 4:
@@ -4396,13 +4466,18 @@ func _apply_level_visibility() -> void:
 	var in_apt := hero_level == 3
 	var in_office := hero_level == 4
 	var in_bar := hero_level == 5
-	var hide_street := in_apt or in_office or in_bar
+	var in_clinic := hero_level in [6, 7]
+	var hide_street := in_apt or in_office or in_bar or in_clinic
 	if apt_root:
 		apt_root.visible = in_apt
 	if office_root:
 		office_root.visible = in_office
 	if bar_root:
 		bar_root.visible = in_bar
+	if clinic_root:
+		clinic_root.visible = hero_level == 6
+	if clinic_b_root:
+		clinic_b_root.visible = hero_level == 7
 	if loop_root_ref:
 		loop_root_ref.visible = not hide_street
 	if rain_ref:
@@ -4438,7 +4513,12 @@ func _apply_level_visibility() -> void:
 func _move_hero(dx: float) -> void:
 	hero_dir = int(sign(dx)) if dx != 0.0 else hero_dir
 	var nx := hero_x + dx
-	if hero_level == 5:
+	if hero_level in [6, 7]:
+		var corigin := _clinic_origin()
+		nx = clampf(nx, corigin + 0.35, corigin + _clinic_w() - 0.35)
+		if not _clinic_blocked(nx - corigin, hero_clinic_z):
+			hero_x = nx
+	elif hero_level == 5:
 		nx = clampf(nx, BAR_X + 0.35, BAR_X + BAR_W - 0.35)
 		if not _bar_blocked(nx - BAR_X, hero_bar_z):
 			hero_x = nx
@@ -5169,14 +5249,23 @@ func _apply_indoor_transition() -> void:
 		elif kind4 == "neon":
 			sm2.emission_energy_multiplier = float(e[1]) * clampf(
 				1.0 - d_eff + rainf * d * 0.45, 0.04, 1.0)
-		elif kind4 == "glass":
-			sm2.albedo_color = Color(0.42, 0.52, 0.72, 0.16).lerp(
-				Color(0.82, 0.90, 0.98, 0.20), d_eff).lerp(
-				Color(0.52, 0.60, 0.70, 0.22), cloud * d * 0.6).lerp(
-				Color(1.0, 0.70, 0.48, 0.18), w * 0.45 * (1.0 - cloud))
-			sm2.emission = Color(0.45, 0.58, 0.78).lerp(
-				Color(1.0, 0.55, 0.42), (1.0 - d_eff) * 0.55)
-			sm2.emission_energy_multiplier = lerpf(0.22, 0.05, d_eff)
+	# 诊所灯光联动: 荧光白天收夜晚亮, 窗光随昼夜, 地下恒冷白低照度
+	var clinic_fluor_f := clampf(lerpf(1.0, 0.45, d_eff) + w * 0.2, 0.0, 1.0)
+	for e in clinic_lights:
+		var li3 := e[0] as Light3D
+		var kind5 := String(e[2])
+		var fac5 := clinic_fluor_f
+		if kind5 == "window":
+			fac5 = lerpf(0.30, 1.9, d_eff) + w * 0.3 * (1.0 - cloud)
+		elif kind5 == "warm":
+			fac5 = bar_lamp_f
+		elif kind5 == "fluor_b":
+			fac5 = 1.0
+		li3.light_energy = float(e[1]) * fac5 * f
+	for e in clinic_emissives:
+		var sm3 := e[0] as StandardMaterial3D
+		sm3.emission_energy_multiplier = float(e[1]) * \
+			(1.0 if String(e[2]) == "fluor_b" else clinic_fluor_f)
 	if safe_front_mat:
 		safe_front_mat.albedo_color.a = lerpf(1.0, 0.13, f)
 	if safe_win_mat:
@@ -5226,6 +5315,11 @@ func _near_shop_door() -> bool:
 	return false
 
 func _move_hero_z(dz: float) -> void:
+	if hero_level in [6, 7]:
+		var cnz := clampf(hero_clinic_z - dz, 0.30, _clinic_d() - 0.35)
+		if not _clinic_blocked(hero_x - _clinic_origin(), cnz):
+			hero_clinic_z = cnz
+		return
 	# BAR室内 W 向店内(图纸z增大)/S 向门口, 家具碰撞在 _bar_blocked
 	if hero_level == 5:
 		var nz := clampf(hero_bar_z - dz, 0.30, BAR_D - 0.35)
@@ -5244,8 +5338,14 @@ func _try_interact() -> void:
 	if hero_level == 5 and hero_x < BAR_X + 1.6 and hero_bar_z < 1.3:
 		_exit_bar()
 		return
+	if hero_level == 6 and hero_x < CLINIC_X + 1.6 and hero_clinic_z < 1.3:
+		_exit_clinic()
+		return
 	if hero_level == 0 and abs(hero_x + 13.6) < 1.2:
 		_enter_bar()
+		return
+	if hero_level == 0 and abs(hero_x - 1.9) < 1.2:
+		_enter_clinic()
 		return
 	if hero_level == 0 and abs(hero_x - APT_DOOR_X) < 1.2:
 		safe_door_open = true
@@ -6590,6 +6690,35 @@ func _build_click_dots() -> void:
 		"bar_b04", 0.0, -1, 1.22)
 	_add_dot("bar_b05", 5, Vector3(BAR_X + 8.48, 1.55, -1.80), BAR_X + 8.48,
 		"bar_b05", 0.0, -1, 1.22)
+	# I2诊所白点(layout交互站位) + 地下白点
+	_add_dot("clinic_exit", 6, Vector3(CLINIC_X + 0.7, 1.45, -0.15),
+		CLINIC_X + 0.7, "clinic_exit", 0.0, -1, 0.65)
+	_add_dot("clinic_c01", 6, Vector3(CLINIC_X + 1.25, 1.5, -2.1),
+		CLINIC_X + 1.25, "clinic_c01", 0.0, -1, 1.35)
+	_add_dot("clinic_c02", 6, Vector3(CLINIC_X + 3.13, 1.3, -2.05),
+		CLINIC_X + 3.13, "clinic_c02", 0.0, -1, 1.30)
+	_add_dot("clinic_c03", 6, Vector3(CLINIC_X + 4.55, 1.6, -3.87),
+		CLINIC_X + 4.55, "clinic_c03", 0.0, -1, 3.10)
+	_add_dot("clinic_c04", 6, Vector3(CLINIC_X + 6.4, 1.3, -2.2),
+		CLINIC_X + 6.4, "clinic_c04", 0.0, -1, 1.35)
+	_add_dot("clinic_c06", 6, Vector3(CLINIC_X + 8.62, 1.4, -3.87),
+		CLINIC_X + 8.62, "clinic_c06", 0.0, -1, 3.02)
+	_add_dot("clinic_c07", 6, Vector3(CLINIC_X + 8.04, 1.4, -2.15),
+		CLINIC_X + 8.04, "clinic_c07", 0.0, -1, 1.35)
+	_add_dot("clinic_staff", 6, Vector3(CLINIC_X + 10.35, 1.45, -0.85),
+		CLINIC_X + 9.55, "clinic_staff", 0.0, -1, 0.85)
+	_add_dot("clinic_b_exit", 7, Vector3(CLINIC_B_X + 0.4, 1.45, -0.85),
+		CLINIC_B_X + 0.85, "clinic_b_exit", 0.0, -1, 0.85)
+	_add_dot("clinic_b_bed", 7, Vector3(CLINIC_B_X + 3.2, 1.3, -2.2),
+		CLINIC_B_X + 3.2, "clinic_b_bed", 0.0, -1, 1.35)
+	_add_dot("clinic_b_fridge", 7, Vector3(CLINIC_B_X + 5.4, 1.6, -3.9),
+		CLINIC_B_X + 5.4, "clinic_b_fridge", 0.0, -1, 3.05)
+	_add_dot("clinic_b_archive", 7, Vector3(CLINIC_B_X + 7.2, 1.6, -3.9),
+		CLINIC_B_X + 7.2, "clinic_b_archive", 0.0, -1, 3.05)
+	_add_dot("clinic_b_workbench", 7, Vector3(CLINIC_B_X + 9.0, 1.4, -2.2),
+		CLINIC_B_X + 9.0, "clinic_b_workbench", 0.0, -1, 1.40)
+	_add_dot("clinic_b_storage", 7, Vector3(CLINIC_B_X + 11.45, 1.45, -0.85),
+		CLINIC_B_X + 10.95, "clinic_b_storage", 0.0, -1, 0.85)
 	# NPC互动白点池(Hao 2026-12-24): 动态跟随客人/路人/店员, 靠近显示
 	for i in 24:
 		var nm := _dot_mat()
@@ -6625,6 +6754,7 @@ func _show_marker(pos: Vector3) -> void:
 
 func _cancel_nav() -> void:
 	bar_path.clear()
+	clinic_path.clear()
 	nav_tz = -1.0
 	nav_has = false
 	hero_running = false
@@ -6637,6 +6767,18 @@ func _cancel_nav() -> void:
 
 func _nav_to(x: float, face := 0) -> void:
 	# 目标钳制到可达范围（允许跨层：点远处连续走过楼梯/天桥）
+	if hero_level in [6, 7]:
+		var corigin2 := _clinic_origin()
+		x = clampf(x, corigin2 + 0.35, corigin2 + _clinic_w() - 0.35)
+		var ctz := nav_tz if nav_tz > 0.0 else hero_clinic_z
+		ctz = clampf(ctz, 0.30, _clinic_d() - 0.35)
+		clinic_path = _clinic_path_to(x, ctz)
+		nav_x = x
+		nav_has = true
+		nav_face = face
+		nav_block_t = 0.0
+		nav_prev_x = hero_x
+		return
 	if hero_level == 5:
 		x = clampf(x, BAR_X + 0.35, BAR_X + BAR_W - 0.35)
 		var tz := nav_tz if nav_tz > 0.0 else hero_bar_z
@@ -6677,6 +6819,14 @@ func _click_ground_bar(x: float, lz: float) -> void:
 	_nav_to(x, 1 if x > hero_x else -1)
 	_show_marker(Vector3(nav_x, 0.0, -nav_tz))
 
+func _click_ground_clinic(x: float, lz: float) -> void:
+	pending_npc = {}
+	pending_dot = ""
+	armed_dot = ""
+	nav_tz = clampf(lz, 0.30, _clinic_d() - 0.35)
+	_nav_to(x, 1 if x > hero_x else -1)
+	_show_marker(Vector3(nav_x, 0.0, -nav_tz))
+
 func _click_ground_x(x: float) -> void:
 	woman_armed = false
 	pending_npc = {}
@@ -6702,12 +6852,16 @@ func _click_dot(id: String) -> void:
 	if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
 		return
 	_show_marker(Vector3(float(cd["stand"]), hero_floor,
-		-float(cd.get("stand_z", 0.85)) if hero_level == 5 else _hero_z()))
+		-float(cd.get("stand_z", 0.85)) if hero_level in [5, 6, 7]
+		else _hero_z()))
 	# 两段式：已站定在该白点前（armed）再点才进入/互动；
 	# 未到站位时点（包括连点）只走近，绝不瞬移直接进。
 	var at_stand := absf(hero_x - float(cd["stand"])) < 0.4
 	if hero_level == 5:
 		at_stand = Vector2(hero_x, hero_bar_z).distance_to(Vector2(
+			float(cd["stand"]), float(cd.get("stand_z", 0.85)))) < 0.45
+	elif hero_level in [6, 7]:
+		at_stand = Vector2(hero_x, hero_clinic_z).distance_to(Vector2(
 			float(cd["stand"]), float(cd.get("stand_z", 0.85)))) < 0.45
 	if armed_dot == id and at_stand and not nav_has and not nav_z_has:
 		armed_dot = ""
@@ -6721,10 +6875,10 @@ func _click_dot(id: String) -> void:
 	armed_dot = ""
 	pending_dot = id
 	var stand := float(cd["stand"])
-	if hero_level == 5:
+	if hero_level in [5, 6, 7]:
 		nav_tz = float(cd.get("stand_z", 0.85))
 	_nav_to(stand, 1 if stand > hero_x + 0.05 else (-1 if stand < hero_x - 0.05 else hero_dir))
-	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35 and hero_level != 5:
+	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35 and hero_level not in [5, 6, 7]:
 		nav_has = false
 		armed_dot = id  # 本来就站在门前：第一次点只站定转向，仍需再点
 
@@ -6741,6 +6895,15 @@ func _dot_action(cd: Dictionary) -> void:
 					nav_z_has = true
 					pending_dot = String(cd["id"])
 				return
+			if shop_key == "1.9":
+				if hero_zoff < -0.4:
+					_enter_clinic()
+				else:
+					clinic_entering = true
+					nav_z = -3.6
+					nav_z_has = true
+					pending_dot = String(cd["id"])
+				return
 			if hero_zoff < -0.4 and story_dead and SHOP_DEFS.has(shop_key):
 				_open_shop(shop_key)
 				armed_dot = String(cd["id"])
@@ -6753,6 +6916,12 @@ func _dot_action(cd: Dictionary) -> void:
 		"bar_b01", "bar_b02", "bar_b03", "bar_b04", "bar_b05":
 			armed_dot = String(cd["id"])
 			_bar_action(String(cd["action"]))
+		"clinic_exit", "clinic_c01", "clinic_c02", "clinic_c03", \
+				"clinic_c04", "clinic_c06", "clinic_c07", "clinic_staff", \
+				"clinic_b_exit", "clinic_b_bed", "clinic_b_fridge", \
+				"clinic_b_archive", "clinic_b_workbench", "clinic_b_storage":
+			armed_dot = String(cd["id"])
+			_clinic_action(String(cd["action"]))
 		"apt_enter":
 			hero_x = APT_DOOR_X
 			_try_interact()
@@ -6822,6 +6991,9 @@ func _click_apt_dot(i: int) -> void:
 		armed_apt = i
 
 func _nav_step(delta: float) -> void:
+	if hero_level in [6, 7] and nav_has:
+		_clinic_nav_step(delta)
+		return
 	if hero_level == 5 and nav_has:
 		_bar_nav_step(delta)
 		return
@@ -6834,6 +7006,11 @@ func _nav_step(delta: float) -> void:
 				bar_entering = false
 				pending_dot = ""
 				_enter_bar()
+				return
+			if clinic_entering:
+				clinic_entering = false
+				pending_dot = ""
+				_enter_clinic()
 				return
 			if pending_dot != "" and not nav_has:
 				armed_dot = pending_dot  # 门廊进/出到位，站定可再点
@@ -6894,6 +7071,17 @@ func _npc_candidates() -> Array:
 			out.append({"spr": may_spr, "kind": "may", "ref": {},
 				"stand_x": may_spr.position.x - 0.85,
 				"stand_z": clampf(-may_spr.position.z - 0.6, 0.65, 3.10)})
+	elif hero_level == 6 and clinic_guests:
+		for g in clinic_guests.guests:
+			var spr6: Sprite3D = g["spr"]
+			if not spr6.visible:
+				continue
+			out.append({"spr": spr6, "kind": "guest", "ref": g,
+				"stand_x": spr6.position.x,
+				"stand_z": clampf(-spr6.position.z - 0.85, 0.65, 3.10)})
+		if doctor_spr and doctor_spr.visible:
+			out.append({"spr": doctor_spr, "kind": "doctor", "ref": {},
+				"stand_x": CLINIC_X + 1.25, "stand_z": 1.35})
 	elif hero_level == 0:
 		for a in life_agents:
 			var spr2: Sprite3D = a["spr"]
@@ -6939,6 +7127,9 @@ func _update_npc_dots(t: float) -> void:
 		if hero_level == 5:
 			dist = Vector2(hero_x, hero_bar_z).distance_to(
 				Vector2(spr.position.x, -spr.position.z))
+		elif hero_level == 6:
+			dist = Vector2(hero_x, hero_clinic_z).distance_to(
+				Vector2(spr.position.x, -spr.position.z))
 		var fade := _dot_fade(dist, not pending_npc.is_empty()
 			and pending_npc.get("spr") == spr)
 		node.visible = fade > 0.02 and not pano
@@ -6962,12 +7153,16 @@ func _update_npc_dots(t: float) -> void:
 			if hero_level == 5:
 				arrived = Vector2(hero_x, hero_bar_z).distance_to(Vector2(sx,
 					float(pending_npc["stand_z"]))) < 0.45 and not nav_has
+			elif hero_level == 6:
+				arrived = Vector2(hero_x, hero_clinic_z).distance_to(
+					Vector2(sx, float(pending_npc["stand_z"]))) < 0.45 \
+					and not nav_has
 			if arrived:
 				var info2 := pending_npc
 				pending_npc = {}
 				_npc_talk(info2)
 			elif not nav_has:
-				if hero_level == 5:
+				if hero_level in [5, 6]:
 					nav_tz = float(pending_npc["stand_z"])
 				_nav_to(sx, 1 if sx > hero_x else -1)
 
@@ -6987,12 +7182,12 @@ func _click_npc_dot(screen_pos: Vector2) -> bool:
 	pending_dot = ""
 	armed_dot = ""
 	pending_npc = best
-	if hero_level == 5:
+	if hero_level in [5, 6]:
 		nav_tz = float(best["stand_z"])
 	_nav_to(float(best["stand_x"]),
 		1 if float(best["stand_x"]) > hero_x else -1)
 	_show_marker(Vector3(float(best["stand_x"]), hero_floor,
-		-float(best["stand_z"]) if hero_level == 5 else _hero_z()))
+		-float(best["stand_z"]) if hero_level in [5, 6] else _hero_z()))
 	return true
 
 func _npc_talk(info: Dictionary) -> void:
@@ -7024,6 +7219,8 @@ func _npc_talk(info: Dictionary) -> void:
 				_dot_action(cd)  # 店员走原摊位交易
 			else:
 				_p14_say([["店员", "吃点什么？热乎的。"]])
+		"doctor":
+			_clinic_doctor_talk()
 		"may":
 			if p14_called and not p14_met_may:
 				_bar_action("bar_b01")
@@ -7159,6 +7356,9 @@ func _handle_click(screen_pos: Vector2) -> void:
 			if hero_level == 5:
 				cd_dist = Vector2(hero_x, hero_bar_z).distance_to(Vector2(
 					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
+			elif hero_level in [6, 7]:
+				cd_dist = Vector2(hero_x, hero_clinic_z).distance_to(Vector2(
+					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
 			if _dot_fade(cd_dist,
 					armed_dot == String(cd["id"]) \
 					or pending_dot == String(cd["id"])) <= 0.10:
@@ -7181,6 +7381,13 @@ func _handle_click(screen_pos: Vector2) -> void:
 			if tg > 0.0:
 				var gp := from + dir * tg
 				_click_ground_bar(gp.x, -gp.z)
+		return
+	if hero_level in [6, 7]:
+		if absf(dir.y) > 0.001:
+			var tg2 := -from.y / dir.y
+			if tg2 > 0.0:
+				var gp2 := from + dir * tg2
+				_click_ground_clinic(gp2.x, -gp2.z)
 		return
 	var plane_z := 0.0 if hero_level == 0 else _hero_z()
 	if absf(dir.z) > 0.001:
@@ -8373,6 +8580,14 @@ func _build_audio_s1s2() -> void:
 	_amb2d("traffic_bed", "city_traffic_bed_loop.ogg", -60.0)
 	_amb2d("balcony", "balcony_distant_bilingual_loop.ogg", -60.0)
 	_amb2d("roomtone", "apartment_roomtone_loop.ogg", -60.0)
+	# 场所专属环境音(Hao 2026-12-24 23:18): 每场所自己的音效, 室内不再沙沙声
+	# BAR=真实意语人声loop+杯碟蒸汽收银细节层; 诊所/杂货/维修=程序合成loop
+	# (gen_place_ambience.py; 真实音源缺口见docs/13)
+	_amb2d("place_bar_voice", "bar_it_ordering_loop.ogg", -60.0)
+	_amb2d("place_bar_detail", "place_bar_detail_loop.ogg", -60.0)
+	_amb2d("place_clinic", "place_clinic_loop.ogg", -60.0)
+	_amb2d("place_grocery", "place_grocery_loop.ogg", -60.0)
+	_amb2d("place_repair", "place_repair_loop.ogg", -60.0)
 	_amb3d("fridge", "apartment_fridge_loop.ogg",
 		Vector3(APT_X + 4.1, 1.1, -1.1), -10.0, 2.2, 9.0)
 	# 淋浴水声：洗手池处空间声源（程序合成循环），生活淋浴动作时响
@@ -8485,6 +8700,48 @@ func _fade_db(pl: Node, target: float, delta: float, speed := 1.6) -> void:
 	var cur: float = pl.get("volume_db")
 	pl.set("volume_db", lerpf(cur, target, clampf(delta * speed, 0.0, 1.0)))
 
+# 场所专属音效(Hao 2026-12-24): level->场所; 杂货8/维修9为后续室内预留
+func _place_key() -> String:
+	match hero_level:
+		5: return "bar"
+		6, 7: return "clinic"
+		8: return "grocery"
+		9: return "repair"
+	return ""
+
+func _place_targets() -> Dictionary:
+	var key := _place_key()
+	var t := {"place_bar_voice": -60.0, "place_bar_detail": -60.0,
+		"place_clinic": -60.0, "place_grocery": -60.0, "place_repair": -60.0}
+	if key == "bar":
+		var dens := 0.3
+		if bar_guests:
+			dens = clampf(float(bar_guests.active_count()) / 8.0, 0.0, 1.0)
+		# 意大利酒吧: 人声随客人密度热闹, 杯碟蒸汽细节常在
+		t["place_bar_voice"] = lerpf(-21.0, -11.0, dens)
+		t["place_bar_detail"] = lerpf(-19.0, -14.0, dens)
+	elif key == "clinic":
+		t["place_clinic"] = -15.0 if hero_level == 6 else -18.0  # 地下更静
+	elif key == "grocery":
+		t["place_grocery"] = -15.0
+	elif key == "repair":
+		t["place_repair"] = -15.0
+	return t
+
+func _update_place_ambience(delta: float, duck: float) -> void:
+	var targets := _place_targets()
+	for k in targets:
+		var tgt := float(targets[k])
+		if tgt > -59.0:
+			tgt -= duck * 4.0
+		_fade_db(amb_players.get(k), tgt, delta, 1.1)  # 进出门交叉淡化
+	# BAR钢琴(DiegeticMusic): 店内低音量, 出店关
+	if hero_level == 5:
+		if not music_apt.playing:
+			music_apt.play(23.0)
+		_fade_db(music_apt, -21.0 - duck * 4.0, delta)
+
+
 func _update_audio_mix(delta: float) -> void:
 	if audio_listener:
 		var hz := hero_custom_z if hero_custom_z > -100.0 else _hero_z()
@@ -8536,6 +8793,8 @@ func _update_audio_mix(delta: float) -> void:
 	_fade_db(amb_players.get("tv"), tv_target, delta)
 	# 城市底声：街道-17 / 地下-27 / 公寓室内-36 / 露台-24，对话压-4
 	var bed := -20.0  # v15 城市底声压低，不与人声叠成沙沙
+	if hero_level in [5, 6, 7]:  # 店铺室内: 街道底声只闷化极低, 让位场所音
+		bed = -46.0
 	if hero_level == 2:
 		bed = -27.0
 	elif in_apt:
@@ -8579,6 +8838,8 @@ func _update_audio_mix(delta: float) -> void:
 
 	# 天气声场交叉淡化: 雨声随雨势, 鸟鸣只晴天清晨/白天, 市声底随密度
 	var rain_target := lerpf(-60.0, -17.0, wx_rain_f) if hero_level != 2 else -60.0
+	if hero_level in [5, 6, 7]:  # 店铺室内雨声闷化极低(不再沙沙声)
+		rain_target = -60.0 + wx_rain_f * 12.0
 	if in_apt:
 		rain_target = lerpf(-34.0, -60.0, wx_rain_f) if wx_rain_f > 0.05 else -60.0
 		rain_target = -60.0 + wx_rain_f * 26.0  # 室内听雨闷而弱
@@ -8587,6 +8848,7 @@ func _update_audio_mix(delta: float) -> void:
 	var bird_k := dn_day * (1.0 - wx_cloud_f) * (1.0 - wx_rain_f) \
 		* (1.0 if hour_a < 11.0 else 0.35)
 	_fade_db(bird_player, lerpf(-60.0, -24.0, bird_k) if hero_level == 0 else -60.0, delta)
+	_update_place_ambience(delta, duck)  # 场所专属音交叉淡化
 
 # ================= P1-4 调查与生存 =================
 func _hero_speed() -> float:
@@ -8952,6 +9214,22 @@ func _show_choices() -> void:
 		"blood":
 			opts = [["清理血迹（拖行血痕+血泊，耗时间体力）", "blood_clean"],
 				["先不管血迹", "blood_later"]]
+		"clinic_menu":
+			opts = [["诊疗（€35）", "clinic_treat"],
+				["买药", "clinic_buy"],
+				["聊聊这条街", "clinic_chat"],
+				["先走了", "clinic_bye"]]
+		"clinic_help":
+			opts = [["搬。门开着就行", "clinic_help_yes"],
+				["我不下地下", "clinic_help_no"]]
+		"clinic_confront":
+			opts = [["揭发：补助退回死者家属", "clinic_reveal"],
+				["隐瞒：这事我没看见", "clinic_hide"],
+				["勒索：封口费，现金", "clinic_extort"]]
+		"clinic_night":
+			opts = [["交谈：账可以对，人不能动", "clinic_night_talk"],
+				["离开诊所", "clinic_night_leave"],
+				["动手", "clinic_night_fight"]]
 		_:
 			pending_choice = ""
 			return
@@ -9006,6 +9284,67 @@ func _choice_picked(id: String) -> void:
 			_clean_blood()
 		"blood_later":
 			_p14_say([["Hao", "血先留着。弹孔都在墙上，擦了也擦不干净今晚。"]])
+		"clinic_treat":
+			_clinic_treat()
+		"clinic_buy":
+			_open_shop("1.9")
+		"clinic_chat":
+			_p14_say([["沈医生", "这条街的人，一半没医保，一半没身份。"
+				+ "我这儿不问名字，只问哪儿疼。"],
+				["沈医生", "执照？早吊销了。给公司的人装过不该装的东西，"
+				+ "他们翻脸比翻病历快。"]])
+		"clinic_bye":
+			_p14_say([["沈医生", "走吧。伤口别沾雨水。"]])
+		"clinic_help_yes":
+			clinic_staff_door_open = true
+			clinic_doctor_rel += 1
+			_p14_say([["沈医生", "东边员工门开了。药箱放冷藏柜边上，"
+				+ "别碰档案柜——我信你一次。"]])
+			_p14_save()
+		"clinic_help_no":
+			_p14_say([["沈医生", "行。那就在上面坐着，"
+				+ "别往东边那扇门看。"]])
+		"clinic_reveal", "clinic_hide", "clinic_extort":
+			clinic_choice = id.trim_prefix("clinic_")
+			clinic_quest_stage = 3
+			if id == "clinic_reveal":
+				clinic_doctor_rel -= 3
+				clinic_staff_door_open = true
+				_p14_say([["Hao", "补助退回陈国强家属。阿婆的药，"
+					+ "你自己想办法，别再借死人的名字。"],
+					["沈医生", "……你这是要她的命。行，账我退。"
+					+ "钥匙给你，地下随便你查，查完别再来。"]])
+			elif id == "clinic_hide":
+				clinic_doctor_rel += 2
+				clinic_staff_door_open = true
+				if not clinic_reward_done:
+					clinic_reward_done = true
+					p14_money += 40
+				_p14_say([["Hao", "我什么都没看见。"],
+					["沈医生", "……拿着，四十。不是封口费，"
+					+ "是谢你让阿婆多活几年。地下门给你开着。"]])
+			else:
+				clinic_doctor_rel -= 2
+				clinic_staff_door_open = true
+				if not clinic_reward_done:
+					clinic_reward_done = true
+					p14_money += 120 + (80 if clinic_facts.has("archive")
+						else 0)
+				_p14_say([["Hao", "现金。补助的、义体的，一起算。"],
+					["沈医生", "……你比讨债的还狠。拿去。"
+					+ "今晚要是有人来讨病人，你最好在场。"]])
+			_p14_save()
+			_update_p14_hud()
+		"clinic_night_talk":
+			_clinic_settle_quest("talk")
+		"clinic_night_leave":
+			_clinic_settle_quest("leave")
+			_exit_clinic()
+		"clinic_night_fight":
+			bt_return = {"level": 6, "x": CLINIC_X + 5.2,
+				"clinic_quest": true}
+			_start_group_battle("1v1", "", false, CLINIC_X + 5.2, 0.0,
+				"clinic")
 
 func _corpse_interact() -> void:
 	if not corpse_handled:
@@ -9595,6 +9934,15 @@ func _p14_save() -> void:
 	cfg.set_value("p14", "hero_level", hero_level)
 	cfg.set_value("p14", "hero_zoff", hero_zoff)
 	cfg.set_value("p14", "hero_bar_z", hero_bar_z)
+	cfg.set_value("p14", "hero_clinic_z", hero_clinic_z)
+	cfg.set_value("p14", "clinic_stage", clinic_quest_stage)
+	cfg.set_value("p14", "clinic_facts", clinic_facts)
+	cfg.set_value("p14", "clinic_choice", clinic_choice)
+	cfg.set_value("p14", "clinic_rel", clinic_doctor_rel)
+	cfg.set_value("p14", "clinic_door", clinic_staff_door_open)
+	cfg.set_value("p14", "clinic_night", clinic_night_done)
+	cfg.set_value("p14", "clinic_reward", clinic_reward_done)
+	cfg.set_value("p14", "clinic_hook", clinic_prosthetic_hook)
 	cfg.set_value("p14", "rested", p14_rested)
 	cfg.set_value("p14", "corpse_handled", corpse_handled)
 	cfg.set_value("p14", "corpse_method", corpse_method)
@@ -9639,6 +9987,15 @@ func _p14_load() -> bool:
 	hero_level = int(cfg.get_value("p14", "hero_level", 3))
 	hero_zoff = float(cfg.get_value("p14", "hero_zoff", 0.0))
 	hero_bar_z = clampf(float(cfg.get_value("p14", "hero_bar_z", 0.85)), 0.3, 3.2)
+	hero_clinic_z = clampf(float(cfg.get_value("p14", "hero_clinic_z", 0.85)), 0.3, 4.2)
+	clinic_quest_stage = int(cfg.get_value("p14", "clinic_stage", 0))
+	clinic_facts = cfg.get_value("p14", "clinic_facts", {})
+	clinic_choice = String(cfg.get_value("p14", "clinic_choice", ""))
+	clinic_doctor_rel = int(cfg.get_value("p14", "clinic_rel", 0))
+	clinic_staff_door_open = bool(cfg.get_value("p14", "clinic_door", false))
+	clinic_night_done = bool(cfg.get_value("p14", "clinic_night", false))
+	clinic_reward_done = bool(cfg.get_value("p14", "clinic_reward", false))
+	clinic_prosthetic_hook = bool(cfg.get_value("p14", "clinic_hook", false))
 	p14_rested = bool(cfg.get_value("p14", "rested", false))
 	corpse_handled = bool(cfg.get_value("p14", "corpse_handled", false))
 	corpse_method = String(cfg.get_value("p14", "corpse_method", ""))
@@ -10650,6 +11007,9 @@ func _start_group_battle(sc: String, w := "", boss := false,
 	if context == "office":
 		hero_level = 4
 		indoor_factor = 1.0
+	elif context == "clinic":
+		hero_level = 6
+		indoor_factor = 1.0
 	else:
 		hero_level = 0
 		indoor_factor = 0.0
@@ -10694,7 +11054,7 @@ func _start_group_battle(sc: String, w := "", boss := false,
 	var stam := _explore_stam_cap()  # 开战体力=上限, 体力即攻击力
 	group_battle.arena_x = bt_arena_x
 	group_battle.arena_y = bt_arena_y
-	group_battle.arena_indoor = context == "office"
+	group_battle.arena_indoor = context in ["office", "clinic"]
 	# 入战继承世界天气与地面湿润度(干路面不自动变雨夜湿地);
 	# 显式指定天气为验收覆盖, 雨=湿透, 晴/阴保留当前湿润度(雨后未干)
 	var bw := wx_state if w == "" else w
@@ -10737,7 +11097,9 @@ func _settle_battle(res: String) -> void:
 		p14_money -= mini(p14_money, 20)
 	else:
 		p14_hp = clampf(battle_hp, 1.0, 100.0)  # 胜利/撤退: 带伤保留
-	if bt_context == "office":
+	if bt_context == "clinic":
+		p14_clock += 10 if res == "escape" else 20
+	elif bt_context == "office":
 		if res == "win":
 			var gid := String(bt_return.get("guard_id", ""))
 			for g in office_guards:
@@ -10777,7 +11139,19 @@ func _leave_battle() -> void:
 	bt_dmg_label.visible = false
 	hero_custom = ""
 	hero_custom_z = -999.0
-	if bt_context == "office" and not bt_return.is_empty():
+	if bt_context == "clinic" and not bt_return.is_empty():
+		# 战后恢复正常店铺状态, 保留剧情后果(支线结算)
+		hero_level = 6
+		hero_x = CLINIC_X + 5.2
+		hero_clinic_z = 0.95
+		hero_floor = 0.0
+		cam_floor = 0.0
+		indoor_factor = 1.0
+		if bool(bt_return.get("clinic_quest", false)):
+			var res2: String = group_battle.result if group_battle else ""
+			_clinic_settle_quest("fight_win" if res2 == "win"
+				else "fight_lose")
+	elif bt_context == "office" and not bt_return.is_empty():
 		# 回办公楼原楼层原位; 撤退则退开守卫并给冷却防立刻再触发
 		var escaped: bool = group_battle != null and group_battle.result == "escape"
 		var lost_b: bool = group_battle != null and group_battle.result == "lose"
@@ -13705,20 +14079,14 @@ func _build_bar() -> void:
 	var leaf := box(bar_root, Vector3(BAR_X + 0.16, 1.10, -0.62),
 		Vector3(0.05, 2.2, 1.08), green)
 	box(bar_root, Vector3(BAR_X + 0.20, 1.55, -0.62), Vector3(0.03, 0.9, 0.8),
-		_bar_glass_mat())
+		wood_dark)  # 门扇实心嵌板无玻璃(Hao 2026-12-24)
 	cyl(bar_root, Vector3(BAR_X + 0.24, 1.05, -1.08), 0.035, 0.16, brass,
 		L_WORLD, Vector3(PI / 2, 0, 0))
 	leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	# 橱窗 x1.55-9.85: 窗台0.38/玻璃/竖框/窗楣, 白天透天光夜晚映霓虹
+	# 前墙剖切: 只留低窗台墙+窗楣墙; 玻璃与窗框全删(Hao 2026-12-24 23:18:
+	# 除了门框什么框都不要, 室内干净无反光圆点; 其他室内同口径)
 	box(bar_root, Vector3(BAR_X + 5.7, 0.19, 0.0), Vector3(8.3, 0.38, 0.16), green)
 	box(bar_root, Vector3(BAR_X + 5.7, 2.80, 0.0), Vector3(8.3, 0.70, 0.16), cream)
-	box(bar_root, Vector3(BAR_X + 5.7, 2.43, 0.0), Vector3(8.3, 0.07, 0.20), green_dark)
-	box(bar_root, Vector3(BAR_X + 5.7, 0.40, 0.0), Vector3(8.3, 0.06, 0.20), brass)
-	for wx in [1.58, 3.65, 5.72, 7.79, 9.82]:
-		box(bar_root, Vector3(BAR_X + wx, 1.41, 0.0), Vector3(0.09, 2.05, 0.18), green_dark)
-	for gx in [2.62, 4.69, 6.76, 8.81]:
-		quad(bar_root, Vector3(BAR_X + gx, 1.41, 0.02), Vector2(1.98, 1.98),
-			_bar_glass_mat())
 	# 窗楣内侧招牌(夜晚发光, 白天留色)
 	var sign_m := mat_emissive_tex("sign_bar", 1.1)
 	bar_emissives.append([sign_m, 1.1, "neon"])
@@ -13819,17 +14187,6 @@ func _build_bar() -> void:
 			{"pos": Vector2(9.35, 1.10), "kind": "stand", "face": -1}]})
 	bar_root.visible = false
 
-func _bar_glass_mat() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.55, 0.68, 0.82, 0.14)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.12
-	m.metallic = 0.25
-	m.emission_enabled = true
-	m.emission = Color(0.45, 0.58, 0.78)
-	m.emission_energy_multiplier = 0.10
-	bar_emissives.append([m, 0.10, "glass"])
-	return m
 
 func _run_lifedemo() -> void:
 	# 人物帧大包生活动作对位验收: 安全屋逐项定格截图(家具旁真实站位)
@@ -14041,6 +14398,37 @@ func _run_bartest() -> void:
 			fails += 1; print("FAIL guest talk not triggered")
 		_p14_finish_dialogue()
 	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	# 场所音效+无玻璃窗框(Hao 2026-12-24)
+	for pk in ["place_bar_voice", "place_bar_detail", "place_clinic",
+			"place_grocery", "place_repair"]:
+		if not amb_players.has(pk):
+			fails += 1; print("FAIL place ambience missing ", pk)
+	hero_level = 5
+	var pt := _place_targets()
+	if float(pt["place_bar_voice"]) < -22.0 or float(pt["place_clinic"]) > -59.0:
+		fails += 1; print("FAIL place targets bar ", pt)
+	hero_level = 6
+	pt = _place_targets()
+	if float(pt["place_clinic"]) < -20.0 or float(pt["place_bar_voice"]) > -59.0:
+		fails += 1; print("FAIL place targets clinic ", pt)
+	hero_level = 5
+	var glass_meshes := 0
+	var stack: Array = [bar_root]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		for ch in nd.get_children():
+			stack.append(ch)
+		if nd is MeshInstance3D:
+			var mm := (nd as MeshInstance3D).mesh
+			if mm and mm.get_surface_count() > 0:
+				var mat := mm.surface_get_material(0)
+				if mat is StandardMaterial3D and (mat as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					# 只查前墙/橱窗带(z>-0.1): 家具玻璃(冰箱/展示柜)不在此列
+					if (nd as MeshInstance3D).global_position.z > -0.1:
+						glass_meshes += 1
+						print("BAR front glass at ", (nd as MeshInstance3D).global_position)
+	if glass_meshes > 0:
+		fails += 1; print("FAIL bar glass meshes ", glass_meshes)
 	print("BARTEST ", "PASS enter-meet-booth-collision-coffee-trade-save-exit-guests"
 		if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
@@ -14139,3 +14527,779 @@ func _run_bardemo(delta: float) -> void:
 		DirAccess.make_dir_recursive_absolute("res://capture")
 		get_viewport().get_texture().get_image().save_png(
 			"res://capture/barframe_%03d.png" % int(t * 10.0))
+
+# ================= I2 诊所（level 6 表层 / level 7 地下，docs/13）=================
+# 表层 10.4x4.4 诊所9件GLB按layout.json原坐标; 员工门东端墙z=0.85初始锁闭;
+# 地下独立场景冷白低照度; 老板沈医生专属帧待Hao确认设计图, 本轮占位剪影站位。
+const CLINIC_FOOTPRINTS := [
+	[1.25, 2.10, 1.66, 0.78], [3.13, 2.05, 1.678, 0.58],
+	[4.55, 3.87, 1.02, 0.60], [6.40, 2.20, 2.08, 0.85],
+	[6.40, 3.19, 2.46, 0.31], [8.62, 3.87, 0.84, 0.59],
+	[8.04, 2.15, 0.674, 0.515], [9.72, 3.87, 0.92, 0.44],
+	[9.78, 2.15, 0.38, 0.445]]
+const CLINIC_B_FOOTPRINTS := [
+	[3.20, 2.20, 2.08, 0.85], [5.40, 3.90, 1.02, 0.60],
+	[7.20, 3.90, 1.60, 0.55], [9.00, 2.20, 1.80, 0.80],
+	[10.60, 3.90, 0.92, 0.44]]
+
+func _in_clinic() -> bool:
+	return hero_level in [6, 7]
+
+func _clinic_origin() -> float:
+	return CLINIC_B_X if hero_level == 7 else CLINIC_X
+
+func _clinic_w() -> float:
+	return CLINIC_B_W if hero_level == 7 else CLINIC_W
+
+func _clinic_d() -> float:
+	return CLINIC_B_D if hero_level == 7 else CLINIC_D
+
+func _clinic_blocked(lx: float, lz: float) -> bool:
+	if lx < 0.32 or lx > _clinic_w() - 0.32 or lz < 0.28 \
+			or lz > _clinic_d() - 0.32:
+		return true
+	var fps: Array = CLINIC_B_FOOTPRINTS if hero_level == 7 \
+		else CLINIC_FOOTPRINTS
+	for f in fps:
+		if absf(lx - float(f[0])) < float(f[2]) / 2.0 + 0.20 \
+				and absf(lz - float(f[1])) < float(f[3]) / 2.0 + 0.20:
+			return true
+	return false
+
+func _clinic_path_to(tx: float, tz: float) -> Array:
+	# 0.2m网格BFS(家具footprint碰撞), 不穿家具/员工区; 结果抽稀
+	var origin := _clinic_origin()
+	var start := Vector2(hero_x - origin, hero_clinic_z)
+	var goal := Vector2(tx - origin, tz)
+	var step := 0.2
+	var gw := int(_clinic_w() / step) + 1
+	var gh := int(_clinic_d() / step) + 1
+	var si := Vector2i(clampi(int(round(start.x / step)), 0, gw - 1),
+		clampi(int(round(start.y / step)), 0, gh - 1))
+	var gi := Vector2i(clampi(int(round(goal.x / step)), 0, gw - 1),
+		clampi(int(round(goal.y / step)), 0, gh - 1))
+	var prev := {}
+	var queue: Array = [si]
+	prev[si] = si
+	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1),
+		Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1),
+		Vector2i(-1, 1), Vector2i(-1, -1)]
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_front()
+		if cur == gi:
+			break
+		for d in dirs:
+			var n: Vector2i = cur + d
+			if n.x < 0 or n.y < 0 or n.x >= gw or n.y >= gh \
+					or prev.has(n):
+				continue
+			if n != gi and (_clinic_blocked(n.x * step, n.y * step)
+					or _clinic_blocked(n.x * step + 0.07, n.y * step)
+					or _clinic_blocked(n.x * step - 0.07, n.y * step)
+					or _clinic_blocked(n.x * step, n.y * step + 0.07)
+					or _clinic_blocked(n.x * step, n.y * step - 0.07)):
+				continue
+			prev[n] = cur
+			queue.append(n)
+	var path: Array = []
+	if prev.has(gi):
+		var cur2 := gi
+		while cur2 != si:
+			path.push_front(Vector2(origin + cur2.x * step, cur2.y * step))
+			cur2 = prev[cur2]
+	# 抽稀共线点 + 终点精确站位
+	var slim: Array = []
+	for i in path.size():
+		if i == 0 or i == path.size() - 1:
+			slim.append(path[i])
+		else:
+			var a: Vector2 = path[i - 1]
+			var b: Vector2 = path[i]
+			var c: Vector2 = path[i + 1]
+			if absf((b - a).angle_to(c - b)) > 0.01:
+				slim.append(b)
+	slim.append(Vector2(tx, tz))
+	return slim
+
+func _clinic_nav_step(delta: float) -> void:
+	if clinic_path.is_empty():
+		nav_has = false
+		hero_running = false
+		if nav_face != 0:
+			hero_dir = nav_face
+		if pending_dot != "":
+			armed_dot = pending_dot
+			pending_dot = ""
+		return
+	var wp: Vector2 = clinic_path[0]
+	var d := wp - Vector2(hero_x, hero_clinic_z)
+	var dist := d.length()
+	if dist < 0.06:
+		clinic_path.pop_front()
+		if clinic_path.is_empty():
+			_clinic_nav_step(delta)
+		return
+	var step := minf(dist, delta * _hero_speed() \
+		* (1.9 if hero_running else 1.0))
+	var mv := d / dist * step
+	if absf(mv.x) > 0.001:
+		hero_dir = 1 if mv.x > 0.0 else -1
+	var origin := _clinic_origin()
+	var nx := clampf(hero_x + mv.x, origin + 0.35,
+		origin + _clinic_w() - 0.35)
+	if not _clinic_blocked(nx - origin, hero_clinic_z):
+		hero_x = nx
+	var nz := clampf(hero_clinic_z + mv.y, 0.30, _clinic_d() - 0.35)
+	if not _clinic_blocked(hero_x - origin, nz):
+		hero_clinic_z = nz
+	hero_floor = 0.0
+
+func _enter_clinic() -> void:
+	_cancel_nav()
+	hero_level = 6
+	hero_x = CLINIC_X + 0.7
+	hero_clinic_z = 0.65
+	hero_zoff = 0.0
+	hero_floor = 0.0
+	hero_dir = 1
+	_apply_level_visibility()
+	if clinic_guests:
+		clinic_guests.populate_instant()
+	_update_doctor(0.016)
+	_update_p14_hud()
+	print("ENTER CLINIC interior")
+	_clinic_maybe_night_event()
+
+func _exit_clinic() -> void:
+	_cancel_nav()
+	hero_level = 0
+	hero_x = 1.9
+	hero_zoff = -3.6
+	hero_floor = 0.0
+	hero_dir = 1
+	nav_z = 0.0
+	nav_z_has = true
+	pending_dot = "shop_1.9"
+	_apply_level_visibility()
+	_update_p14_hud()
+	print("EXIT CLINIC to street door")
+
+func _clinic_to_basement() -> void:
+	_cancel_nav()
+	hero_level = 7
+	hero_x = CLINIC_B_X + 0.85
+	hero_clinic_z = 0.85
+	hero_floor = 0.0
+	hero_dir = 1
+	_apply_level_visibility()
+	_update_p14_hud()
+	print("ENTER CLINIC basement")
+
+func _clinic_to_surface() -> void:
+	_cancel_nav()
+	hero_level = 6
+	hero_x = CLINIC_X + 9.55
+	hero_clinic_z = 0.85
+	hero_floor = 0.0
+	hero_dir = -1
+	_apply_level_visibility()
+	_update_p14_hud()
+	print("EXIT CLINIC basement to surface")
+
+func _clinic_light(parent: Node3D, pos: Vector3, color: Color,
+		energy: float, range_m: float, kind: String) -> OmniLight3D:
+	var l := omni(parent, pos, color, energy, range_m)
+	clinic_lights.append([l, energy, kind])
+	return l
+
+func _clinic_glb(parent: Node3D, origin: float, model: String,
+		lx: float, lz: float, tint: Color) -> void:
+	var inst := _glb_instance(
+		"res://nightingale_interiors_v1/02_CLINIC/models/" + model + ".glb")
+	inst.position = Vector3(origin + lx, 0.0, -lz)
+	inst.rotation.y = PI
+	parent.add_child(inst)
+	_tune_glb(inst, L_WORLD, 0.42, 0.55, tint)
+	var meshes: Array = []
+	_collect_meshes(inst, meshes)
+	for mi in meshes:
+		(mi as MeshInstance3D).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	blob(parent, Vector3(origin + lx, 0.015, -lz + 0.08), 1.1)
+
+func _build_clinic() -> void:
+	clinic_root = Node3D.new()
+	clinic_root.name = "ClinicInterior"
+	add_child(clinic_root)
+	# 表层: 脏白瓷砖/墨绿下半墙/深灰橡胶地板, 冷青荧光+挂号暖光
+	var tile := mat_color(Color(0.58, 0.64, 0.62), 0.85)
+	var tile_cool := mat_color(Color(0.44, 0.50, 0.48), 0.9)
+	var green := mat_color(Color(0.11, 0.24, 0.20), 0.45, 0.08)
+	var green_dark := mat_color(Color(0.08, 0.16, 0.14), 0.5, 0.05)
+	var steel := mat_color(Color(0.42, 0.46, 0.48), 0.35, 0.7)
+	var ceil_m := mat_color(Color(0.34, 0.36, 0.35), 0.95)
+	var floor_m := mat_color(Color(0.16, 0.17, 0.17), 0.55, 0.05)
+	box(clinic_root, Vector3(CLINIC_X + 5.2, -0.05, -2.2),
+		Vector3(10.8, 0.1, 4.8), floor_m)
+	box(clinic_root, Vector3(CLINIC_X + 5.2, 1.55, -4.49),
+		Vector3(10.8, 3.1, 0.18), tile)
+	box(clinic_root, Vector3(CLINIC_X + 5.2, 0.45, -4.38),
+		Vector3(10.4, 0.9, 0.05), green)
+	box(clinic_root, Vector3(CLINIC_X - 0.09, 1.55, -2.2),
+		Vector3(0.18, 3.1, 4.6), tile_cool)
+	# 东端墙: 员工门洞中心z=0.85净宽0.95高2.1, 墙分三段留洞
+	box(clinic_root, Vector3(CLINIC_X + 10.49, 1.55, -0.19),
+		Vector3(0.18, 3.1, 0.38), tile_cool)
+	box(clinic_root, Vector3(CLINIC_X + 10.49, 1.55, -2.86),
+		Vector3(0.18, 3.1, 3.08), tile_cool)
+	box(clinic_root, Vector3(CLINIC_X + 10.49, 2.60, -0.85),
+		Vector3(0.18, 1.0, 0.95), tile_cool)
+	box(clinic_root, Vector3(CLINIC_X + 10.40, 0.45, -2.86),
+		Vector3(0.05, 0.9, 3.08), green)
+	# 员工门扇: 旧金属+磨砂玻璃+STAFF ONLY牌(锁闭时关, 开锁后贴墙开)
+	clinic_staff_leaf = Node3D.new()
+	clinic_staff_leaf.position = Vector3(CLINIC_X + 10.42, 0, -0.38)
+	clinic_root.add_child(clinic_staff_leaf)
+	box(clinic_staff_leaf, Vector3(0, 1.05, -0.47),
+		Vector3(0.05, 2.1, 0.94), steel)
+	var frost := StandardMaterial3D.new()
+	frost.albedo_color = Color(0.62, 0.78, 0.80, 0.12)
+	frost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	frost.roughness = 0.95  # 哑光磨砂无镜面反光(Hao 2026-12-24)
+	frost.metallic = 0.0
+	frost.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	frost.emission_enabled = true
+	frost.emission = Color(0.55, 0.75, 0.78)
+	frost.emission_energy_multiplier = 0.05
+	clinic_emissives.append([frost, 0.05, "frost"])
+	box(clinic_staff_leaf, Vector3(-0.035, 1.55, -0.47),
+		Vector3(0.02, 0.8, 0.6), frost)
+	box(clinic_staff_leaf, Vector3(-0.04, 1.02, -0.47),
+		Vector3(0.02, 0.16, 0.62), mat_color(Color(0.75, 0.72, 0.62), 0.7))
+	cyl(clinic_staff_leaf, Vector3(-0.08, 1.02, -0.82), 0.03, 0.14,
+		steel, L_WORLD, Vector3(0, 0, PI / 2))
+	# 天花后段+荧光灯管(冷白, 白天收夜晚亮)
+	box(clinic_root, Vector3(CLINIC_X + 5.2, 3.18, -3.5),
+		Vector3(10.8, 0.16, 2.0), ceil_m)
+	for lx in [1.6, 4.2, 6.8, 9.2]:
+		var tube_m := _apt_emissive(Color(0.82, 0.94, 0.96), 1.3)
+		clinic_emissives.append([tube_m, 1.3, "fluor"])
+		box(clinic_root, Vector3(CLINIC_X + lx, 3.02, -2.6),
+			Vector3(1.5, 0.05, 0.18), tube_m)
+	# 前墙剖切: 门框x0.7 + 橱窗带(磨砂, 隐私)
+	box(clinic_root, Vector3(CLINIC_X + 0.1, 1.55, 0.0),
+		Vector3(0.2, 3.1, 0.16), tile)
+	box(clinic_root, Vector3(CLINIC_X + 0.7, 2.62, 0.0),
+		Vector3(1.0, 0.96, 0.16), tile)
+	box(clinic_root, Vector3(CLINIC_X + 0.2, 1.05, 0.0),
+		Vector3(0.09, 2.1, 0.2), green_dark)
+	box(clinic_root, Vector3(CLINIC_X + 1.2, 1.05, 0.0),
+		Vector3(0.09, 2.1, 0.2), green_dark)
+	box(clinic_root, Vector3(CLINIC_X + 6.0, 0.19, 0.0),
+		Vector3(8.6, 0.38, 0.16), green)
+	box(clinic_root, Vector3(CLINIC_X + 6.0, 2.80, 0.0),
+		Vector3(8.6, 0.60, 0.16), tile)
+	# 前墙玻璃与窗框全删(Hao 2026-12-24: 只留门框, 室内干净无反光)
+	# 墙面: 眼科E字表/营业牌/付款纸(少量, 不贴满)
+	box(clinic_root, Vector3(CLINIC_X + 3.2, 2.1, -4.37),
+		Vector3(0.55, 0.8, 0.03), mat_color(Color(0.85, 0.84, 0.78), 0.8))
+	box(clinic_root, Vector3(CLINIC_X + 1.9, 2.2, -4.37),
+		Vector3(0.7, 0.45, 0.03), mat_color(Color(0.72, 0.68, 0.55), 0.8))
+	# 9件GLB layout.json原坐标
+	var items := [["reception_desk", 1.25, 2.10],
+		["waiting_bench", 3.13, 2.05], ["medicine_cabinet", 4.55, 3.87],
+		["exam_cot", 6.40, 2.20], ["privacy_screen", 6.40, 3.19],
+		["handwash_sink", 8.62, 3.87], ["medical_trolley", 8.04, 2.15],
+		["supply_shelf", 9.72, 3.87], ["medical_waste_bin", 9.78, 2.15]]
+	for it in items:
+		_clinic_glb(clinic_root, CLINIC_X, String(it[0]),
+			float(it[1]), float(it[2]), Color(0.80, 0.84, 0.82))
+	# 三灯区: 挂号暖白/候诊中性/诊疗冷白 + 窗光
+	_clinic_light(clinic_root, Vector3(CLINIC_X + 1.4, 2.5, -2.2),
+		Color(1.0, 0.82, 0.62), 1.25, 4.6, "warm")
+	_clinic_light(clinic_root, Vector3(CLINIC_X + 3.4, 2.7, -3.2),
+		Color(0.88, 0.94, 0.94), 0.75, 5.0, "fluor")
+	_clinic_light(clinic_root, Vector3(CLINIC_X + 7.0, 2.7, -3.2),
+		Color(0.82, 0.94, 0.98), 0.95, 5.2, "fluor")
+	_clinic_light(clinic_root, Vector3(CLINIC_X + 5.4, 2.0, 0.9),
+		Color(0.80, 0.88, 1.0), 1.15, 8.5, "window")
+	# 客人(候诊): 清晨排队/午间中/傍晚少/深夜无, 雨天略增
+	clinic_guests = preload("res://scripts/interior_guests.gd").new()
+	clinic_root.add_child(clinic_guests)
+	clinic_guests.setup(self, {
+		"origin_x": CLINIC_X, "door": Vector2(0.7, 0.55),
+		"corridor_z": 0.95, "lane_x": 4.55, "max_guests": 5,
+		"rain_factor": 0.15, "seed": 20261225,
+		"curve": [[0, 0], [5, 0], [7, 2], [9, 4], [12, 3],
+			[15, 3], [18, 2], [20, 1], [22, 0], [24, 0]],
+		"seats": [
+			{"pos": Vector2(2.55, 2.05), "kind": "sit", "face": 1},
+			{"pos": Vector2(3.70, 2.05), "kind": "sit", "face": -1},
+			{"pos": Vector2(2.10, 0.85), "kind": "stand", "face": -1},
+			{"pos": Vector2(5.30, 0.85), "kind": "stand", "face": 1},
+			{"pos": Vector2(7.60, 0.85), "kind": "stand", "face": -1}]})
+	# 老板占位剪影(专属帧待确认设计图后接入, 不冒充成品)
+	doctor_spr = sprite(self, _frames("amb_old"),
+		Vector3(CLINIC_X + 1.25, 0.95, -2.90), 0.045,
+		Color(0.55, 0.58, 0.56))
+	doctor_spr.flip_h = true
+	doctor_spr.visible = false
+	doctor_blob = blob(self, Vector3(CLINIC_X + 1.25, 0.02, -2.84), 0.85)
+	doctor_blob.visible = false
+	_register_char_lighting(doctor_spr, Color(0.55, 0.58, 0.56), 0.9,
+		doctor_blob)
+	_add_indoor_face_light(doctor_spr, 0.55)
+	clinic_root.visible = false
+	_build_clinic_basement()
+
+func _build_clinic_basement() -> void:
+	clinic_b_root = Node3D.new()
+	clinic_b_root.name = "ClinicBasement"
+	add_child(clinic_b_root)
+	var conc := mat_color(Color(0.40, 0.45, 0.45), 0.95)
+	var conc_dark := mat_color(Color(0.26, 0.29, 0.29), 0.9)
+	var steel := mat_color(Color(0.40, 0.44, 0.46), 0.35, 0.7)
+	var floor_m := mat_color(Color(0.13, 0.15, 0.15), 0.5, 0.05)
+	box(clinic_b_root, Vector3(CLINIC_B_X + 6.0, -0.05, -2.3),
+		Vector3(12.4, 0.1, 5.0), floor_m)
+	box(clinic_b_root, Vector3(CLINIC_B_X + 6.0, 1.45, -4.69),
+		Vector3(12.4, 2.9, 0.18), conc)
+	box(clinic_b_root, Vector3(CLINIC_B_X - 0.09, 1.45, -2.3),
+		Vector3(0.18, 2.9, 4.8), conc_dark)
+	# 东端储藏间墙+锁门(接口预留, 本轮锁闭)
+	box(clinic_b_root, Vector3(CLINIC_B_X + 11.55, 1.45, -2.3),
+		Vector3(0.16, 2.9, 4.6), conc_dark)
+	box(clinic_b_root, Vector3(CLINIC_B_X + 11.45, 1.05, -0.85),
+		Vector3(0.06, 2.1, 0.95), steel)
+	box(clinic_b_root, Vector3(CLINIC_B_X + 6.0, 2.98, -3.6),
+		Vector3(12.4, 0.16, 2.2), conc_dark)
+	# 入口下行楼梯(西端, 视觉台阶+扶手, 传送点在门前)
+	for i in 6:
+		box(clinic_b_root,
+			Vector3(CLINIC_B_X + 0.35 + i * 0.28, 0.10 + i * 0.17, -3.9),
+			Vector3(0.28, 0.08, 0.9), conc_dark)
+	cyl(clinic_b_root, Vector3(CLINIC_B_X + 1.05, 1.25, -3.42),
+		0.025, 2.0, steel, L_WORLD, Vector3(0, 0, 1.05))
+	# 设施: 复用诊所GLB(观察病床/冷藏药柜/货架) + 工作台/档案柜程序化
+	# (地下专属模型缺口见docs/13清单, 不冒充最终美术)
+	_clinic_glb(clinic_b_root, CLINIC_B_X, "exam_cot", 3.20, 2.20,
+		Color(0.72, 0.78, 0.78))
+	_clinic_glb(clinic_b_root, CLINIC_B_X, "medicine_cabinet", 5.40, 3.90,
+		Color(0.70, 0.80, 0.82))
+	_clinic_glb(clinic_b_root, CLINIC_B_X, "supply_shelf", 10.60, 3.90,
+		Color(0.66, 0.70, 0.68))
+	_clinic_glb(clinic_b_root, CLINIC_B_X, "medical_trolley", 4.35, 2.15,
+		Color(0.72, 0.76, 0.74))
+	# 档案柜(7.2,3.9)与义肢工作台(9.0,2.2): 钢柜+台面+义肢件剪影
+	box(clinic_b_root, Vector3(CLINIC_B_X + 7.2, 0.95, -3.90),
+		Vector3(1.6, 1.9, 0.55), steel)
+	for i in 4:
+		box(clinic_b_root, Vector3(CLINIC_B_X + 7.2, 0.35 + i * 0.45, -3.61),
+			Vector3(1.45, 0.03, 0.03), conc_dark)
+	box(clinic_b_root, Vector3(CLINIC_B_X + 9.0, 0.45, -2.20),
+		Vector3(1.8, 0.9, 0.8), conc_dark)
+	box(clinic_b_root, Vector3(CLINIC_B_X + 9.0, 0.94, -2.20),
+		Vector3(1.9, 0.08, 0.9), steel)
+	cyl(clinic_b_root, Vector3(CLINIC_B_X + 8.7, 1.06, -2.20),
+		0.055, 0.65, steel, L_WORLD, Vector3(0, 0, PI / 2))
+	cyl(clinic_b_root, Vector3(CLINIC_B_X + 9.35, 1.04, -2.20),
+		0.04, 0.5, mat_color(Color(0.25, 0.30, 0.34), 0.4, 0.6),
+		L_WORLD, Vector3(PI / 2, 0, 0))
+	# 冷白低照度: 两盏荧光+冷藏柜青光, 与表层反差
+	for lx in [3.4, 8.6]:
+		var tube_m := _apt_emissive(Color(0.80, 0.94, 0.97), 1.1)
+		clinic_emissives.append([tube_m, 1.1, "fluor_b"])
+		box(clinic_b_root, Vector3(CLINIC_B_X + lx, 2.82, -2.6),
+			Vector3(1.5, 0.05, 0.18), tube_m)
+	_clinic_light(clinic_b_root, Vector3(CLINIC_B_X + 3.4, 2.5, -3.0),
+		Color(0.80, 0.93, 0.97), 1.35, 5.5, "fluor_b")
+	_clinic_light(clinic_b_root, Vector3(CLINIC_B_X + 8.6, 2.5, -3.0),
+		Color(0.80, 0.93, 0.97), 1.25, 5.5, "fluor_b")
+	_clinic_light(clinic_b_root, Vector3(CLINIC_B_X + 6.0, 1.8, 0.8),
+		Color(0.62, 0.74, 0.80), 0.5, 7.0, "fluor_b")
+	_clinic_light(clinic_b_root, Vector3(CLINIC_B_X + 5.4, 1.4, -3.3),
+		Color(0.45, 0.85, 0.90), 0.55, 2.6, "fluor_b")
+	clinic_b_root.visible = false
+
+func _update_doctor(dt: float) -> void:
+	if not doctor_spr:
+		return
+	var show := hero_level == 6 and story_dead
+	doctor_spr.visible = show
+	doctor_blob.visible = show
+	if not show:
+		return
+	# 日常站位: 挂号台后; 诊疗时走至诊疗床头(不瞬移)
+	var tx := CLINIC_X + (5.55 if clinic_treating else 1.25)
+	var tz := -1.95 if clinic_treating else -2.90
+	var cur := Vector2(doctor_spr.position.x, doctor_spr.position.z)
+	var tgt := Vector2(tx, tz)
+	var d := tgt - cur
+	if d.length() > 0.05:
+		var step := minf(d.length(), dt * 0.8)
+		cur += d.normalized() * step
+		doctor_phase += step / 0.40
+		doctor_spr.flip_h = d.x < 0.0
+		_anim_smooth(doctor_spr, doctor_phase)
+	else:
+		doctor_spr.flip_h = hero_x < doctor_spr.position.x
+		_anim_smooth(doctor_spr, doctor_phase)
+	doctor_spr.position = Vector3(cur.x, 0.95, cur.y)
+	doctor_blob.position = Vector3(cur.x, 0.02, cur.y + 0.06)
+
+func _clinic_fact_count() -> int:
+	return clinic_facts.size()
+
+func _clinic_maybe_night_event() -> void:
+	if clinic_quest_stage != 3 or clinic_night_done or not story_dead:
+		return
+	var hour := (p14_clock / 60) % 24
+	if hour >= 23 or hour < 5:
+		_clinic_night_event()
+
+func _clinic_night_event() -> void:
+	_p14_say([["讨要病人的人", "沈医生。陈国强的家属托我带句话——"
+		+ "人借了死人的名字活着，补助却进了死人户头。"],
+		["沈医生", "……Hao，这事与你无关。你先走。"],
+		["讨要病人的人", "无关？他查了三天了。今晚要么交人，"
+		+ "要么把账算清。"]], "clinic_night")
+
+func _clinic_settle_quest(how: String) -> void:
+	if clinic_night_done:
+		return
+	clinic_night_done = true
+	clinic_quest_stage = 5
+	match how:
+		"talk":
+			clinic_doctor_rel += 1
+			_p14_say([["Hao", "人还活着，补助的账我陪你们去对。"
+				+ "今晚在这里动手，谁都拿不到钱。"],
+				["讨要病人的人", "……三天。补助退回来，这事就翻篇。"],
+				["沈医生", "谢了。这条街欠你的人情，我记在账本最后页。"]])
+		"leave":
+			clinic_doctor_rel -= 1
+			_p14_say([["Hao", "（我转身出了诊所。身后玻璃门落锁，"
+				+ "争吵声被雨声盖住。）"],
+				["Hao", "第二天候诊椅空了一个位置。没人提昨晚。"]])
+		"fight_win":
+			clinic_doctor_rel += 2
+			_p14_say([["沈医生", "下手真狠……行，病人我连夜转走，"
+				+ "补助的账我自己去填。"],
+				["沈医生", "地下那扇门，以后你随时能进。"]])
+			clinic_staff_door_open = true
+		"fight_lose":
+			_p14_say([["Hao", "醒来时躺在候诊椅上，沈医生在给我缝针。"],
+				["沈医生", "人被带走了。账也清了——用最难看的方式。"]])
+	_p14_save()
+	_update_p14_hud()
+
+func _clinic_action(action: String) -> void:
+	if not story_dead:
+		return
+	match action:
+		"clinic_exit":
+			_exit_clinic()
+		"clinic_staff":
+			if clinic_staff_door_open:
+				_clinic_to_basement()
+			else:
+				_p14_say([["Hao", "员工门锁着。磨砂玻璃后是下行楼梯，"
+					+ "冷气从门缝里渗出来。STAFF ONLY。"]])
+		"clinic_b_exit":
+			_clinic_to_surface()
+		"clinic_b_storage":
+			_p14_say([["Hao", "储藏间锁着。门缝里有冷藏柜的嗡鸣，"
+				+ "还有消毒水压不住的铁锈味。"]])
+		"clinic_c01":
+			_clinic_doctor_talk()
+		"clinic_c02":
+			if clinic_quest_stage == 0:
+				clinic_quest_stage = 1
+				clinic_facts["letter"] = true
+				_p14_say([["候诊的阿婆", "国强啊，你慢点……护士叫陈国强，"
+					+ "我替他应一声，他耳背。"],
+					["Hao", "（椅子下掉着一封补助复核信，收件人陈国强，"
+					+ "三年前就该注销的户头。阿婆把信塞回了包里。）"]])
+				_p14_save()
+			else:
+				_start_action("search", 2.0, func() -> void:
+					p14_clock += 15
+					_p14_say([["Hao", "候诊椅上坐了一会儿。荧光灯嗡嗡响，"
+						+ "消毒水味里混着雨天的潮气。"]])
+					_update_p14_hud())
+		"clinic_c03":
+			if clinic_quest_stage >= 1 and not clinic_facts.has("rx"):
+				clinic_facts["rx"] = true
+				if clinic_quest_stage < 2:
+					clinic_quest_stage = 2
+				_p14_say([["Hao", "药柜玻璃上贴着处方单：陈国强，"
+					+ "胰岛素，每周三支。笔迹是沈医生的，"
+					+ "日期从三年前排到上周。"]])
+				_p14_save()
+			else:
+				_open_shop("1.9")
+		"clinic_c04":
+			_clinic_treat()
+		"clinic_c06":
+			_start_action("search", 1.5, func() -> void:
+				_p14_say([["Hao", "洗了手。凉水冲掉街上的灰，"
+					+ "也冲不掉今晚的事。"]]))
+		"clinic_c07":
+			_p14_say([["Hao", "医疗推车，器械排得整齐。沈医生不许外人碰——"
+				+ "这条规矩他守得比执照还严。"]])
+		"clinic_b_bed":
+			_p14_say([["Hao", "观察病床，被单洗得发硬。床头卡片没有名字，"
+				+ "只有编号和日期。"]])
+		"clinic_b_fridge":
+			_p14_say([["Hao", "冷藏柜里整排药剂和血袋，标签朝里。"
+				+ "温度计停在四度，嗡鸣很稳。"]])
+		"clinic_b_archive":
+			if clinic_quest_stage >= 1 and not clinic_facts.has("archive"):
+				clinic_facts["archive"] = true
+				if clinic_quest_stage < 2:
+					clinic_quest_stage = 2
+				_p14_say([["Hao", "档案柜最下层：陈国强，死亡证明复印件，"
+					+ "和一本补助代领记录。旁边还有义体进货单——"
+					+ "没有批号，只有现金数。"]])
+				_p14_save()
+			else:
+				_p14_say([["Hao", "档案柜锁着抽屉，标签全是编号。"]])
+		"clinic_b_workbench":
+			clinic_prosthetic_hook = true
+			_p14_say([["Hao", "义肢工作台。拆开的机械手摊在台面上，"
+				+ "指节里的线缆细得像血管。"],
+				["沈医生", "（楼上传来他的声音）别碰那个。"
+				+ "真到了要用的时候，我亲自给你装。"]])
+			_p14_save()
+
+func _clinic_doctor_talk() -> void:
+	hero_dir = 1
+	if clinic_quest_stage == 3:
+		var hour := (p14_clock / 60) % 24
+		if hour >= 23 or hour < 5:
+			_clinic_night_event()
+			return
+	if clinic_quest_stage == 2 and _clinic_fact_count() >= 2:
+		_p14_say([["Hao", "沈医生。陈国强三年前就死了，"
+			+ "胰岛素却开到上周。补助还在领。"],
+			["沈医生", "……你查得挺细。阿婆没医保，用她老伴的名字，"
+			+ "能活。她死了，补助停，家属那边我每月补一半。"],
+			["沈医生", "这事捅出去，她先死，家属也拿不回全款。"
+			+ "你想怎么算，Hao？"]], "clinic_confront")
+		return
+	if clinic_quest_stage == 1 and not clinic_staff_door_open:
+		_p14_say([["沈医生", "肩膀的伤自己包的？手法不错，就是线头留太长。"],
+			["沈医生", "帮我个忙，药箱搬去地下。门我给你开——"
+			+ "这条街上，我只让三个人下去过。"]], "clinic_help")
+		return
+	if clinic_quest_stage == 0:
+		clinic_quest_stage = 1
+		_p14_save()
+	_p14_say([["沈医生", "挂号台这边。诊疗、买药，或者坐下说说"
+		+ "你又惹上什么了。"]], "clinic_menu")
+
+func _clinic_treat() -> void:
+	if p14_hp >= 99.0 and p14_bandaged:
+		_p14_say([["沈医生", "没伤别占床。出去淋雨都比躺这强。"]])
+		return
+	var cost := 35
+	if p14_money < cost:
+		_p14_say([["沈医生", "诊疗费三十五。没钱就先欠着？"
+			+ "我这儿欠账的人已经排到地下了。"]])
+		return
+	p14_money -= cost
+	clinic_treating = true
+	_start_action("search", 3.0, func() -> void:
+		clinic_treating = false
+		p14_hp = minf(p14_hp + 45.0, 100.0)
+		p14_bandaged = true
+		hero_wounded = false
+		p14_clock += 40
+		clinic_doctor_rel += 1
+		_p14_say([["沈医生", "缝好了。肋骨是挫伤，养着。"
+			+ "下次中枪记得先来我这，别自己逞强。"]])
+		_update_p14_hud()
+		_p14_save())
+
+func _run_clinictest() -> void:
+	if clinictest_done:
+		return
+	clinictest_done = true
+	var fails := 0
+	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	_p14_setup_free()
+	clinic_quest_stage = 0; clinic_facts = {}; clinic_choice = ""
+	clinic_doctor_rel = 0; clinic_staff_door_open = false
+	clinic_night_done = false; clinic_reward_done = false
+	clinic_prosthetic_hook = false; clinic_treating = false
+	p14_money = 200
+	p14_clock = 10 * 60
+	hero_level = 0; hero_x = -2.0; hero_zoff = 0.0
+	_apply_level_visibility()
+	# 街道两段式进诊所(入口x=1.9不变)
+	_click_dot("shop_1.9"); _nav_until_done()
+	if hero_level != 0 or armed_dot != "shop_1.9":
+		fails += 1; print("FAIL clinic door stand level=", hero_level)
+	_click_dot("shop_1.9"); _nav_until_done()
+	if hero_level != 6 or absf(hero_x - (CLINIC_X + 0.7)) > 0.15:
+		fails += 1; print("FAIL clinic enter level=", hero_level, " x=", hero_x)
+	if not clinic_root.visible or not doctor_spr.visible:
+		fails += 1; print("FAIL clinic visible/doctor")
+	# 员工门初始锁闭
+	_click_dot("clinic_staff"); _nav_until_done()
+	if Vector2(hero_x, hero_clinic_z).distance_to(
+			Vector2(CLINIC_X + 9.55, 0.85)) > 0.2:
+		fails += 1; print("FAIL clinic staff stand x=", hero_x,
+			" z=", hero_clinic_z)
+	_click_dot("clinic_staff"); _p14_finish_dialogue()
+	if hero_level != 6 or clinic_staff_door_open:
+		fails += 1; print("FAIL clinic staff locked")
+	# 支线: 候诊听闻 -> 医生开门 -> 地下档案 -> 药柜处方 -> 对质勒索
+	_click_dot("clinic_c02"); _nav_until_done()
+	_click_dot("clinic_c02"); _p14_finish_dialogue()
+	if clinic_quest_stage != 1 or not clinic_facts.has("letter"):
+		fails += 1; print("FAIL clinic quest stage1")
+	_click_dot("clinic_c01"); _nav_until_done()
+	_click_dot("clinic_c01"); _p14_finish_dialogue()
+	if pending_choice != "clinic_help":
+		fails += 1; print("FAIL clinic help choice ", pending_choice)
+	_choice_picked("clinic_help_yes"); _p14_finish_dialogue()
+	if not clinic_staff_door_open:
+		fails += 1; print("FAIL clinic door opened by doctor")
+	_click_dot("clinic_staff"); _nav_until_done()
+	_click_dot("clinic_staff")
+	if hero_level != 7:
+		fails += 1; print("FAIL clinic basement level=", hero_level)
+	_click_dot("clinic_b_archive"); _nav_until_done()
+	_click_dot("clinic_b_archive"); _p14_finish_dialogue()
+	if not clinic_facts.has("archive"):
+		fails += 1; print("FAIL clinic archive fact")
+	_click_dot("clinic_b_workbench"); _nav_until_done()
+	_click_dot("clinic_b_workbench"); _p14_finish_dialogue()
+	if not clinic_prosthetic_hook:
+		fails += 1; print("FAIL clinic prosthetic hook x=", hero_x, " z=", hero_clinic_z, " armed=", armed_dot, " nav=", nav_has, " path=", clinic_path.size())
+	_click_dot("clinic_b_storage"); _nav_until_done()
+	_click_dot("clinic_b_storage"); _p14_finish_dialogue()
+	if hero_level != 7:
+		fails += 1; print("FAIL clinic storage locked")
+	_click_dot("clinic_b_exit"); _nav_until_done()
+	_click_dot("clinic_b_exit")
+	if hero_level != 6:
+		fails += 1; print("FAIL clinic back surface level=", hero_level)
+	_click_dot("clinic_c03"); _nav_until_done()
+	_click_dot("clinic_c03"); _p14_finish_dialogue()
+	if not clinic_facts.has("rx") or clinic_quest_stage != 2:
+		fails += 1; print("FAIL clinic rx fact stage=", clinic_quest_stage)
+	var money0 := p14_money
+	_click_dot("clinic_c01"); _nav_until_done()
+	_click_dot("clinic_c01"); _p14_finish_dialogue()
+	if pending_choice != "clinic_confront":
+		fails += 1; print("FAIL clinic confront ", pending_choice)
+	_choice_picked("clinic_extort"); _p14_finish_dialogue()
+	if clinic_quest_stage != 3 or p14_money <= money0 \
+			or clinic_choice != "extort":
+		fails += 1; print("FAIL clinic extort money=", p14_money)
+	# 深夜讨病人: 交谈解决, 防重复
+	p14_clock = 23 * 60 + 30
+	_clinic_maybe_night_event(); _p14_finish_dialogue()
+	if pending_choice != "clinic_night":
+		fails += 1; print("FAIL clinic night ", pending_choice)
+	_choice_picked("clinic_night_talk"); _p14_finish_dialogue()
+	if clinic_quest_stage != 5 or not clinic_night_done:
+		fails += 1; print("FAIL clinic settle")
+	var money1 := p14_money
+	_clinic_settle_quest("talk"); _p14_finish_dialogue()
+	if p14_money != money1:
+		fails += 1; print("FAIL clinic repeat reward")
+	# 诊疗扣款回血 + 交易买绷带
+	p14_hp = 50.0; p14_bandaged = false; hero_wounded = true
+	_click_dot("clinic_c04"); _nav_until_done()
+	var money2 := p14_money
+	_click_dot("clinic_c04"); _p14_act_until_done(); _p14_finish_dialogue()
+	if p14_money != money2 - 35 or p14_hp <= 50.0:
+		fails += 1; print("FAIL clinic treat money=", p14_money,
+			" hp=", p14_hp)
+	_click_dot("clinic_c01"); _nav_until_done()
+	_click_dot("clinic_c01"); _p14_finish_dialogue()
+	_choice_picked("clinic_buy"); _p14_finish_dialogue()
+	if not shop_panel.visible:
+		fails += 1; print("FAIL clinic shop open")
+	var money3 := p14_money
+	_buy("bandage", _shop_price(8))
+	shop_panel.visible = false
+	if p14_money != money3 - _shop_price(8):
+		fails += 1; print("FAIL clinic buy bandage")
+	# 存档在诊所 -> 读档位置/支线/门锁一致
+	_p14_save()
+	hero_level = 0; hero_x = 0.0
+	if not _p14_load():
+		fails += 1; print("FAIL clinic load")
+	_p14_finish_dialogue()
+	if hero_level != 6 or clinic_quest_stage != 5 \
+			or not clinic_staff_door_open or clinic_choice != "extort":
+		fails += 1; print("FAIL clinic load state level=", hero_level,
+			" stage=", clinic_quest_stage)
+	# 出门回街道
+	_click_dot("clinic_exit"); _nav_until_done()
+	_click_dot("clinic_exit"); _nav_until_done()
+	if hero_level != 0 or absf(hero_x - 1.9) > 0.1:
+		fails += 1; print("FAIL clinic exit level=", hero_level, " x=", hero_x)
+	print("CLINICTEST ", "PASS enter-stafflock-quest-basement-confront-"
+		+ "night-treat-trade-save-exit" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+func _run_clinicdemo(delta: float) -> void:
+	clinicdemo_t += delta
+	var t := clinicdemo_t
+	if clinicdemo_stage == 0:
+		DirAccess.remove_absolute("user://nightingale_p14.cfg")
+		_p14_setup_free()
+		p14_money = 120
+		p14_clock = 21 * 60 + 20
+		hero_level = 0; hero_x = -3.5; hero_zoff = 0.0
+		clinic_staff_door_open = true
+		_apply_level_visibility()
+		_update_p14_hud()
+		clinicdemo_stage = 1
+	elif clinicdemo_stage == 1 and t > 0.4:
+		_click_dot("shop_1.9")
+		clinicdemo_stage = 2
+	elif clinicdemo_stage == 2 and not nav_has and armed_dot == "shop_1.9":
+		_click_dot("shop_1.9")
+		clinicdemo_stage = 3
+	elif clinicdemo_stage == 3 and hero_level == 6 and t > 5.0:
+		_click_dot("clinic_c02")
+		clinicdemo_stage = 4
+	elif clinicdemo_stage == 4 and not nav_has and armed_dot == "clinic_c02":
+		_click_dot("clinic_staff")
+		clinicdemo_stage = 5
+	elif clinicdemo_stage == 5 and not nav_has and armed_dot == "clinic_staff":
+		_click_dot("clinic_staff")
+		clinicdemo_stage = 6
+	elif clinicdemo_stage == 6 and hero_level == 7 and t > 12.0:
+		_click_dot("clinic_b_workbench")
+		clinicdemo_stage = 7
+	elif clinicdemo_stage == 7 and not nav_has \
+			and armed_dot == "clinic_b_workbench":
+		_click_dot("clinic_b_exit")
+		clinicdemo_stage = 8
+	elif clinicdemo_stage == 8 and not nav_has and armed_dot == "clinic_b_exit":
+		_click_dot("clinic_b_exit")
+		clinicdemo_stage = 9
+	elif clinicdemo_stage == 9 and hero_level == 6 and t > 19.0:
+		_click_dot("clinic_exit")
+		clinicdemo_stage = 10
+	elif clinicdemo_stage == 10 and not nav_has and armed_dot == "clinic_exit":
+		_click_dot("clinic_exit")
+		clinicdemo_stage = 11
+	elif clinicdemo_stage == 11 and hero_level == 0 and t > 23.0:
+		print("CLINICDEMO DONE level=", hero_level, " x=", hero_x)
+		get_tree().quit()
+		return
+	_nav_step(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t)
+	if int(t * 10.0) != int((t - delta) * 10.0) and t > 0.5:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/clinicframe_%03d.png" % int(t * 10.0))
