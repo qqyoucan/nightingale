@@ -93,11 +93,11 @@ func _spawn(seat_i: int, instant: bool) -> void:
 	var door: Vector2 = cfg["door"]
 	var start := Vector2(seat["pos"]) if instant else door
 	var spr: Sprite3D = host.sprite(self, host._frames(kind),
-		Vector3(origin + start.x, 0.84, -start.y), 0.040 * h_scale, base)
+		Vector3(origin + start.x, 0.95, -start.y), 0.045 * h_scale, base)  # 与主角等高(主角室内约1.75m)
 	spr.scale.x = w_scale
 	spr.flip_h = int(seat.get("face", 1)) < 0
 	var bl: MeshInstance3D = host.blob(self,
-		Vector3(origin + start.x, 0.02, -start.y + 0.05), 0.72)
+		Vector3(origin + start.x, 0.02, -start.y + 0.05), 0.85)
 	host._register_char_lighting(spr, base, 0.55, bl)  # 单边轮廓光同主角类型, 强度收
 	var g := {"spr": spr, "blob": bl, "kind": kind, "seat": seat_i,
 		"state": "seated" if instant else "entering",
@@ -139,7 +139,7 @@ func _apply_pose(g: Dictionary, t: float) -> void:
 	var bob := sin(t * 1.7 + float(g["phase"])) * 0.008
 	if g["state"] == "seated" and kind in ["sit", "stool"]:
 		# 坐姿: 压低身高坐上椅/凳, 腿部由桌/柜台遮挡, 小动作倾身
-		spr.scale.y = 0.68 if kind == "sit" else 0.78
+		spr.scale.y = 0.82 if kind == "sit" else 0.90  # 坐姿按座高: 头高约1.35/1.5m, 不再小一截
 		spr.texture = host.load_tex(String(g["kind"]) + "-0")  # 坐姿定格, 不露跨步帧
 		var lean := 0.0
 		match String(g["act"]):
@@ -150,12 +150,12 @@ func _apply_pose(g: Dictionary, t: float) -> void:
 			"talk":
 				lean = sin(t * 1.9 + float(g["phase"])) * 0.045
 		spr.rotation.z = lean * (1.0 if spr.flip_h else -1.0)
-		spr.position.y = (0.57 if kind == "sit" else 0.66) * float(g["h"]) + bob
+		spr.position.y = (0.72 if kind == "sit" else 0.82) * float(g["h"]) + bob
 	else:
 		spr.scale.y = 1.0
 		spr.rotation.z = sin(t * 0.9 + float(g["phase"])) * 0.015 \
 			if g["state"] == "seated" else 0.0
-		spr.position.y = 0.84 * float(g["h"]) + bob
+		spr.position.y = 0.95 * float(g["h"]) + bob
 	g["blob"].position = Vector3(spr.position.x, 0.02, spr.position.z + 0.05)
 
 func update_guests(dt: float, t: float, hero_local: Vector2, hero_here: bool) -> void:

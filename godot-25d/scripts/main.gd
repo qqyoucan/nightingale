@@ -175,6 +175,9 @@ var p14_rested := false
 var p14_called := false
 var p14_met_may := false
 var p14_attitude := 0  # 阿May态度：选择影响信息与价格
+var p14_weapon_tier := 0  # 武器三档: 0廉价直刀 1像样太刀 2公司制式刃 (docs/12 成长曲线)
+var p14_armor_tier := 0  # 防具三档: 0无 1防刺夹克 2公司防暴甲
+var p14_jobs_done := {}  # 打工/跑腿每日各一次: key=job_id@天数
 var p14_purchases := 0
 var p14_bought := {}
 var p14_inquired := {}
@@ -348,6 +351,9 @@ var bar_guests: Node3D  # 公共室内客人通用系统(interior_guests.gd), BA
 var bartest := false
 var lifedemo := false
 var bardemo := false
+var npcdemo := false
+var npcdemo_t := 0.0
+var npcdemo_stage := 0
 var bardemo_t := 0.0
 var bardemo_stage := 0
 var bt_arena_x := 18.6  # 当前战斗原点(街道18.6 / 办公楼内原地)
@@ -438,6 +444,10 @@ var armed_dot := ""
 var pending_apt := -1
 var armed_apt := -1
 var click_dots: Array = []  # {id,level,pos,stand,face,action,arg,node,mat}
+var npc_dot_nodes: Array = []  # NPC互动白点池 {node,mat,info} 动态跟随NPC
+var stall_clerks: Array = []  # {spr,stall_x}
+var pending_npc: Dictionary = {}
+var npc_line_i := 0
 var click_marker: MeshInstance3D
 var click_marker_t := 0.0
 var stairdemo := false
@@ -682,6 +692,7 @@ func _ready() -> void:
 	bartest = "--bartest" in args
 	lifedemo = "--lifedemo" in args
 	bardemo = "--bardemo" in args
+	npcdemo = "--npcdemo" in args
 	battlevisualdemo = "--battlevisualdemo" in args
 	p3demo = "--p3demo" in args
 	interactdemo = "--interactdemo" in args
@@ -1265,6 +1276,7 @@ func _stall(cx: float, cz: float, canopy_tex: String, sign_tex: String,
 		0.046, Color(0.88, 0.81, 0.75))
 	clerk.texture = load_tex(clerk_frames[1])
 	_register_char_lighting(clerk, Color(0.88, 0.81, 0.75), 0.9)  # 店员同主角光影
+	stall_clerks.append({"spr": clerk, "stall_x": cx})
 
 func _steam(parent: Node, pos: Vector3) -> void:
 	var p := GPUParticles3D.new()
@@ -2325,8 +2337,8 @@ func _build_cameras_and_viewports() -> void:
 	choice_panel.visible = false
 	layer.add_child(choice_panel)
 	shop_panel = PanelContainer.new()
-	shop_panel.position = Vector2(VIEW.x / 2.0 - 170, 58)
-	shop_panel.size = Vector2(340, 218)
+	shop_panel.position = Vector2(VIEW.x / 2.0 - 170, 30)
+	shop_panel.size = Vector2(340, 300)  # 装备三档+打工行
 	shop_panel.z_index = 130
 	shop_panel.add_theme_stylebox_override("panel", panel_style)
 	shop_box = VBoxContainer.new()
@@ -2995,6 +3007,7 @@ func _set_state(t: float) -> void:
 			dot_ok = false
 		(cd["node"] as MeshInstance3D).visible = not pano and dot_ok \
 			and int(cd["level"]) == hero_level and fade_c > 0.02
+	_update_npc_dots(t)
 	var nearest_clue := 999.0
 	var nearest_dir := 0
 	for pd in p13_dots:
@@ -3197,6 +3210,8 @@ func _process(delta: float) -> void:
 		_run_battlevisualdemo(delta)
 	elif bartest:
 		_run_bartest()
+	elif npcdemo:
+		_run_npcdemo(delta)
 	elif bardemo:
 		_run_bardemo(delta)
 	elif officetest:
@@ -6559,6 +6574,19 @@ func _build_click_dots() -> void:
 		"bar_b04", 0.0, -1, 1.22)
 	_add_dot("bar_b05", 5, Vector3(BAR_X + 8.48, 1.55, -1.80), BAR_X + 8.48,
 		"bar_b05", 0.0, -1, 1.22)
+	# NPC互动白点池(Hao 2026-12-24): 动态跟随客人/路人/店员, 靠近显示
+	for i in 24:
+		var nm := _dot_mat()
+		var nmi := MeshInstance3D.new()
+		var nsm := SphereMesh.new()
+		nsm.radius = 0.10
+		nsm.height = 0.20
+		nsm.material = nm
+		nmi.mesh = nsm
+		nmi.layers = L_WORLD
+		nmi.visible = false
+		add_child(nmi)
+		npc_dot_nodes.append({"node": nmi, "mat": nm, "info": {}})
 	# 点击反馈小标记（白色小环，落点闪现后淡出）
 	var mm := _dot_mat()
 	mm.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
@@ -6626,6 +6654,7 @@ func _nav_to(x: float, face := 0) -> void:
 		nav_z_has = true
 
 func _click_ground_bar(x: float, lz: float) -> void:
+	pending_npc = {}
 	pending_dot = ""
 	armed_dot = ""
 	nav_tz = clampf(lz, 0.30, 3.20)
@@ -6634,6 +6663,7 @@ func _click_ground_bar(x: float, lz: float) -> void:
 
 func _click_ground_x(x: float) -> void:
 	woman_armed = false
+	pending_npc = {}
 	pending_dot = ""
 	armed_dot = ""
 	pending_apt = -1
@@ -6828,6 +6858,164 @@ func _nav_step(delta: float) -> void:
 		nav_block_t = 0.0
 	nav_prev_x = hero_x
 
+
+# ---- NPC互动点(Hao 2026-12-24): 靠近显白点, 点击走近对话; 战斗隐藏,
+# 剧情/场景白点优先(点击判定先查click_dots), 不挡路 ----
+func _npc_candidates() -> Array:
+	var out: Array = []
+	if battle_active or opening or exam_active or act_kind != "":
+		return out
+	if hero_level == 5 and bar_guests:
+		for g in bar_guests.guests:
+			var spr: Sprite3D = g["spr"]
+			if not spr.visible:
+				continue
+			var lz := -spr.position.z
+			out.append({"spr": spr, "kind": "guest", "ref": g,
+				"stand_x": spr.position.x,
+				"stand_z": clampf(lz - 0.85, 0.65, 3.10)})
+		if may_spr and may_spr.visible:
+			out.append({"spr": may_spr, "kind": "may", "ref": {},
+				"stand_x": may_spr.position.x - 0.85,
+				"stand_z": clampf(-may_spr.position.z - 0.6, 0.65, 3.10)})
+	elif hero_level == 0:
+		for a in life_agents:
+			var spr2: Sprite3D = a["spr"]
+			if spr2.visible:
+				out.append({"spr": spr2, "kind": "street", "ref": a,
+					"stand_x": spr2.position.x + (0.85 if hero_x <= spr2.position.x else -0.85),
+					"stand_z": -1.0})
+		for n in npcs:
+			var spr3: Sprite3D = n["spr"]
+			if spr3.visible:
+				out.append({"spr": spr3, "kind": "street", "ref": n,
+					"stand_x": spr3.position.x + (0.85 if hero_x <= spr3.position.x else -0.85),
+					"stand_z": -1.0})
+		for a2 in ambient:
+			if String(a2["kind"]) in ["amb_woman", "amb_pusher"]:
+				var spr4: Sprite3D = a2["spr"]
+				if spr4.visible:
+					out.append({"spr": spr4, "kind": "street", "ref": a2,
+						"stand_x": spr4.position.x + (0.85 if hero_x <= spr4.position.x else -0.85),
+						"stand_z": -1.0})
+		for c in stall_clerks:
+			var spr5: Sprite3D = c["spr"]
+			out.append({"spr": spr5, "kind": "clerk", "ref": c,
+				"stand_x": float(c["stall_x"]), "stand_z": -1.0})
+	return out
+
+func _update_npc_dots(t: float) -> void:
+	var cands := _npc_candidates()
+	# 按距主角排序, 只显近处(不刷屏), 池外隐藏
+	cands.sort_custom(func(a, b):
+		return absf((a["spr"] as Sprite3D).position.x - hero_x) \
+			< absf((b["spr"] as Sprite3D).position.x - hero_x))
+	for i in npc_dot_nodes.size():
+		var slot: Dictionary = npc_dot_nodes[i]
+		var node := slot["node"] as MeshInstance3D
+		if i >= cands.size():
+			node.visible = false
+			slot["info"] = {}
+			continue
+		var info: Dictionary = cands[i]
+		var spr: Sprite3D = info["spr"]
+		var dist := absf(spr.position.x - hero_x)
+		if hero_level == 5:
+			dist = Vector2(hero_x, hero_bar_z).distance_to(
+				Vector2(spr.position.x, -spr.position.z))
+		var fade := _dot_fade(dist, not pending_npc.is_empty()
+			and pending_npc.get("spr") == spr)
+		node.visible = fade > 0.02 and not pano
+		node.position = spr.position + Vector3(0, 1.02, 0.06)
+		(slot["mat"] as StandardMaterial3D).albedo_color.a = \
+			(0.72 + 0.28 * sin(t * 2.6 + float(i) * 0.7)) * fade
+		slot["info"] = info
+	# 待对话NPC: 跟随站位走近, 到位自动对话
+	if not pending_npc.is_empty():
+		var pspr = pending_npc.get("spr")
+		if not is_instance_valid(pspr) or not (pspr as Sprite3D).visible \
+				or battle_active:
+			pending_npc = {}
+		else:
+			var sx := float(pending_npc["stand_x"])
+			if String(pending_npc["kind"]) == "street":
+				sx = (pspr as Sprite3D).position.x \
+					+ (0.85 if hero_x <= (pspr as Sprite3D).position.x else -0.85)
+				pending_npc["stand_x"] = sx
+			var arrived := absf(hero_x - sx) < 0.35 and not nav_has
+			if hero_level == 5:
+				arrived = Vector2(hero_x, hero_bar_z).distance_to(Vector2(sx,
+					float(pending_npc["stand_z"]))) < 0.45 and not nav_has
+			if arrived:
+				var info2 := pending_npc
+				pending_npc = {}
+				_npc_talk(info2)
+			elif not nav_has:
+				if hero_level == 5:
+					nav_tz = float(pending_npc["stand_z"])
+				_nav_to(sx, 1 if sx > hero_x else -1)
+
+func _click_npc_dot(screen_pos: Vector2) -> bool:
+	var best: Dictionary = {}
+	var best_d := 64.0
+	for slot in npc_dot_nodes:
+		var node := slot["node"] as MeshInstance3D
+		if not node.visible or (slot["info"] as Dictionary).is_empty():
+			continue
+		var dd := cam.unproject_position(node.position).distance_to(screen_pos)
+		if dd < best_d:
+			best_d = dd
+			best = slot["info"]
+	if best.is_empty():
+		return false
+	pending_dot = ""
+	armed_dot = ""
+	pending_npc = best
+	if hero_level == 5:
+		nav_tz = float(best["stand_z"])
+	_nav_to(float(best["stand_x"]),
+		1 if float(best["stand_x"]) > hero_x else -1)
+	_show_marker(Vector3(float(best["stand_x"]), hero_floor,
+		-float(best["stand_z"]) if hero_level == 5 else _hero_z()))
+	return true
+
+func _npc_talk(info: Dictionary) -> void:
+	var spr: Sprite3D = info["spr"]
+	hero_dir = 1 if spr.position.x > hero_x else -1
+	spr.flip_h = hero_x < spr.position.x
+	npc_line_i += 1
+	match String(info["kind"]):
+		"guest":
+			var g: Dictionary = info["ref"]
+			if not g.is_empty():
+				g["act"] = "talk"
+			var lines := [
+				"这雨下得没完。公司的人今晚又在东街口查证件，少往那边走。",
+				"阿May的咖啡还是全街最稳的。坐吧，外面冷。",
+				"听说办公楼那边夜里有灯。谁敢去看？反正不是我。",
+				"你脸色不好。吃点东西再走，命比面子重要。"]
+			_p14_say([["客人", lines[npc_line_i % lines.size()]]])
+		"street":
+			var lines2 := [
+				"打听消息？东街口今晚有公司的人，别凑热闹。",
+				"雨这么大还出来。BAR还开着，去躲躲吧。",
+				"最近夜里总听见办公楼那边有动静，怪得很。",
+				"摊子都快收了，要买吃的趁现在。"]
+			_p14_say([["路人", lines2[npc_line_i % lines2.size()]]])
+		"clerk":
+			var cd := _find_dot("stall_%s" % float(info["ref"]["stall_x"]))
+			if not cd.is_empty():
+				_dot_action(cd)  # 店员走原摊位交易
+			else:
+				_p14_say([["店员", "吃点什么？热乎的。"]])
+		"may":
+			if p14_called and not p14_met_may:
+				_bar_action("bar_b01")
+			elif p14_met_may:
+				_p14_say([["阿May", "又来了。坐，咖啡还是酒？账先记着，命先留着。"]])
+			else:
+				_p14_say([["阿May", "喝点什么？柜台那边点单。"]])
+
 func _handle_click(screen_pos: Vector2) -> void:
 	# v17 防抖：触摸模拟鼠标已关（project.godot），此处再挡
 	# 350ms 内重复事件，一次点击只推进一句/只触发一次
@@ -6965,7 +7153,9 @@ func _handle_click(screen_pos: Vector2) -> void:
 				best_d = dd2
 				best = String(cd["id"])
 		if best != "":
-			_click_dot(best)
+			_click_dot(best)  # 剧情/场景白点优先于NPC点
+			return
+		if _click_npc_dot(screen_pos):
 			return
 	var from := cam.project_ray_origin(screen_pos)
 	var dir := cam.project_ray_normal(screen_pos)
@@ -8841,7 +9031,7 @@ func _refresh_bag() -> void:
 	for c in bag_box.get_children():
 		c.queue_free()
 	var title := Label.new()
-	title.text = "背包  €%d" % p14_money
+	title.text = "背包  €%d  %s / %s" % [p14_money, GEAR_NAMES[0][p14_weapon_tier], GEAR_NAMES[1][p14_armor_tier]]
 	title.add_theme_font_size_override("font_size", 14)
 	bag_box.add_child(title)
 	var names := {"bandage": "绷带", "painkiller": "止痛药", "raw_food": "生食材",
@@ -8919,8 +9109,46 @@ const SHOP_DEFS := {
 	"1.9": ["診所", [["bandage", "绷带", 8], ["painkiller", "止痛药", 12]]],
 	"12.9": ["ALIMENTARI 杂货", [["snack", "面包零食", 6], ["drink", "饮料", 4],
 		["redbull", "红牛", 6], ["raw_food", "生食材", 9]]],
-	"-23.8": ["修理店", [["knife", "廉价短刀", 38], ["tool", "多用工具", 20]]],
+	"-23.8": ["修理店", [["knife", "廉价短刀", 38], ["tool", "多用工具", 20],
+		["weapon1", "像样太刀(武器2档)", 180], ["armor1", "防刺夹克(防具2档)", 140],
+		["weapon2", "公司制式刃(武器3档)", 420], ["armor2", "公司防暴甲(防具3档)", 340]]],
 }
+# 打工/跑腿(Hao 2026-12-24 高难成长): 耗时间+疲倦换钱, 每日各一次;
+# 日入上限约€118, 太刀€180约打工两日, 制式刃€420约四五日 (docs/12)
+const JOB_DEFS := {
+	"-13.6": [["job_bar_wash", "打工: BAR洗杯子 2小时", 18, 2, 10],
+		["job_bar_deliver", "打工: BAR送货 3小时", 30, 3, 16]],
+	"12.9": [["job_grocery", "跑腿: 杂货送货 2小时", 16, 2, 10]],
+	"-23.8": [["job_repair", "打工: 修理店帮工 3小时", 34, 3, 16]],
+	"1.9": [["job_clinic", "跑腿: 诊所送药 2小时", 20, 2, 10]],
+}
+const GEAR_NAMES := [["廉价直刀", "像样太刀", "公司制式刃"], ["无防具", "防刺夹克", "公司防暴甲"]]
+const GEAR_WEAPON_KEYS := ["cheapblade", "katana", "companyblade"]
+const GEAR_ARMOR_MULT := [1.0, 0.82, 0.66]
+
+func _gear_owned(key: String) -> bool:
+	match key:
+		"weapon1": return p14_weapon_tier >= 1
+		"weapon2": return p14_weapon_tier >= 2
+		"armor1": return p14_armor_tier >= 1
+		"armor2": return p14_armor_tier >= 2
+	return false
+
+func _do_job(job: Array) -> void:
+	var day := int(p14_clock / 1440)
+	var jkey := "%s@%d" % [String(job[0]), day]
+	if p14_jobs_done.has(jkey):
+		_p14_say([["Hao", "今天这活已经干过了，明天再来。"]])
+		return
+	p14_jobs_done[jkey] = true
+	p14_clock += int(job[3]) * 60
+	p14_fatigue = clampf(p14_fatigue + float(job[4]), 0.0, 100.0)
+	p14_hunger = clampf(p14_hunger - 6.0, 0.0, 100.0)
+	p14_money += int(job[2])
+	_p14_say([["Hao", "%s，挣了€%d。手都麻了——钱难挣，刀更难买。" % [String(job[1]).split(" ")[1], int(job[2])]]])
+	_refresh_shop()
+	_update_p14_hud()
+	_p14_save()
 
 func _shop_price(base: int) -> int:
 	if cur_shop == "-13.6" and p14_attitude >= 2:
@@ -8963,12 +9191,26 @@ func _refresh_shop() -> void:
 		var key := String(item[0])
 		var price := _shop_price(int(item[2]))
 		var b := Button.new()
-		b.text = "%s  €%d（持有%d）" % [item[1], price, int(p14_inv.get(key, 0))]
-		b.custom_minimum_size = Vector2(316, 30)
+		if key in ["weapon1", "weapon2", "armor1", "armor2"]:
+			b.text = "%s  €%d%s" % [item[1], price, "（已装备）" if _gear_owned(key) else ""]
+			b.disabled = p14_money < price or _gear_owned(key)
+		else:
+			b.text = "%s  €%d（持有%d）" % [item[1], price, int(p14_inv.get(key, 0))]
+			b.disabled = p14_money < price
+		b.custom_minimum_size = Vector2(316, 26)
 		b.add_theme_font_size_override("font_size", 13)
-		b.disabled = p14_money < price
 		b.pressed.connect(func() -> void: _buy(key, price))
 		shop_box.add_child(b)
+	for job in JOB_DEFS.get(cur_shop, []):
+		var jb := Button.new()
+		var done_today: bool = p14_jobs_done.has("%s@%d" % [String(job[0]), int(p14_clock / 1440)])
+		jb.text = "%s  +€%d%s" % [job[1], int(job[2]), "（今日已做）" if done_today else ""]
+		jb.custom_minimum_size = Vector2(316, 26)
+		jb.add_theme_font_size_override("font_size", 13)
+		jb.disabled = done_today
+		var job_copy: Array = job
+		jb.pressed.connect(func() -> void: _do_job(job_copy))
+		shop_box.add_child(jb)
 	var close := Button.new()
 	close.text = "关闭"
 	close.custom_minimum_size = Vector2(316, 30)
@@ -8980,7 +9222,15 @@ func _buy(key: String, price: int) -> void:
 	if p14_money < price:
 		return
 	p14_money -= price
-	if key == "coffee":
+	if key in ["weapon1", "weapon2", "armor1", "armor2"]:
+		match key:
+			"weapon1": p14_weapon_tier = maxi(p14_weapon_tier, 1)
+			"weapon2": p14_weapon_tier = 2
+			"armor1": p14_armor_tier = maxi(p14_armor_tier, 1)
+			"armor2": p14_armor_tier = 2
+		_p14_say([["Hao", "换上了。%s / %s——这回打架心里有底一点。" % [
+			GEAR_NAMES[0][p14_weapon_tier], GEAR_NAMES[1][p14_armor_tier]]]])
+	elif key == "coffee":
 		p14_fatigue = maxf(p14_fatigue - 18.0, 0.0)
 		p14_hunger = minf(p14_hunger + 5.0, 100.0)
 		p14_stam_boost = minf(p14_stam_boost + 10.0, 25.0)  # 咖啡抬下场体力上限
@@ -9027,6 +9277,9 @@ func _p14_save() -> void:
 	cfg.set_value("p14", "blood_cleaned", blood_cleaned)
 	cfg.set_value("p14", "may_debt", may_debt)
 	cfg.set_value("p14", "battle_done", battle_done)
+	cfg.set_value("p14", "weapon_tier", p14_weapon_tier)
+	cfg.set_value("p14", "armor_tier", p14_armor_tier)
+	cfg.set_value("p14", "jobs_done", p14_jobs_done)
 	cfg.set_value("p14", "wx_state", wx_state)
 	cfg.set_value("p14", "wx_until", wx_until)
 	cfg.set_value("p14", "ground_wet", ground_wet)
@@ -9067,6 +9320,9 @@ func _p14_load() -> bool:
 	blood_cleaned = bool(cfg.get_value("p14", "blood_cleaned", false))
 	may_debt = int(cfg.get_value("p14", "may_debt", 0))
 	battle_done = bool(cfg.get_value("p14", "battle_done", false))
+	p14_weapon_tier = clampi(int(cfg.get_value("p14", "weapon_tier", 0)), 0, 2)
+	p14_armor_tier = clampi(int(cfg.get_value("p14", "armor_tier", 0)), 0, 2)
+	p14_jobs_done = cfg.get_value("p14", "jobs_done", {})
 	wx_state = String(cfg.get_value("p14", "wx_state", "rain"))
 	if wx_state not in ["clear", "cloudy", "rain"]:
 		wx_state = "rain"
@@ -10121,6 +10377,9 @@ func _start_group_battle(sc: String, w := "", boss := false,
 	if w == "rain":
 		bwet = maxf(ground_wet, 0.92)
 	group_battle.start(sc, p14_hp, stam, bw, boss, bwet)
+	# 成长曲线: 当前武器/防具档位真实注入战斗(docs/12)
+	group_battle.player()["weapon"] = GEAR_WEAPON_KEYS[p14_weapon_tier]
+	group_battle.player()["armor_mult"] = GEAR_ARMOR_MULT[p14_armor_tier]
 	if not battle_test_mode:
 		p14_stam_boost = 0.0  # 临时上限加成已用于本场
 	# 伤势接口: 肩伤/肋骨挫伤=臂伤(快攻/重攻变慢耗体力增), 包扎后减轻; 腿伤暂无来源留0
@@ -11887,7 +12146,7 @@ func _run_cardtest() -> void:
 	en["hp"] = 500.0; en["maxhp"] = 500.0
 	gb._strike(pl)
 	var triple_dmg := 500.0 - float(en["hp"])
-	if triple_dmg < 11.0: fails += 1; print("FAIL triple-full-stam ", triple_dmg)
+	if triple_dmg < 7.5: fails += 1; print("FAIL triple-full-stam ", triple_dmg)  # 开局廉价直刀13*0.62
 	# ---- Hao 2026-12-24 22:41: 日志小框/空交锋敌人必行动/流程顺畅 ----
 	_start_group_battle("1v1", "clear", true)
 	pl = gb.player(); en = gb.units[1]
@@ -11958,6 +12217,67 @@ func _run_cardtest() -> void:
 	gb._strike(en)
 	if pl["queue"].size() != 2:
 		fails += 1; print("FAIL interrupt-keeps-queue ", pl["queue"].size())
+	# ---- 高难与成长曲线(Hao 2026-12-24 22:48): 不能割菜/打工换装 ----
+	p14_weapon_tier = 0; p14_armor_tier = 0
+	_start_group_battle("1v1", "clear", true)
+	pl = gb.player(); en = gb.units[1]
+	if float(en["hp"]) < 120.0 or float(en["prof"]) < 40.0:
+		fails += 1; print("FAIL hard-enemy-stats hp=", en["hp"], " prof=", en["prof"])
+	if String(pl["weapon"]) != "cheapblade":
+		fails += 1; print("FAIL start-cheapblade ", pl["weapon"])
+	# 开局弱装一刀 vs 换装后一刀(同体力同距离)
+	gb.debug_set_env(""); gb.dist_band = 0
+	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
+	pl["stam"] = 100.0; pl["maxstam"] = 100.0
+	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
+	pl["cur_entry"] = {"ht_kind": "none"}
+	en["state"] = "stance"; en["act"] = ""; en["dodge_until"] = -1.0
+	en["hp"] = 500.0; en["maxhp"] = 500.0
+	gb._strike(pl)
+	var dmg_cheap := 500.0 - float(en["hp"])
+	p14_weapon_tier = 2; p14_armor_tier = 2
+	_start_group_battle("1v1", "clear", true)
+	pl = gb.player(); en = gb.units[1]
+	gb.debug_set_env(""); gb.dist_band = 0
+	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
+	pl["stam"] = 100.0; pl["maxstam"] = 100.0
+	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
+	pl["cur_entry"] = {"ht_kind": "none"}
+	en["state"] = "stance"; en["act"] = ""; en["dodge_until"] = -1.0
+	en["hp"] = 500.0; en["maxhp"] = 500.0
+	gb._strike(pl)
+	var dmg_company := 500.0 - float(en["hp"])
+	if dmg_company < dmg_cheap * 1.9:
+		fails += 1; print("FAIL gear-growth ", dmg_cheap, " -> ", dmg_company)
+	# 防具减伤: 公司防暴甲挨重攻明显少掉血; 无防具两三下重攻危险
+	pl["hp"] = 100.0; pl["state"] = "stance"; pl["act"] = ""; pl["dodge_until"] = -1.0
+	pl["x"] = -0.6; en["x"] = 0.6  # 敌人重攻射程内
+	en["act"] = "heavy"; en["target"] = pl["id"]; en["state"] = "act"; en["facing"] = -1
+	en["stam"] = 100.0; en["maxstam"] = 115.0; en["cur_entry"] = {"ht_kind": "none"}
+	gb.dist_band = 1
+	gb._strike(en)
+	var taken_armored := 100.0 - float(pl["hp"])
+	pl["armor_mult"] = 1.0; pl["hp"] = 100.0; pl["state"] = "stance"; pl["down"] = false
+	gb._strike(en)
+	var taken_bare := 100.0 - float(pl["hp"])
+	if taken_bare < 24.0 or taken_armored > taken_bare * 0.75:
+		fails += 1; print("FAIL armor-mult bare=", taken_bare, " armored=", taken_armored)
+	# 打工闭环: 挣钱/耗时间/每日一次; 买太刀换档
+	p14_weapon_tier = 0; p14_armor_tier = 0
+	p14_clock = 1440 * 3 + 600  # 上午, 避免打工跨天误判每日一次
+	var money0 := p14_money; var clock0 := p14_clock
+	cur_shop = "-13.6"
+	_do_job(JOB_DEFS["-13.6"][0])
+	if p14_money != money0 + 18 or p14_clock != clock0 + 120:
+		fails += 1; print("FAIL job-pay money=", p14_money, " clock=", p14_clock)
+	_do_job(JOB_DEFS["-13.6"][0])
+	if p14_money != money0 + 18:
+		fails += 1; print("FAIL job-daily-once")
+	p14_money = 200; cur_shop = "-23.8"
+	_buy("weapon1", 180)
+	if p14_weapon_tier != 1 or p14_money != 20:
+		fails += 1; print("FAIL buy-katana tier=", p14_weapon_tier, " money=", p14_money)
+	p14_weapon_tier = 0; p14_armor_tier = 0
 	print("CARDTEST ", "PASS" if fails == 0 else "FAIL %d" % fails,
 		" deck/hand/no-intent/4types/swap/discard/reshuffle/stam/interrupt/example",
 		" +V1.1 atk-mult/regen/bands/counter-ring/env-cards/explore-cap/preview",
@@ -13219,10 +13539,88 @@ func _run_bartest() -> void:
 		if gl.y > 2.62 and gl.x > 3.85:
 			fails += 1; print("FAIL guest in staff zone ", gl)
 	p14_clock = clock_keep; wx_rain_f = rain_keep
+	# NPC互动点+比例(Hao 2026-12-24): 客人等高/白点近显/战斗隐藏/点击走近对话
+	hero_level = 5; hero_x = BAR_X + 5.0; hero_bar_z = 0.95
+	_apply_level_visibility()
+	_set_state(3.0)
+	var guest_top := 0.0
+	for gg2 in bar_guests.guests:
+		var gs: Sprite3D = gg2["spr"]
+		guest_top = maxf(guest_top, gs.position.y + 22.0 * gs.pixel_size * gs.scale.y)
+	if guest_top < 1.30:
+		fails += 1; print("FAIL guest scale top=", guest_top)
+	var npc_vis := 0
+	for slot in npc_dot_nodes:
+		if (slot["node"] as MeshInstance3D).visible:
+			npc_vis += 1
+	if npc_vis == 0:
+		fails += 1; print("FAIL npc dots not visible in BAR")
+	battle_active = true
+	_update_npc_dots(3.1)
+	for slot2 in npc_dot_nodes:
+		if (slot2["node"] as MeshInstance3D).visible:
+			fails += 1; print("FAIL npc dot visible in battle")
+			break
+	battle_active = false
+	_update_npc_dots(3.2)
+	var talk_slot: Dictionary = {}
+	for slot3 in npc_dot_nodes:
+		if (slot3["node"] as MeshInstance3D).visible \
+				and String(slot3["info"].get("kind", "")) == "guest":
+			talk_slot = slot3
+			break
+	if talk_slot.is_empty():
+		fails += 1; print("FAIL no guest dot to click")
+	else:
+		pending_npc = talk_slot["info"]
+		nav_tz = float(pending_npc["stand_z"])
+		_nav_to(float(pending_npc["stand_x"]), 1)
+		for i in 600:
+			_nav_step(1.0 / 30.0)
+			_update_npc_dots(3.3 + float(i) * 0.03)
+			if pending_npc.is_empty():
+				break
+		if not exam_active:
+			fails += 1; print("FAIL guest talk not triggered")
+		_p14_finish_dialogue()
 	DirAccess.remove_absolute("user://nightingale_p14.cfg")
 	print("BARTEST ", "PASS enter-meet-booth-collision-coffee-trade-save-exit-guests"
 		if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
+
+
+func _run_npcdemo(delta: float) -> void:
+	# NPC互动演示: BAR内点客人白点->走近->对话, 捕获帧拼GIF
+	npcdemo_t += delta
+	var t := npcdemo_t
+	if npcdemo_stage == 0:
+		DirAccess.remove_absolute("user://nightingale_p14.cfg")
+		_p14_setup_free()
+		p14_clock = 21 * 60 + 40
+		hero_level = 5; hero_x = BAR_X + 3.4; hero_bar_z = 0.95
+		_apply_level_visibility()
+		bar_guests.populate_instant()
+		npcdemo_stage = 1
+	elif npcdemo_stage == 1 and t > 0.8:
+		for slot in npc_dot_nodes:
+			if (slot["node"] as MeshInstance3D).visible \
+					and String(slot["info"].get("kind", "")) == "guest":
+				_click_npc_dot(cam.unproject_position(
+					(slot["node"] as MeshInstance3D).position))
+				break
+		npcdemo_stage = 2
+	elif npcdemo_stage == 2 and exam_active and t > 3.0:
+		npcdemo_stage = 3
+	elif npcdemo_stage == 3 and t > 6.5:
+		print("NPCDEMO DONE exam=", exam_active)
+		get_tree().quit()
+		return
+	_nav_step(delta)
+	_set_state(t)
+	if int(t * 10.0) != int((t - delta) * 10.0) and t > 0.3:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/npcframe_%03d.png" % int(t * 10.0))
 
 func _run_bardemo(delta: float) -> void:
 	# 街道进门 -> 室内走到B01见阿May -> B04柜台 -> 出门回街道, 捕获帧拼GIF
