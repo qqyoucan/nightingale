@@ -36,7 +36,7 @@ void fragment() {
 	// 深灰旧沥青(Hao 2026-12-24): 细颗粒(2.4m一铺)+大尺度变化层打散重复,
 	// 裂缝降对比变细微, 修补块/柏油填缝/井盖/路缘积尘排水污渍
 	vec2 uv = wp.xz / 3.2;
-	vec3 alb = texture(albedo_tex, uv, 1.6).rgb; // LOD柔化细颗粒/裂缝
+	vec3 alb = texture(albedo_tex, uv, 1.6 + clamp(sun_gloss, 0.0, 1.0) * 2.4).rgb; // 正午掠射摩尔纹压制 // LOD柔化细颗粒/裂缝
 	float alb_mean = dot(alb, vec3(0.333));
 	alb = mix(vec3(alb_mean), alb, 0.62); // 裂缝/颗粒对比收细微
 	float large_var = texture(puddle_tex, wp.xz / 13.0 + vec2(0.13, 0.71)).r;
@@ -67,7 +67,7 @@ void fragment() {
 	// 深灰基调: 整体压暗去白(夜晚靠 alb_lift=1 保持原夜观感由下式系数平衡)
 	alb *= vec3(0.92, 0.93, 0.97);
 	float rough_t = texture(rough_tex, uv, 1.0).r;
-	vec3 nrm = texture(normal_tex, uv, 1.2).rgb;
+	vec3 nrm = texture(normal_tex, uv, 1.2 + clamp(sun_gloss, 0.0, 1.0) * 1.0).rgb;
 	// 水坑不固定常驻: 低洼 mask 固定, 显隐/面积由湿润度驱动;
 	// 干时阈值抬到 mask 之上=完全消失, 越湿水坑越大; 雨停后随湿润度缩小干涸
 	float mask = texture(puddle_tex, wp.xz / 11.0).r;
@@ -81,7 +81,7 @@ void fragment() {
 	alb = mix(alb, vec3(alb_lum) * vec3(1.04, 0.99, 0.90), fg_soft);
 	ALBEDO = alb;
 	NORMAL_MAP = nrm;
-	NORMAL_MAP_DEPTH = mix(0.16, 0.08, puddle) * (1.0 - clamp(sun_gloss, 0.0, 1.0) * 0.35);
+	NORMAL_MAP_DEPTH = mix(0.16, 0.08, puddle) * (1.0 - clamp(sun_gloss, 0.0, 1.0) * 0.65);
 	// 晴天干地面粗糙度压低一档: 方向光打出宽而柔的镜面泛光(虚化, 非镜面)
 	float dry_gloss = clamp(sun_gloss, 0.0, 1.0) * (1.0 - puddle) * (1.0 - wetness * 0.8);
 	ROUGHNESS = mix(clamp(mix(0.88, 0.72, wetness) + rough_t * 0.25

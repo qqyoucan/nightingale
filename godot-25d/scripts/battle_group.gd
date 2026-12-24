@@ -2167,16 +2167,15 @@ func _build_ui() -> void:
 			if hover_act == act_id: hover_act = "")
 		cards.append({"node": card, "act": act_id, "base_pos": pos,
 			"base_rot": deg_to_rad(-4.5 + i * 3.0), "idx": i})
-	# 工具小牌(非招式牌): 目标/撤牌/撤退脱离
-	var chips := [["目标", "target"], ["撤牌", "undo"], ["撤退", "escape"]]
+	# 工具小牌(非招式牌): 撤牌/撤退脱离(目标按钮已取消: 车轮战仅1V1目标自动)
+	var chips := [["撤牌", "undo"], ["撤退", "escape"]]
 	for i in chips.size():
-		var chip := _mk_poster("chip", Vector2(446.0 + i * 66.0, 222), Vector2(62, 24), menu_root)
+		var chip := _mk_poster("chip", Vector2(479.0 + i * 66.0, 222), Vector2(62, 24), menu_root)
 		chip.title = chips[i][0]
 		chip.accent = Color(0.85, 0.30, 0.22) if chips[i][1] == "escape" else Color(0.42, 0.98, 0.72)
 		var cid: String = chips[i][1]
 		chip.pressed.connect(func() -> void:
-			if cid == "target": cycle_target()
-			elif cid == "undo": undo_queue()
+			if cid == "undo": undo_queue()
 			else: try_escape())
 	# 胶片时间轴: 4时间槽, 重攻占2槽, 空槽明示留力(应急防御/回合末回体力)
 	timeline_ui = _mk_poster("timeline", Vector2(446, 252), Vector2(196, 68), menu_root)

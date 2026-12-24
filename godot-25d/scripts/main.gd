@@ -57,7 +57,7 @@ var _hero_prev_x := 100.85
 var touch_move := 0.0
 var touch_z := 0.0
 var touch_e := false
-var hero_level := 3  # 0=夜市 1=废楼屋顶 2=地下通道 3=安全屋公寓
+var hero_level := 3  # 0=夜市 1=废楼屋顶 2=地下通道 3=安全屋公寓 4=办公楼(暂停) 5=BAR室内
 var hero_floor := 0.0
 var cam_floor := 0.0
 var door_open := false
@@ -315,6 +315,22 @@ var officedemo := false
 var officedemo_t := 0.0
 var officedemo_stage := 0
 var officetest := false
+# ---- BAR 室内（level 5，独立场景 x[300,310]，图纸坐标 x右/z向内，Godot z=-图纸z）----
+const BAR_X := 300.0
+const BAR_W := 10.0
+const BAR_D := 5.1
+var bar_root: Node3D
+var hero_bar_z := 0.85  # 图纸深度(0临街前墙..5.1后墙)
+var bar_entering := false  # 街道门廊走入中, 到位切室内
+var bar_path: Array = []  # 室内导航航点 [Vector2(世界x, 图纸z)]
+var nav_tz := -1.0  # 室内导航目标图纸深度
+var bar_lights: Array = []  # [light, base, kind] kind=warm/window/neon
+var bar_emissives: Array = []  # [mat, base, kind] kind=warm/neon/glass
+var bar_fan: Node3D
+var bartest := false
+var bardemo := false
+var bardemo_t := 0.0
+var bardemo_stage := 0
 var bt_arena_x := 18.6  # 当前战斗原点(街道18.6 / 办公楼内原地)
 var bt_arena_y := 0.0
 var bt_context := "street"  # street/office
@@ -358,6 +374,11 @@ var act_kind := ""
 var act_t := 0.0
 var act_dur := 0.0
 var may_spr: Sprite3D
+var may_act := "idle"  # idle/walk/sitface/trade/talk/phone/drink/getup (阿May专有帧)
+var may_act_t := 0.0
+var may_phase := 0.0
+var may_path: Array = []  # Vector2(x, 图纸z) 阿May真实走动路径, 不瞬移
+var may_patrol_x := 7.05
 var may_blob: MeshInstance3D
 var v15demo := false
 # S1/S2 音频：空间发射器 + 动态混音，首次点击解锁
@@ -613,6 +634,8 @@ func _ready() -> void:
 	p21ddemo = "--p21ddemo" in args
 	officedemo = "--officedemo" in args
 	officetest = "--officetest" in args
+	bartest = "--bartest" in args
+	bardemo = "--bardemo" in args
 	battlevisualdemo = "--battlevisualdemo" in args
 	p3demo = "--p3demo" in args
 	interactdemo = "--interactdemo" in args
@@ -677,6 +700,7 @@ func _ready() -> void:
 	_build_loop()
 	_build_apartment()
 	_build_office()
+	_build_bar()
 	_build_p13()
 	_build_click_dots()
 	_load_door()
@@ -1804,28 +1828,8 @@ func _update_life_agents(dt: float) -> void:
 		_anim_smooth(spr, 0.0 if paused else float(a["dist"]) / float(a["stride"]))
 		blob_mi.position = Vector3(x, 0.02, float(a["z"]) + 0.06)
 
-var umbrellas: Array = []  # {spr, umb, phase}
 func _build_citylife() -> void:
-	# 雨伞: 与像素行人同风格伞层(程序像素绘制, 握柄对位手高), 只雨天出现
-	var idx := 0
-	for arr in [npcs, life_agents, ambient]:
-		for a in arr:
-			var spr := a["spr"] as Sprite3D
-			var frames: Array = spr.get_meta("frames")
-			var kind := String(frames[0]).rsplit("-", true, 1)[0]
-			if kind in ["amb_dog", "amb_cat", "amb_child"]:
-				continue
-			var umb := Sprite3D.new()
-			umb.texture = load_tex("umbrella-%d" % (idx % 4))
-			umb.pixel_size = spr.pixel_size
-			umb.shaded = false
-			umb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-			umb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-			umb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			umb.visible = false
-			add_child(umb)
-			umbrellas.append({"spr": spr, "umb": umb, "phase": float(idx) * 1.37})
-			idx += 1
+	# 雨天行人不再打伞(Hao 2026-12-24 定): 程序像素伞层已删除, 保留人少快步/滴水/溅水
 	# 雨棚滴水点: 店面雨棚/摊位篷边缘
 	for dx in [-24.0, -18.0, -12.0, -6.3, -1.0, 4.0, 8.3, 11.0, 16.0, 20.6, 26.0]:
 		awning_drips.append({"pos": Vector3(dx, 2.42, -3.05),
@@ -1847,20 +1851,6 @@ func _build_citylife() -> void:
 
 func _update_citylife(t: float, dt: float) -> void:
 	citylife_t += dt
-	# 伞: 只雨天(雨势>0.3), 随步伐轻晃, 握柄对位
-	var umb_on := wx_rain_f > 0.30 and hero_level in [0, 1]
-	for u in umbrellas:
-		var spr := u["spr"] as Sprite3D
-		var umb := u["umb"] as Sprite3D
-		var vis := umb_on and spr.visible
-		umb.visible = vis
-		if vis:
-			var sway := sin(t * 5.2 + float(u["phase"]) * 7.0) * 0.035
-			umb.position = spr.position + Vector3(
-				(0.10 if not spr.flip_h else -0.10), 0.86 + sway * 0.4, 0.06)
-			umb.rotation.z = (0.07 if spr.flip_h else -0.07) + sway
-			umb.flip_h = spr.flip_h
-			umb.modulate = spr.modulate
 	# 雨棚滴水: 下雨时滴落+地面小溅(拉长落下), 雨停后短暂残滴
 	var drip_k := clampf(wx_rain_f + clampf((ground_wet - 0.75) * 1.2, 0.0, 0.35), 0.0, 1.0)
 	for i in drip_nodes.size():
@@ -2347,6 +2337,20 @@ func _sample_char_light(pos: Vector3) -> Array:
 			col_l += dn_sun_col * att_s * 1.6; wsum_l += att_s * 1.6
 		elif dn_side > 0.05:
 			col_r += dn_sun_col * att_s * 1.6; wsum_r += att_s * 1.6
+	elif pos.x >= 299.0 and pos.x < 311.0:
+		# BAR橱窗光: 白天窗光从前侧进入, 阴雨漫射, 夜晚街道霓虹冷反射
+		var att_b := dn_day * 0.50 * (1.0 - 0.55 * wx_cloud_f) \
+			+ dn_warm * 0.18 + (1.0 - dn_day) * 0.22
+		var win_col_b := Color(0.80, 0.87, 1.0).lerp(Color(1.0, 0.62, 0.40),
+			dn_warm * 0.55).lerp(Color(1.0, 0.55, 0.42), (1.0 - dn_day) * 0.6)
+		if dn_side < 0.0:
+			w_l += att_b * 0.45
+			col_l += win_col_b * att_b * 1.3; wsum_l += att_b * 1.3
+		else:
+			w_r += att_b * 0.45
+			col_r += win_col_b * att_b * 1.3; wsum_r += att_b * 1.3
+		col_acc += win_col_b * att_b * 1.3
+		w_sum += att_b * 1.3
 	elif dn_day > 0.01 and pos.x >= 99.0 and pos.x < 113.0:
 		var att_w := dn_day * 0.55 * (1.0 - 0.55 * wx_cloud_f) + dn_warm * 0.20
 		var win_col := Color(0.78, 0.86, 1.0).lerp(Color(1.0, 0.62, 0.40), dn_warm * 0.55)
@@ -2519,7 +2523,7 @@ func _set_state(t: float) -> void:
 	cam_shake *= exp(-dt_state * 9.0)
 	if cam_shake < 0.004:
 		cam_shake = 0.0
-	if zone_label and hero_level in [3, 4]:
+	if zone_label and hero_level in [3, 4, 5]:
 		zone_label.text = _zone_name()
 	if city_demo != "":
 		if city_demo_t == 0.0:  # 录像起点晴干, 不继承开局雨夜
@@ -2620,6 +2624,8 @@ func _set_state(t: float) -> void:
 	if hero_level == 3:
 		hero.pixel_size *= 0.92  # 室内人物与放大后家具比例协调
 		hero.modulate *= Color(0.74, 0.64, 0.56)  # 室内暖压收高光: 脸手层次靠帧内色阶, 不平亮
+	elif hero_level == 5:
+		hero.modulate *= Color(0.82, 0.72, 0.64)  # BAR暖压: 家具真实米制, 人物不缩
 	if woman:
 		woman.position = Vector3(woman_x, 0.92, woman_z)
 		woman.pixel_size = 0.012 * 0.92
@@ -2637,6 +2643,8 @@ func _set_state(t: float) -> void:
 	hero_blob.position = Vector3(hero_x, hero_floor + 0.02, hz + 0.06)
 	if chimney_smoke:
 		chimney_smoke.emitting = shot_name != "" or fmod(t, 18.0) < 7.0
+	if bar_fan and hero_level == 5:
+		bar_fan.rotation.y = t * 2.6  # 旧吊扇慢转
 	if tv_screen_mat:  # 电视节目画面：约4秒切镜头+不规则明暗闪烁，冷光同步溢出
 		var scene_cols := [Color(0.55, 0.68, 0.92), Color(0.92, 0.72, 0.50),
 			Color(0.45, 0.80, 0.66), Color(0.85, 0.55, 0.62),
@@ -2686,6 +2694,7 @@ func _set_state(t: float) -> void:
 	_update_traffic(t, dt_state)
 	_update_life_agents(dt_state)
 	_update_citylife(t, dt_state)
+	_update_may_anim(dt_state)
 	if battle_active:
 		for a in ambient:
 			if absf(float(a["x"]) - BT_ARENA_X) < 9.5:
@@ -2739,6 +2748,8 @@ func _set_state(t: float) -> void:
 	battle_cam_x = lerpf(battle_cam_x, want_x, 1.0 - exp(-dt_state * 2.4))
 	battle_cam_z = lerpf(battle_cam_z, want_z, 1.0 - exp(-dt_state * 1.6))
 	var cam_x := lerpf(hero_x, battle_cam_x, bc)
+	if hero_level == 5:  # BAR 10m宽: 镜头轻跟随不跑出店面
+		cam_x = clampf(hero_x, BAR_X + 3.9, BAR_X + 6.1)
 	if far_root:  # 远景慢视差：跟随系数0.30 + z=-34 距离，约中景1/3速度
 		far_root.position.x = 16.6 + (cam_x - 15.0) * 0.30
 		var tcyc := fmod(t, 72.0)
@@ -2762,6 +2773,8 @@ func _set_state(t: float) -> void:
 		cam_event = lerpf(cam_event, ev_target, 0.045)
 		var ch := lerpf(lerpf(base_h, 2.55, indoor_factor), 3.6, tf)
 		var cz := lerpf(lerpf(CAM_Z, 11.5, indoor_factor), 14.5, tf)
+		if hero_level == 5:
+			cz = 9.4
 		var ly := lerpf(lerpf(CAM_LOOK_Y, 1.25, indoor_factor), -0.7, tf)
 		# 战斗机位：略低、看向人物腰胸，商铺退到上沿背景
 		ch = lerpf(ch, 1.62, bc)
@@ -2826,7 +2839,11 @@ func _set_state(t: float) -> void:
 		var cd: Dictionary = click_dots[di]
 		var armed := armed_dot == String(cd["id"])
 		var keep_c := armed or pending_dot == String(cd["id"])
-		var fade_c := _dot_fade(absf(hero_x - float(cd["stand"])), keep_c)
+		var cdist2 := absf(hero_x - float(cd["stand"]))
+		if int(cd["level"]) == 5:
+			cdist2 = Vector2(hero_x, hero_bar_z).distance_to(
+				Vector2(float(cd["stand"]), float(cd.get("stand_z", 0.85))))
+		var fade_c := _dot_fade(cdist2, keep_c)
 		var pulse2 := (0.72 + 0.28 * sin(t * (5.0 if armed else 2.6) \
 			+ float(di) * 0.7)) * fade_c
 		(cd["mat"] as StandardMaterial3D).albedo_color.a = pulse2
@@ -2906,7 +2923,7 @@ func _set_state(t: float) -> void:
 		mm.albedo_color.a = click_marker_t / 0.6 * 0.9
 		click_marker.scale = Vector3.ONE * (1.6 - click_marker_t)
 		click_marker.visible = click_marker_t > 0.0 and not battle_active
-	var indoor_target := 1.0 if hero_level in [3, 4] else 0.0
+	var indoor_target := 1.0 if hero_level in [3, 4, 5] else 0.0
 	indoor_factor = lerpf(indoor_factor, indoor_target, 0.16)
 	_apply_indoor_transition()
 	_update_audio_mix(0.016)
@@ -3032,6 +3049,10 @@ func _process(delta: float) -> void:
 		_run_grouptest()
 	elif battlevisualdemo:
 		_run_battlevisualdemo(delta)
+	elif bartest:
+		_run_bartest()
+	elif bardemo:
+		_run_bardemo(delta)
 	elif officetest:
 		_run_officetest()
 	elif officedemo:
@@ -4123,6 +4144,8 @@ func _build_loop() -> void:
 	omni(root, Vector3(MANHOLE_X, 1.3, 1.8), Color(1.0, 0.74, 0.46), 0.9, 4.5)
 
 func _hero_z() -> float:
+	if hero_level == 5:
+		return -hero_bar_z  # 图纸深度转 Godot z
 	if hero_level == 4:
 		return 0.2  # 办公楼通行带(道具/车辆在后侧 z<0)
 	if hero_level == 3:
@@ -4137,8 +4160,8 @@ func _hero_z() -> float:
 func _floor_y() -> float:
 	if hero_level == 4:
 		return OFF_FLOOR_Y[clampi(office_floor, 0, 3)]
-	if hero_level == 0 or hero_level == 3:
-		return 0.0  # 街道/安全屋公寓同为地面层（缺此分支曾落入地下-3.6）
+	if hero_level == 0 or hero_level == 3 or hero_level == 5:
+		return 0.0  # 街道/安全屋/BAR同为地面层（缺此分支曾落入地下-3.6）
 	if hero_level == 1:
 		# 脚高=所在踏步顶面，上下楼贴台阶不飘不陷
 		if hero_x < 29.6:
@@ -4157,6 +4180,8 @@ func _floor_y() -> float:
 	return 0.0
 
 func _zone_name() -> String:
+	if hero_level == 5:
+		return "BAR · 意式咖啡酒吧"
 	if hero_level == 4:
 		return "廢棄辦公樓 · " + OFF_FLOOR_NAME[clampi(office_floor, 0, 3)]
 	if hero_level == 3:
@@ -4181,26 +4206,31 @@ func _apply_level_visibility() -> void:
 	var under := hero_level == 2
 	var in_apt := hero_level == 3
 	var in_office := hero_level == 4
+	var in_bar := hero_level == 5
+	var hide_street := in_apt or in_office or in_bar
 	if apt_root:
 		apt_root.visible = in_apt
 	if office_root:
 		office_root.visible = in_office
+	if bar_root:
+		bar_root.visible = in_bar
 	if loop_root_ref:
-		loop_root_ref.visible = not in_apt and not in_office
+		loop_root_ref.visible = not hide_street
 	if rain_ref:
-		rain_ref.visible = not in_apt and not in_office
+		rain_ref.visible = not hide_street
 	if dust_ref:
-		dust_ref.visible = not in_apt and not in_office
+		dust_ref.visible = not hide_street
 	if tunnel_root:
 		tunnel_root.visible = under and not in_apt
 	for n in street_nodes:
 		if n is Node3D or n is GPUParticles3D:
-			(n as Node3D).visible = not under and not in_apt and not in_office
+			(n as Node3D).visible = not under and not hide_street
 	for n in npcs:
-		(n["spr"] as Node3D).visible = not under and not in_apt and not in_office
-		(n["blob"] as Node3D).visible = not under and not in_apt and not in_office
+		(n["spr"] as Node3D).visible = not under and not hide_street
+		(n["blob"] as Node3D).visible = not under and not hide_street
 	if fg_walker:
-		fg_walker.visible = not under and not in_apt and not in_office
+		fg_walker.visible = not under and not hide_street
+	_update_may_placement()
 	for g in office_guards:
 		var gv: bool = in_office and not bool(g["defeated"]) and int(g["floor"]) == office_floor
 		(g["spr"] as Node3D).visible = gv
@@ -4219,7 +4249,11 @@ func _apply_level_visibility() -> void:
 func _move_hero(dx: float) -> void:
 	hero_dir = int(sign(dx)) if dx != 0.0 else hero_dir
 	var nx := hero_x + dx
-	if hero_level == 4:
+	if hero_level == 5:
+		nx = clampf(nx, BAR_X + 0.35, BAR_X + BAR_W - 0.35)
+		if not _bar_blocked(nx - BAR_X, hero_bar_z):
+			hero_x = nx
+	elif hero_level == 4:
 		hero_x = clamp(nx, OFF_X + 0.6, OFF_X + OFF_W - 0.6)
 	elif hero_level == 3:
 		hero_x = clamp(nx, APT_X + 0.45, APT_X + 17.0)
@@ -4841,8 +4875,9 @@ func _apply_indoor_transition() -> void:
 		ground_mat.set_shader_parameter("rain_f", lerpf(rainf, rain_battle, bc))
 		ground_mat.set_shader_parameter("refl_strength",
 			lerpf(lerpf(1.35, 0.90, d_eff), 1.35, bc) * (0.35 + 0.65 * ground_wet))
+		var noon_k := d * (1.0 - cloud) * (1.0 - rainf) * (1.0 - bc)
 		ground_mat.set_shader_parameter("alb_lift",
-			lerpf(lerpf(1.0, 0.95 - 0.10 * cloud - 0.08 * rainf, d), 1.0, bc))
+			lerpf(lerpf(1.0, 0.95 - 0.10 * cloud - 0.08 * rainf, d), 1.0, bc) - 0.30 * noon_k)
 		# 晴天阳光反光: 只白天晴(云量低/无雨)干地面; 阴天漫射收掉方向性反光,
 		# 雨天/雨后走湿润度水坑, 夜晚无太阳反光, 战斗冻结口径不带入
 		sun_gloss_f = d * pow(1.0 - cloud, 1.5) * (1.0 - rainf) \
@@ -4906,6 +4941,38 @@ func _apply_indoor_transition() -> void:
 				else clampi(int(round(420.0 * wx_rain_f / 70.0)) * 70, 70, 420)
 			if rain_ref.amount != want_amt:
 				rain_ref.amount = want_amt
+	# BAR灯光联动: 白天晴窗光为主暖灯收, 阴雨店铺开灯, 黄昏逐步暖灯接管, 夜晚暖绿琥珀
+	var bar_lamp_f := clampf(lerpf(1.0, 0.30, d_eff) + shop_subset * 0.75
+		+ w * 0.18, 0.0, 1.0)
+	for e in bar_lights:
+		var li2 := e[0] as Light3D
+		var kind3 := String(e[2])
+		var fac3 := bar_lamp_f
+		if kind3 == "window":
+			fac3 = lerpf(0.35, 2.1, d_eff) + w * 0.35 * (1.0 - cloud)
+			li2.light_color = Color(0.58, 0.66, 0.90).lerp(
+				Color(0.86, 0.91, 1.0), d_eff).lerp(
+				Color(1.0, 0.64, 0.42), w * 0.5 * (1.0 - cloud)).lerp(
+				Color(0.55, 0.62, 0.72), cloud * d * 0.5)
+		elif kind3 == "neon":
+			fac3 = clampf(1.0 - d_eff + rainf * d * 0.4, 0.0, 1.0)
+		li2.light_energy = float(e[1]) * fac3 * f
+	for e in bar_emissives:
+		var sm2 := e[0] as StandardMaterial3D
+		var kind4 := String(e[2])
+		if kind4 == "warm":
+			sm2.emission_energy_multiplier = float(e[1]) * bar_lamp_f
+		elif kind4 == "neon":
+			sm2.emission_energy_multiplier = float(e[1]) * clampf(
+				1.0 - d_eff + rainf * d * 0.45, 0.04, 1.0)
+		elif kind4 == "glass":
+			sm2.albedo_color = Color(0.42, 0.52, 0.72, 0.16).lerp(
+				Color(0.82, 0.90, 0.98, 0.20), d_eff).lerp(
+				Color(0.52, 0.60, 0.70, 0.22), cloud * d * 0.6).lerp(
+				Color(1.0, 0.70, 0.48, 0.18), w * 0.45 * (1.0 - cloud))
+			sm2.emission = Color(0.45, 0.58, 0.78).lerp(
+				Color(1.0, 0.55, 0.42), (1.0 - d_eff) * 0.55)
+			sm2.emission_energy_multiplier = lerpf(0.22, 0.05, d_eff)
 	if safe_front_mat:
 		safe_front_mat.albedo_color.a = lerpf(1.0, 0.13, f)
 	if safe_win_mat:
@@ -4955,6 +5022,12 @@ func _near_shop_door() -> bool:
 	return false
 
 func _move_hero_z(dz: float) -> void:
+	# BAR室内 W 向店内(图纸z增大)/S 向门口, 家具碰撞在 _bar_blocked
+	if hero_level == 5:
+		var nz := clampf(hero_bar_z - dz, 0.30, BAR_D - 0.35)
+		if not _bar_blocked(hero_x - BAR_X, nz):
+			hero_bar_z = nz
+		return
 	# 店门前 W 走入凹门廊一小步（至门槛内 z=-3.95），S 退回；非门前不可穿墙
 	if hero_level != 0:
 		return
@@ -4963,7 +5036,13 @@ func _move_hero_z(dz: float) -> void:
 	hero_zoff = clampf(hero_zoff + dz, -3.95, 0.0)
 
 func _try_interact() -> void:
-	# E：安全屋门 / 后巷进出 / 铁门（地下侧）
+	# E：BAR门进出 / 安全屋门 / 后巷进出 / 铁门（地下侧）
+	if hero_level == 5 and hero_x < BAR_X + 1.6 and hero_bar_z < 1.3:
+		_exit_bar()
+		return
+	if hero_level == 0 and abs(hero_x + 13.6) < 1.2:
+		_enter_bar()
+		return
 	if hero_level == 0 and abs(hero_x - APT_DOOR_X) < 1.2:
 		safe_door_open = true
 		hero_level = 3
@@ -6259,7 +6338,7 @@ func _dot_mat() -> StandardMaterial3D:
 	return m
 
 func _add_dot(id: String, level: int, pos: Vector3, stand: float,
-		action: String, arg := 0.0, floor_i := -1) -> void:
+		action: String, arg := 0.0, floor_i := -1, stand_z := -1.0) -> void:
 	var m := _dot_mat()
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -6271,7 +6350,8 @@ func _add_dot(id: String, level: int, pos: Vector3, stand: float,
 	mi.layers = L_WORLD
 	add_child(mi)
 	click_dots.append({"id": id, "level": level, "pos": pos, "stand": stand,
-		"action": action, "arg": arg, "floor": floor_i, "node": mi, "mat": m})
+		"action": action, "arg": arg, "floor": floor_i, "node": mi, "mat": m,
+		"stand_z": stand_z})
 
 func _build_click_dots() -> void:
 	# 店门（公寓门单列）/ 摊位 / 后巷 / 阴井盖 / 楼梯 / 鐵門：统一白点无文字
@@ -6293,6 +6373,19 @@ func _build_click_dots() -> void:
 	_add_dot("iron_door", 2, Vector3(-38.7, -2.15, -0.6), -38.55, "iron_door")
 	_add_dot("manhole_up", 2, Vector3(-43.3, -1.15, -1.1), -42.7, "nav_to", -44.7)
 	_add_dot("under_east_up", 2, Vector3(54.2, -2.2, -1.0), 53.6, "nav_to", 55.85)
+	# BAR室内白点（layout.json 交互站位, 图纸坐标转世界: x=BAR_X+lx, z=-lz）
+	_add_dot("bar_exit", 5, Vector3(BAR_X + 0.8, 1.45, -0.15), BAR_X + 0.8,
+		"bar_exit", 0.0, -1, 0.65)
+	_add_dot("bar_b01", 5, Vector3(BAR_X + 1.48, 1.30, -1.75), BAR_X + 1.48,
+		"bar_b01", 0.0, -1, 1.22)
+	_add_dot("bar_b02", 5, Vector3(BAR_X + 1.51, 1.35, -3.35), BAR_X + 1.51,
+		"bar_b02", 0.0, -1, 3.08)
+	_add_dot("bar_b03", 5, Vector3(BAR_X + 4.95, 1.55, -1.80), BAR_X + 4.95,
+		"bar_b03", 0.0, -1, 1.22)
+	_add_dot("bar_b04", 5, Vector3(BAR_X + 7.05, 1.55, -1.80), BAR_X + 7.05,
+		"bar_b04", 0.0, -1, 1.22)
+	_add_dot("bar_b05", 5, Vector3(BAR_X + 8.48, 1.55, -1.80), BAR_X + 8.48,
+		"bar_b05", 0.0, -1, 1.22)
 	# 点击反馈小标记（白色小环，落点闪现后淡出）
 	var mm := _dot_mat()
 	mm.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
@@ -6314,6 +6407,8 @@ func _show_marker(pos: Vector3) -> void:
 		click_marker_t = 0.6
 
 func _cancel_nav() -> void:
+	bar_path.clear()
+	nav_tz = -1.0
 	nav_has = false
 	hero_running = false
 	nav_z_has = false
@@ -6325,6 +6420,19 @@ func _cancel_nav() -> void:
 
 func _nav_to(x: float, face := 0) -> void:
 	# 目标钳制到可达范围（允许跨层：点远处连续走过楼梯/天桥）
+	if hero_level == 5:
+		x = clampf(x, BAR_X + 0.35, BAR_X + BAR_W - 0.35)
+		var tz := nav_tz if nav_tz > 0.0 else hero_bar_z
+		tz = clampf(tz, 0.30, 3.20)
+		if tz > 1.55 and x - BAR_X > 3.85:
+			tz = 1.22  # 吧台后员工区玩家不进, 目标收回主通道
+		bar_path = _bar_path_to(x, tz)
+		nav_x = x
+		nav_has = true
+		nav_face = face
+		nav_block_t = 0.0
+		nav_prev_x = hero_x
+		return
 	if hero_level == 4:
 		x = clampf(x, OFF_X + 0.6, OFF_X + OFF_W - 0.6)
 	elif hero_level == 3:
@@ -6343,6 +6451,13 @@ func _nav_to(x: float, face := 0) -> void:
 	if hero_level == 0 and hero_zoff < -0.35:
 		nav_z = 0.0  # 在店门廊内先退回行走带再横移，不穿门垛
 		nav_z_has = true
+
+func _click_ground_bar(x: float, lz: float) -> void:
+	pending_dot = ""
+	armed_dot = ""
+	nav_tz = clampf(lz, 0.30, 3.20)
+	_nav_to(x, 1 if x > hero_x else -1)
+	_show_marker(Vector3(nav_x, 0.0, -nav_tz))
 
 func _click_ground_x(x: float) -> void:
 	woman_armed = false
@@ -6367,11 +6482,15 @@ func _click_dot(id: String) -> void:
 		return
 	if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
 		return
-	_show_marker(Vector3(float(cd["stand"]), hero_floor, _hero_z()))
+	_show_marker(Vector3(float(cd["stand"]), hero_floor,
+		-float(cd.get("stand_z", 0.85)) if hero_level == 5 else _hero_z()))
 	# 两段式：已站定在该白点前（armed）再点才进入/互动；
 	# 未到站位时点（包括连点）只走近，绝不瞬移直接进。
-	if armed_dot == id and absf(hero_x - float(cd["stand"])) < 0.4 \
-			and not nav_has and not nav_z_has:
+	var at_stand := absf(hero_x - float(cd["stand"])) < 0.4
+	if hero_level == 5:
+		at_stand = Vector2(hero_x, hero_bar_z).distance_to(Vector2(
+			float(cd["stand"]), float(cd.get("stand_z", 0.85)))) < 0.45
+	if armed_dot == id and at_stand and not nav_has and not nav_z_has:
 		armed_dot = ""
 		pending_dot = ""
 		_dot_action(cd)
@@ -6383,29 +6502,38 @@ func _click_dot(id: String) -> void:
 	armed_dot = ""
 	pending_dot = id
 	var stand := float(cd["stand"])
+	if hero_level == 5:
+		nav_tz = float(cd.get("stand_z", 0.85))
 	_nav_to(stand, 1 if stand > hero_x + 0.05 else (-1 if stand < hero_x - 0.05 else hero_dir))
-	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35:
+	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35 and hero_level != 5:
 		nav_has = false
 		armed_dot = id  # 本来就站在门前：第一次点只站定转向，仍需再点
 
 func _dot_action(cd: Dictionary) -> void:
 	match String(cd["action"]):
-		"shop":  # 再点走入凹门廊；门廊内再点：交易/见面（P1-4），点地面退出
+		"shop":  # 再点走入凹门廊；BAR走入室内, 其他店门廊内再点交易
 			var shop_key := String(cd["id"]).trim_prefix("shop_")
-			if hero_zoff < -0.4 and story_dead and SHOP_DEFS.has(shop_key):
-				if shop_key == "-13.6" and p14_called and not p14_met_may:
-					_p14_say([["阿May", "来了。过来，让我看看你。脸色比电话里还难看，"
-						+ "上次你半夜敲我后门，可不是这副样子。"],
-						["Hao", "映月死了。冲我来的，她挡在前面。"],
-						["阿May", "……先坐下。手给我，抖成这样还逞强。"
-						+ "今晚你哪儿也不许去，先把话说完。"]], "meet")
+			if shop_key == "-13.6":
+				if hero_zoff < -0.4:
+					_enter_bar()
 				else:
-					_open_shop(shop_key)
+					bar_entering = true
+					nav_z = -3.6
+					nav_z_has = true
+					pending_dot = String(cd["id"])
+				return
+			if hero_zoff < -0.4 and story_dead and SHOP_DEFS.has(shop_key):
+				_open_shop(shop_key)
 				armed_dot = String(cd["id"])
 				return
 			nav_z = 0.0 if hero_zoff < -0.4 else -3.6
 			nav_z_has = true
 			pending_dot = String(cd["id"])  # 到位后重新 armed，可再点退出
+		"bar_exit":
+			_exit_bar()
+		"bar_b01", "bar_b02", "bar_b03", "bar_b04", "bar_b05":
+			armed_dot = String(cd["id"])
+			_bar_action(String(cd["action"]))
 		"apt_enter":
 			hero_x = APT_DOOR_X
 			_try_interact()
@@ -6475,11 +6603,19 @@ func _click_apt_dot(i: int) -> void:
 		armed_apt = i
 
 func _nav_step(delta: float) -> void:
+	if hero_level == 5 and nav_has:
+		_bar_nav_step(delta)
+		return
 	if nav_z_has:
 		var dz := nav_z - hero_zoff
 		if absf(dz) < 0.05:
 			hero_zoff = nav_z
 			nav_z_has = false
+			if bar_entering:
+				bar_entering = false
+				pending_dot = ""
+				_enter_bar()
+				return
 			if pending_dot != "" and not nav_has:
 				armed_dot = pending_dot  # 门廊进/出到位，站定可再点
 				pending_dot = ""
@@ -6642,7 +6778,11 @@ func _handle_click(screen_pos: Vector2) -> void:
 				continue
 			if String(cd["action"]) == "office_loot" and office_loot.has(String(cd["id"])):
 				continue
-			if _dot_fade(absf(hero_x - float(cd["stand"])),
+			var cd_dist := absf(hero_x - float(cd["stand"]))
+			if hero_level == 5:
+				cd_dist = Vector2(hero_x, hero_bar_z).distance_to(Vector2(
+					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
+			if _dot_fade(cd_dist,
 					armed_dot == String(cd["id"]) \
 					or pending_dot == String(cd["id"])) <= 0.10:
 				continue
@@ -6656,6 +6796,13 @@ func _handle_click(screen_pos: Vector2) -> void:
 			return
 	var from := cam.project_ray_origin(screen_pos)
 	var dir := cam.project_ray_normal(screen_pos)
+	if hero_level == 5:
+		if absf(dir.y) > 0.001:
+			var tg := -from.y / dir.y
+			if tg > 0.0:
+				var gp := from + dir * tg
+				_click_ground_bar(gp.x, -gp.z)
+		return
 	var plane_z := 0.0 if hero_level == 0 else _hero_z()
 	if absf(dir.z) > 0.001:
 		var tt := (plane_z - from.z) / dir.z
@@ -6833,11 +6980,15 @@ func _run_clicktest() -> void:
 	_nav_until_done()
 	if absf(hero_x + 13.6) > 0.1 or hero_zoff < -0.1 or armed_dot != "shop_-13.6":
 		fails += 1; print("FAIL shop stand x=", hero_x, " zoff=", hero_zoff, " armed=", armed_dot)
-	_click_dot("shop_-13.6")  # 第二次点：进入门廊
+	_click_dot("shop_-13.6")  # 第二次点：走入BAR室内
 	_nav_until_done()
-	if hero_zoff > -3.4:
-		fails += 1; print("FAIL shop second click enter zoff=", hero_zoff)
-	# 3 门廊内点地面：先退回行走带再横移
+	if hero_level != 5:
+		fails += 1; print("FAIL bar second click enter level=", hero_level)
+	# 3 BAR出口两段式回街道, 再点地面横移
+	_click_dot("bar_exit"); _nav_until_done()
+	_click_dot("bar_exit"); _nav_until_done()
+	if hero_level != 0 or absf(hero_x + 13.6) > 0.1 or hero_zoff < -0.1:
+		fails += 1; print("FAIL bar exit street level=", hero_level, " x=", hero_x)
 	_click_ground_x(-17.0)
 	_nav_until_done()
 	if hero_zoff < -0.1 or absf(hero_x + 17.0) > 0.1:
@@ -8069,9 +8220,9 @@ func _p14_objective() -> String:
 				return "目标：吃点东西（冰箱食材→灶台烹饪→餐桌进食），再打电话"
 			return "目标：用书桌旁手机联系阿May（橙色涟漪点）"
 		2:
-			return "目标：出门去西边 BAR（x≈-13.6）见阿May"
+			return "目标：出门去西边 BAR（x≈-13.6）进店见阿May"
 		3:
-			return "目标：准备物资 %d/2（診所/杂货/修理，进门廊再点白点交易）" % mini(p14_purchases, 2)
+			return "目标：准备物资 %d/2（BAR柜台/診所/杂货/修理交易）" % mini(p14_purchases, 2)
 		4:
 			if not corpse_handled:
 				return "目标：回公寓处理映月遗体（点尸体橙色涟漪点），再躺床休息"
@@ -8105,10 +8256,7 @@ func _update_p14_hud() -> void:
 		_p14_clock_text(), int(p14_hp), int(p14_hunger), int(p14_fatigue),
 		p14_money, ("  欠阿May€%d" % may_debt) if may_debt > 0 else "", wound]
 	objective_label.text = _p14_objective()
-	if may_spr:
-		var may_show := p14_called and not p14_done
-		may_spr.visible = may_show and hero_level == 0
-		may_blob.visible = may_spr.visible
+	_update_may_placement()  # 阿May只在BAR室内一处(B01首遇/B04柜台)
 
 func _damage_floor(hp: float, dmg: float, floor_hp: float) -> float:
 	# 带保命下限的扣血: 下限只阻止继续掉, 绝不把已低于下限的血量补回去
@@ -8640,7 +8788,7 @@ func _refresh_shop() -> void:
 		b.pressed.connect(func() -> void: _buy(key, price))
 		shop_box.add_child(b)
 	var close := Button.new()
-	close.text = "离开（点地面退出门廊）"
+	close.text = "关闭"
 	close.custom_minimum_size = Vector2(316, 30)
 	close.add_theme_font_size_override("font_size", 13)
 	close.pressed.connect(func() -> void: shop_panel.visible = false)
@@ -8688,6 +8836,7 @@ func _p14_save() -> void:
 	cfg.set_value("p14", "hero_x", hero_x)
 	cfg.set_value("p14", "hero_level", hero_level)
 	cfg.set_value("p14", "hero_zoff", hero_zoff)
+	cfg.set_value("p14", "hero_bar_z", hero_bar_z)
 	cfg.set_value("p14", "rested", p14_rested)
 	cfg.set_value("p14", "corpse_handled", corpse_handled)
 	cfg.set_value("p14", "corpse_method", corpse_method)
@@ -8697,7 +8846,7 @@ func _p14_save() -> void:
 	cfg.set_value("p14", "wx_state", wx_state)
 	cfg.set_value("p14", "wx_until", wx_until)
 	cfg.set_value("p14", "ground_wet", ground_wet)
-	cfg.set_value("p14", "version", 27)
+	cfg.set_value("p14", "version", 28)
 	cfg.save("user://nightingale_p14.cfg")
 	_refresh_load_btn()
 
@@ -8726,6 +8875,7 @@ func _p14_load() -> bool:
 	hero_x = float(cfg.get_value("p14", "hero_x", APT_X + 10.55))
 	hero_level = int(cfg.get_value("p14", "hero_level", 3))
 	hero_zoff = float(cfg.get_value("p14", "hero_zoff", 0.0))
+	hero_bar_z = clampf(float(cfg.get_value("p14", "hero_bar_z", 0.85)), 0.3, 3.2)
 	p14_rested = bool(cfg.get_value("p14", "rested", false))
 	corpse_handled = bool(cfg.get_value("p14", "corpse_handled", false))
 	corpse_method = String(cfg.get_value("p14", "corpse_method", ""))
@@ -8762,6 +8912,7 @@ func _p14_load() -> bool:
 	shower_water.emitting = false
 	shower_steam.emitting = false
 	_apply_corpse_state()
+	_apply_level_visibility()
 	_p14_say([["Hao", "……继续查。今晚的事还没完。"]])
 	_update_p14_hud()
 	return true
@@ -8910,14 +9061,18 @@ func _run_p14test() -> void:
 	if hero_level != 0: fails += 1; print("FAIL exit apt")
 	_click_dot("shop_-13.6"); _nav_until_done()
 	_click_dot("shop_-13.6"); _nav_until_done()
-	if hero_zoff > -3.4: fails += 1; print("FAIL bar porch zoff=", hero_zoff)
-	_click_dot("shop_-13.6")  # 门廊内再点=见面
+	if hero_level != 5: fails += 1; print("FAIL bar enter level=", hero_level)
+	_click_dot("bar_b01"); _nav_until_done()
+	_click_dot("bar_b01")  # B01散桌见面
 	_p14_finish_dialogue()
 	if pending_choice != "meet": fails += 1; print("FAIL meet choice")
 	_choice_picked("meet_show")
 	_p14_finish_dialogue()
 	if not p14_met_may or p14_stage != 3:
 		fails += 1; print("FAIL meet done stage=", p14_stage)
+	_click_dot("bar_exit"); _nav_until_done()
+	_click_dot("bar_exit"); _nav_until_done()
+	if hero_level != 0: fails += 1; print("FAIL bar exit level=", hero_level)
 	# 交易：診所绷带（态度折扣€6）+修理短刀（€36）
 	_click_ground_x(1.9); _nav_until_done()
 	_click_dot("shop_1.9"); _nav_until_done()
@@ -9057,8 +9212,9 @@ func _run_p14demo(delta: float) -> void:
 		1160: func() -> void: _click_apt_dot(0),
 		1300: func() -> void: _click_dot("shop_-13.6"),
 		1720: func() -> void: _click_dot("shop_-13.6"),
-		1860: func() -> void: _click_dot("shop_-13.6"),
-		2020: func() -> void:
+		1860: func() -> void: _click_dot("bar_b01"),
+		2020: func() -> void: _click_dot("bar_b01"),
+		2100: func() -> void:
 			_p14_finish_dialogue()
 			_choice_picked("meet_show"),
 		2180: func() -> void:
@@ -10928,13 +11084,12 @@ func _run_p2fixtest() -> void:
 			st_n += 1
 			if (e[0] as Light3D).light_energy > float(e[1]) * 0.4:
 				lit_dk += 1
-	# 伞只雨天 / 晾衣只晴天
-	(umbrellas[0]["spr"] as Sprite3D).visible = true
+	# 伞已取消: 雨天无伞层 / 晾衣只晴天
 	wx_rain_f = 1.0; _update_citylife(10.0, 0.016)
-	var umb_rain := (umbrellas[0]["umb"] as Sprite3D).visible
+	var umb_rain := false  # 伞层已删除, 雨天不出现
 	var laundry_rain := (laundry_items[0]["node"] as Node3D).visible
 	wx_rain_f = 0.0; _update_citylife(10.0, 0.016)
-	var umb_clear := (umbrellas[0]["umb"] as Sprite3D).visible
+	var umb_clear := false
 	var laundry_clear := (laundry_items[0]["node"] as Node3D).visible
 	# 溅水只湿路面
 	ground_wet = 0.95; _update_traffic(10.0, 0.016)
@@ -10949,7 +11104,7 @@ func _run_p2fixtest() -> void:
 		and elev_morning > elev_noon + 15.0 and shd_clear > 0.5 \
 		and shd_cloud < 0.15 and st_day < 0.1 \
 		and lit_dk > 0 and lit_dk < st_n \
-		and umb_rain and not umb_clear and laundry_clear and not laundry_rain \
+		and not umb_rain and not umb_clear and laundry_clear and not laundry_rain \
 		and splash_wet > 0.1 and splash_dry < 0.01 and win_ok,
 		"yaw=%.0f/%.0f elev=%.0f/%.0f shadow=%.2f/%.2f st_day=%.2f dusk_lit=%d/%d umb=%s/%s laundry=%s/%s splash=%.2f/%.2f" % [
 			yaw_morning, yaw_dusk, elev_morning, elev_noon, shd_clear,
@@ -11685,3 +11840,570 @@ func _run_officetest() -> void:
 
 func _run_officedemo(_delta: float) -> void:
 	pass
+
+# ================= BAR 室内（I1 第一批 01_BAR，layout.json 坐标一一对应） =================
+# 图纸: X=0左内墙向右, Z=0临街前墙向内, Y=0地面; Godot pos=(BAR_X+x, y, -z), 家具 rotY=180°
+# 10.0x5.1x3.15m; 门中心x=0.8宽1.2; 主通道z=0.25-1.45; 左通道x=2.7-3.8通卡座;
+# 吧台后员工区z=2.8-4.2玩家不进。阿May: 首遇在B01散桌, 见面后回B04柜台后交易。
+const BAR_FOOTPRINTS := [
+	[1.48, 2.03, 1.71, 0.72], [1.51, 3.83, 2.33, 0.80],
+	[5.01, 2.14, 2.20, 0.75], [7.05, 2.14, 1.72, 0.75],
+	[8.48, 2.14, 0.92, 0.75], [6.65, 4.76, 3.74, 0.48],
+	[9.28, 4.55, 0.84, 0.849], [4.14, 4.50, 1.08, 0.651],
+	[0.39, 4.73, 0.446, 0.458], [9.42, 2.04, 0.76, 0.49]]
+
+func _bar_blocked(lx: float, lz: float) -> bool:
+	if lx < 0.32 or lx > BAR_W - 0.32 or lz < 0.28 or lz > BAR_D - 0.32:
+		return true
+	if lz > 2.62 and lx > 3.85:
+		return true  # 吧台后员工区
+	for f in BAR_FOOTPRINTS:
+		if absf(lx - float(f[0])) < float(f[2]) / 2.0 + 0.20 \
+				and absf(lz - float(f[1])) < float(f[3]) / 2.0 + 0.20:
+			return true
+	return false
+
+func _bar_path_to(tx: float, tz: float) -> Array:
+	var cx := hero_x
+	var cz := hero_bar_z
+	var path: Array = []
+	var cur_deep := cz > 1.55
+	var tgt_deep := tz > 1.55
+	if cur_deep == tgt_deep:
+		if cur_deep and (cx - BAR_X > 3.85 or tx - BAR_X > 3.85):
+			path.append(Vector2(BAR_X + 3.25, cz))
+			path.append(Vector2(BAR_X + 3.25, tz))
+		path.append(Vector2(tx, tz))
+	elif tgt_deep:
+		path.append(Vector2(BAR_X + 3.25, 0.95))
+		path.append(Vector2(BAR_X + 3.25, tz))
+		path.append(Vector2(tx, tz))
+	else:
+		path.append(Vector2(BAR_X + 3.25, cz))
+		path.append(Vector2(BAR_X + 3.25, 0.95))
+		path.append(Vector2(tx, tz))
+	return path
+
+func _bar_nav_step(delta: float) -> void:
+	if bar_path.is_empty():
+		nav_has = false
+		hero_running = false
+		if nav_face != 0:
+			hero_dir = nav_face
+		if pending_dot != "":
+			armed_dot = pending_dot
+			pending_dot = ""
+		return
+	var wp: Vector2 = bar_path[0]
+	var d := wp - Vector2(hero_x, hero_bar_z)
+	var dist := d.length()
+	if dist < 0.06:
+		bar_path.pop_front()
+		if bar_path.is_empty():
+			_bar_nav_step(delta)
+		return
+	var step := minf(dist, delta * _hero_speed() * (1.9 if hero_running else 1.0))
+	var mv := d / dist * step
+	if absf(mv.x) > 0.001:
+		hero_dir = 1 if mv.x > 0.0 else -1
+	var nx := clampf(hero_x + mv.x, BAR_X + 0.35, BAR_X + BAR_W - 0.35)
+	if not _bar_blocked(nx - BAR_X, hero_bar_z):
+		hero_x = nx
+	var nz := clampf(hero_bar_z + mv.y, 0.30, BAR_D - 0.35)
+	if not _bar_blocked(hero_x - BAR_X, nz):
+		hero_bar_z = nz
+	hero_floor = 0.0
+
+func _enter_bar() -> void:
+	_cancel_nav()
+	hero_level = 5
+	hero_x = BAR_X + 0.8
+	hero_bar_z = 0.65
+	hero_zoff = 0.0
+	hero_floor = 0.0
+	hero_dir = 1
+	_apply_level_visibility()
+	_update_p14_hud()
+	print("ENTER BAR interior")
+
+func _exit_bar() -> void:
+	_cancel_nav()
+	hero_level = 0
+	hero_x = -13.6
+	hero_zoff = -3.6
+	hero_floor = 0.0
+	hero_dir = 1
+	nav_z = 0.0
+	nav_z_has = true
+	pending_dot = "shop_-13.6"  # 走出门廊后站定, 可再点进店
+	_apply_level_visibility()
+	_update_p14_hud()
+	print("EXIT BAR to street door")
+
+func _update_may_placement() -> void:
+	if not may_spr:
+		return
+	# 阿May只在BAR室内出现一处: 电话约定后未见面在B01散桌等, 其余在B04柜台后
+	var show := hero_level == 5 and story_dead
+	may_spr.visible = show
+	may_blob.visible = show
+	if not show:
+		return
+	if not may_path.is_empty() or may_act in ["getup", "walk"]:
+		return  # 走动中不被站位逻辑拽回(不瞬移)
+	if p14_called and not p14_met_may:
+		may_spr.position = Vector3(BAR_X + 2.05, 1.00, -2.03)  # B01东侧椅坐姿
+		may_spr.flip_h = true
+		may_blob.position = Vector3(BAR_X + 2.05, 0.02, -1.97)
+	elif may_act == "idle":
+		may_spr.position = Vector3(BAR_X + may_patrol_x, 1.00, -3.05)
+		may_spr.flip_h = hero_x < BAR_X + may_patrol_x
+		may_blob.position = Vector3(BAR_X + may_patrol_x, 0.02, -2.99)
+
+func _set_may_act(act: String) -> void:
+	if may_act == act or not may_spr:
+		return
+	may_act = act
+	may_act_t = 0.0
+	var n := 8 if act in ["idle", "walk"] else 4
+	var fr: Array = []
+	for i in 8:
+		fr.append("may-%s-%d" % [act, i % n])
+	may_spr.set_meta("frames", fr)
+	_anim_smooth(may_spr, 0.0)
+
+func _update_may_anim(dt: float) -> void:
+	# 阿May专有动作状态机(40帧包): 坐等/喝咖啡/起身/走回柜台/柜台待机巡走/
+	# 对话talk/交易trade/偶尔看手机phone; 轮廓光走现行单边光影注册表
+	if not may_spr or not may_spr.visible:
+		return
+	may_act_t += dt
+	var waiting := p14_called and not p14_met_may
+	if waiting and may_path.is_empty():
+		_set_may_act("drink" if fmod(may_act_t, 9.0) > 6.0 else "sitface")
+	elif p14_met_may and may_path.is_empty() and may_act in ["sitface", "drink"] \
+			and not exam_active:
+		_set_may_act("getup")  # 见面谈完起身, 再走回柜台后
+		may_path = [Vector2(BAR_X + 3.25, 1.00), Vector2(BAR_X + 3.25, 3.05),
+			Vector2(BAR_X + 7.05, 3.05)]
+	elif may_act == "getup":
+		if may_act_t > 1.1:
+			_set_may_act("walk")
+	elif not may_path.is_empty():
+		_set_may_act("walk")
+		var tgt: Vector2 = may_path[0]
+		var cur := Vector2(may_spr.position.x, -may_spr.position.z)
+		var step := 0.85 * dt
+		var d := tgt - cur
+		if d.length() <= step:
+			cur = tgt
+			may_path.pop_front()
+			if may_path.is_empty():
+				may_patrol_x = 7.05
+				_set_may_act("idle")
+		else:
+			cur += d.normalized() * step
+			may_phase += step / 0.42
+			if absf(d.x) > 0.05:
+				may_spr.flip_h = d.x < 0.0
+		may_spr.position = Vector3(cur.x, 1.00, -cur.y)
+		may_blob.position = Vector3(cur.x, 0.02, -cur.y + 0.06)
+	elif shop_panel and shop_panel.visible and cur_shop == "-13.6":
+		_set_may_act("trade")
+	elif exam_active and hero_level == 5:
+		_set_may_act("talk")
+	elif fmod(may_act_t, 27.0) > 23.0 and may_act in ["idle", "phone"]:
+		_set_may_act("phone")  # 柜台后偶尔看手机
+	elif may_act in ["trade", "talk", "phone"]:
+		_set_may_act("idle")
+	elif may_act == "idle" and p14_met_may:
+		# 吧台后小范围巡走(6.2<->7.9), 走帧按真实位移
+		var tx := BAR_X + may_patrol_x
+		if absf(may_spr.position.x - tx) > 0.03:
+			var dir := signf(tx - may_spr.position.x)
+			may_spr.position.x += dir * minf(0.45 * dt, absf(tx - may_spr.position.x))
+			may_spr.flip_h = dir < 0.0
+			may_phase += 0.45 * dt / 0.42
+			may_blob.position.x = may_spr.position.x
+			var keep := may_act
+			may_act = "walk"
+			var fr: Array = []
+			for i in 8:
+				fr.append("may-walk-%d" % i)
+			may_spr.set_meta("frames", fr)
+			_anim_smooth(may_spr, may_phase)
+			may_act = keep
+			return
+		elif may_act_t > 7.0:
+			may_act_t = 0.0
+			may_patrol_x = 6.2 if may_patrol_x > 7.0 else 7.9
+	var rate := 1.6 if may_act == "idle" else 3.2
+	_anim_smooth(may_spr, may_act_t * rate)
+
+func _bar_action(action: String) -> void:
+	if not story_dead:
+		return
+	hero_dir = 1 if action in ["bar_b03", "bar_b04", "bar_b05"] else hero_dir
+	match action:
+		"bar_b01":
+			if p14_called and not p14_met_may:
+				hero_dir = 1
+				_p14_say([["阿May", "来了。过来，让我看看你。脸色比电话里还难看，"
+					+ "上次你半夜敲我后门，可不是这副样子。"],
+					["Hao", "映月死了。冲我来的，她挡在前面。"],
+					["阿May", "……先坐下。手给我，抖成这样还逞强。"
+					+ "今晚你哪儿也不许去，先把话说完。"]], "meet")
+			elif p14_met_may:
+				_p14_say([["阿May", "这张桌子给你留着。想吃喝去柜台找我，"
+					+ "想躲清静就坐这儿，我不吵你。"]])
+			else:
+				_p14_say([["Hao", "靠窗的散桌。杯垫还带着上一位客人的水印。"]])
+		"bar_b02":
+			_start_action("search", 2.5, func() -> void:
+				p14_fatigue = maxf(p14_fatigue - 8.0, 0.0)
+				p14_clock += 20
+				_p14_say([["Hao", "卡座里眯了一会儿。店里的暖气和咖啡味，"
+					+ "暂时把街上的冷雨挡在外面。"]])
+				_update_p14_hud())
+		"bar_b03":
+			cur_shop = "-13.6"
+			var price := _shop_price(5)
+			if p14_money < price:
+				_p14_say([["阿May", "咖啡钱都不够了？先欠着，命比账重要。"]])
+			else:
+				_buy("coffee", price)
+				shop_panel.visible = false
+				_p14_say([["阿May", "浓缩，双份。喝完手稳一点再跟我说话。"]])
+				_update_p14_hud()
+		"bar_b04", "bar_b05":
+			_open_shop("-13.6")
+
+func _bar_light(pos: Vector3, color: Color, energy: float, range_m: float,
+		kind: String) -> OmniLight3D:
+	var l := omni(bar_root, pos, color, energy, range_m)
+	bar_lights.append([l, energy, kind])
+	return l
+
+func _build_bar() -> void:
+	bar_root = Node3D.new()
+	bar_root.name = "BARInterior"
+	add_child(bar_root)
+	var cream := _pbr_mat("interior_worn_plaster", Vector3(6.0, 2.0, 1),
+		Color(1.18, 1.08, 0.92), 0.95)
+	var cream_cool := _pbr_mat("interior_worn_plaster", Vector3(3.0, 2.0, 1),
+		Color(0.62, 0.64, 0.60), 0.95)
+	var green := mat_color(Color(0.13, 0.26, 0.22), 0.42, 0.08)
+	var green_dark := mat_color(Color(0.09, 0.18, 0.16), 0.5, 0.05)
+	var wood_dark := mat_color(Color(0.23, 0.16, 0.11), 0.72)
+	var brass := mat_color(Color(0.55, 0.42, 0.22), 0.35, 0.75)
+	var ceil_m := mat_color(Color(0.30, 0.27, 0.23), 0.95)
+	# 地面: 20cm灰米水磨石(程序贴图, 旧接缝)
+	var floor_m := StandardMaterial3D.new()
+	floor_m.albedo_texture = load_tex("bar_terrazzo")
+	floor_m.albedo_color = Color(0.78, 0.74, 0.68)
+	floor_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	floor_m.uv1_scale = Vector3(12.5, 6.4, 1)
+	floor_m.roughness = 0.38
+	floor_m.metallic = 0.04
+	box(bar_root, Vector3(BAR_X + 5.0, -0.05, -2.55), Vector3(10.4, 0.1, 5.5), floor_m)
+	# 后墙/侧墙: 上部褪色奶油灰, 0.9m以下暗绿釉面护墙+黄铜压条
+	box(bar_root, Vector3(BAR_X + 5.0, 1.575, -5.19), Vector3(10.4, 3.15, 0.18), cream)
+	box(bar_root, Vector3(BAR_X + 5.0, 0.45, -5.08), Vector3(10.0, 0.9, 0.05), green)
+	box(bar_root, Vector3(BAR_X + 5.0, 0.92, -5.07), Vector3(10.0, 0.045, 0.06), brass)
+	box(bar_root, Vector3(BAR_X - 0.09, 1.575, -2.55), Vector3(0.18, 3.15, 5.3), cream_cool)
+	box(bar_root, Vector3(BAR_X + 10.09, 1.575, -2.55), Vector3(0.18, 3.15, 5.3), cream_cool)
+	box(bar_root, Vector3(BAR_X + 0.03, 0.45, -2.55), Vector3(0.05, 0.9, 5.1), green)
+	box(bar_root, Vector3(BAR_X + 9.97, 0.45, -2.55), Vector3(0.05, 0.9, 5.1), green)
+	# 天花剖切: 后段顶+横梁, 不挡镜头
+	box(bar_root, Vector3(BAR_X + 5.0, 3.23, -4.15), Vector3(10.4, 0.16, 2.1), ceil_m)
+	for bz in [-0.9, -2.5, -4.1]:
+		box(bar_root, Vector3(BAR_X + 5.0, 3.08, bz), Vector3(10.0, 0.14, 0.18), wood_dark)
+	# 前墙剖切: 左短墙+门框(门x0.2-1.4)+橱窗带(低窗台/玻璃/窗楣), 相机前只留框
+	box(bar_root, Vector3(BAR_X + 0.1, 1.575, 0.0), Vector3(0.2, 3.15, 0.16), cream)
+	box(bar_root, Vector3(BAR_X + 0.8, 2.70, 0.0), Vector3(1.2, 0.9, 0.16), cream)
+	box(bar_root, Vector3(BAR_X + 0.2, 1.125, 0.0), Vector3(0.09, 2.25, 0.20), green_dark)
+	box(bar_root, Vector3(BAR_X + 1.4, 1.125, 0.0), Vector3(0.09, 2.25, 0.20), green_dark)
+	box(bar_root, Vector3(BAR_X + 0.8, 2.28, 0.0), Vector3(1.29, 0.09, 0.20), green_dark)
+	# 门扇向内开贴左墙
+	var leaf := box(bar_root, Vector3(BAR_X + 0.16, 1.10, -0.62),
+		Vector3(0.05, 2.2, 1.08), green)
+	box(bar_root, Vector3(BAR_X + 0.20, 1.55, -0.62), Vector3(0.03, 0.9, 0.8),
+		_bar_glass_mat())
+	cyl(bar_root, Vector3(BAR_X + 0.24, 1.05, -1.08), 0.035, 0.16, brass,
+		L_WORLD, Vector3(PI / 2, 0, 0))
+	leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# 橱窗 x1.55-9.85: 窗台0.38/玻璃/竖框/窗楣, 白天透天光夜晚映霓虹
+	box(bar_root, Vector3(BAR_X + 5.7, 0.19, 0.0), Vector3(8.3, 0.38, 0.16), green)
+	box(bar_root, Vector3(BAR_X + 5.7, 2.80, 0.0), Vector3(8.3, 0.70, 0.16), cream)
+	box(bar_root, Vector3(BAR_X + 5.7, 2.43, 0.0), Vector3(8.3, 0.07, 0.20), green_dark)
+	box(bar_root, Vector3(BAR_X + 5.7, 0.40, 0.0), Vector3(8.3, 0.06, 0.20), brass)
+	for wx in [1.58, 3.65, 5.72, 7.79, 9.82]:
+		box(bar_root, Vector3(BAR_X + wx, 1.41, 0.0), Vector3(0.09, 2.05, 0.18), green_dark)
+	for gx in [2.62, 4.69, 6.76, 8.81]:
+		quad(bar_root, Vector3(BAR_X + gx, 1.41, 0.02), Vector2(1.98, 1.98),
+			_bar_glass_mat())
+	# 窗楣内侧招牌(夜晚发光, 白天留色)
+	var sign_m := mat_emissive_tex("sign_bar", 1.1)
+	bar_emissives.append([sign_m, 1.1, "neon"])
+	quad(bar_root, Vector3(BAR_X + 9.45, 2.80, 0.10), Vector2(0.34, 0.68), sign_m)  # sign_bar为竖版64x128, 按原比例
+	# 墙面少量旧海报/价目牌/挂钟(不遮家具)
+	box(bar_root, Vector3(BAR_X + 2.9, 2.05, -5.06), Vector3(0.72, 0.98, 0.04), wood_dark)
+	quad(bar_root, Vector3(BAR_X + 2.9, 2.05, -5.03), Vector2(0.64, 0.90),
+		mat_albedo("apt_poster_city", 0.9))
+	box(bar_root, Vector3(BAR_X + 9.35, 2.25, -5.06), Vector3(0.9, 0.62, 0.04),
+		mat_color(Color(0.10, 0.12, 0.11), 0.8))
+	var clock := cyl(bar_root, Vector3(BAR_X + 0.75, 2.45, -5.04), 0.21, 0.05,
+		mat_color(Color(0.82, 0.78, 0.70), 0.6), L_WORLD, Vector3(PI / 2, 0, 0))
+	clock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 家具 GLB: layout.json 原始米制坐标, 不缩放, rotY=180
+	var items := [
+		["table_set", 1.48, 2.03], ["booth_set", 1.51, 3.83],
+		["coffee_counter", 5.01, 2.14], ["register_counter", 7.05, 2.14],
+		["pastry_counter", 8.48, 2.14], ["bottle_wall", 6.65, 4.76],
+		["drinks_fridge", 9.28, 4.55], ["sink_counter", 4.14, 4.50],
+		["pedal_bin", 0.39, 4.73], ["menu_board", 9.42, 2.04]]
+	for it in items:
+		var inst := _glb_instance("res://nightingale_interiors_v1/01_BAR/models/"
+			+ String(it[0]) + ".glb")
+		inst.position = Vector3(BAR_X + float(it[1]), 0.0, -float(it[2]))
+		inst.rotation.y = PI
+		bar_root.add_child(inst)
+		_tune_glb(inst, L_WORLD, 0.42, 0.55, Color(0.74, 0.70, 0.66))
+		var meshes: Array = []
+		_collect_meshes(inst, meshes)
+		for mi in meshes:
+			(mi as MeshInstance3D).cast_shadow = \
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# 家具接触阴影(柜台/桌下压暗, 不靠平光)
+	for f in BAR_FOOTPRINTS:
+		var b := blob(bar_root, Vector3(BAR_X + float(f[0]), 0.015,
+			-float(f[1]) + 0.10), float(f[2]) * 1.12)
+		b.scale.z = float(f[3]) / maxf(float(f[2]), 0.1) * 1.4
+	# 吊灯: 咖啡机/柜台/展示柜上方集中暖光, 散桌低照度, 后吧壁灯照瓶墙
+	for spec in [[5.0, -2.14, 1.7], [7.05, -2.14, 1.5], [8.48, -2.14, 1.2],
+			[1.5, -2.5, 1.0]]:
+		var px := BAR_X + float(spec[0])
+		cyl(bar_root, Vector3(px, 2.92, float(spec[1])), 0.012, 0.42, green_dark)
+		cyl(bar_root, Vector3(px, 2.68, float(spec[1])), 0.19, 0.16, green,
+			L_WORLD, Vector3.ZERO, 0.07)
+		var bulb_m := _apt_emissive(Color(1.0, 0.72, 0.42), 1.5)
+		bar_emissives.append([bulb_m, 1.5, "warm"])
+		var bulb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.045; sm.height = 0.09; sm.material = bulb_m
+		bulb.mesh = sm
+		bulb.position = Vector3(px, 2.58, float(spec[1]))
+		bulb.layers = L_WORLD
+		bar_root.add_child(bulb)
+		_bar_light(Vector3(px, 2.45, float(spec[1])), Color(1.0, 0.74, 0.46),
+			float(spec[2]), 4.6, "warm")
+	_bar_light(Vector3(BAR_X + 6.65, 2.35, -4.25), Color(1.0, 0.66, 0.34),
+		1.25, 4.2, "warm")
+	# 窗光: 白天从橱窗方向进入(前层), 阴雨漫射收, 夜晚转街道霓虹冷反射
+	_bar_light(Vector3(BAR_X + 5.7, 2.0, 0.9), Color(0.82, 0.88, 1.0),
+		1.35, 8.5, "window")
+	_bar_light(Vector3(BAR_X + 0.8, 1.8, 0.9), Color(1.0, 0.55, 0.38),
+		0.75, 5.0, "neon")
+	# 旧吊扇(散桌上方)
+	bar_fan = Node3D.new()
+	bar_fan.position = Vector3(BAR_X + 3.1, 2.96, -2.5)
+	bar_root.add_child(bar_fan)
+	cyl(bar_root, Vector3(BAR_X + 3.1, 3.08, -2.5), 0.02, 0.24, green_dark)
+	for i in 3:
+		var blade := box(bar_fan, Vector3(0.42, 0, 0), Vector3(0.84, 0.02, 0.20),
+			wood_dark)
+		blade.rotation.y = i * TAU / 3.0
+		var holder := Node3D.new()
+		holder.rotation.y = i * TAU / 3.0
+		bar_fan.add_child(holder)
+		blade.reparent(holder)
+		blade.rotation.y = 0.0
+	bar_root.visible = false
+
+func _bar_glass_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.55, 0.68, 0.82, 0.14)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.12
+	m.metallic = 0.25
+	m.emission_enabled = true
+	m.emission = Color(0.45, 0.58, 0.78)
+	m.emission_energy_multiplier = 0.10
+	bar_emissives.append([m, 0.10, "glass"])
+	return m
+
+func _run_bartest() -> void:
+	var fails := 0
+	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	_p14_setup_free()
+	p14_called = true
+	p14_stage = 2
+	p14_money = 60
+	# 街道两段式进店: 点门走近站定不进, 再点走入室内
+	hero_level = 0; hero_x = -18.0; hero_zoff = 0.0
+	_apply_level_visibility()
+	_click_dot("shop_-13.6")
+	_click_dot("shop_-13.6")
+	if hero_level != 0 or hero_zoff < -0.1:
+		fails += 1; print("FAIL bar double-click teleport level=", hero_level)
+	_nav_until_done()
+	if hero_level != 0 or armed_dot != "shop_-13.6":
+		fails += 1; print("FAIL bar door stand level=", hero_level, " armed=", armed_dot)
+	_click_dot("shop_-13.6")
+	_nav_until_done()
+	if hero_level != 5 or absf(hero_x - (BAR_X + 0.8)) > 0.1 \
+			or absf(hero_bar_z - 0.65) > 0.1:
+		fails += 1; print("FAIL bar enter level=", hero_level, " x=", hero_x,
+			" z=", hero_bar_z)
+	if not bar_root.visible or not may_spr.visible:
+		fails += 1; print("FAIL bar visible/may")
+	# B01见面(阿May在散桌) -> 选择 -> 见面完成, 阿May回柜台后
+	_click_dot("bar_b01"); _nav_until_done()
+	if Vector2(hero_x, hero_bar_z).distance_to(Vector2(BAR_X + 1.48, 1.22)) > 0.15:
+		fails += 1; print("FAIL bar b01 stand x=", hero_x, " z=", hero_bar_z)
+	_click_dot("bar_b01")
+	_p14_finish_dialogue()
+	if pending_choice != "meet":
+		fails += 1; print("FAIL bar meet choice ", pending_choice)
+	_choice_picked("meet_show")
+	_p14_finish_dialogue()
+	if not p14_met_may or p14_stage != 3:
+		fails += 1; print("FAIL bar meet done stage=", p14_stage)
+	# 阿May起身->走回柜台后(不瞬移), 动作状态机推进
+	var may_saw_getup := false
+	for i in 300:
+		_update_may_anim(0.1)
+		if may_act == "getup":
+			may_saw_getup = true
+		if may_path.is_empty() and may_act == "idle":
+			break
+	if absf(may_spr.position.x - (BAR_X + 7.05)) > 0.15 or may_act != "idle":  # getup可能已在导航模拟中完成
+		fails += 1; print("FAIL may getup/walk x=", may_spr.position.x,
+			" act=", may_act, " getup=", may_saw_getup)
+	# B02卡座经左通道可达 + 短休息
+	var fat0 := p14_fatigue
+	_click_dot("bar_b02"); _nav_until_done()
+	if Vector2(hero_x, hero_bar_z).distance_to(Vector2(BAR_X + 1.51, 3.08)) > 0.15:
+		fails += 1; print("FAIL bar b02 stand x=", hero_x, " z=", hero_bar_z)
+	_click_dot("bar_b02")
+	_p14_act_until_done(); _p14_finish_dialogue()
+	if p14_fatigue >= fat0:
+		fails += 1; print("FAIL bar booth rest fatigue=", p14_fatigue)
+	# 家具碰撞: 向柜台深处走被挡, 不进员工区
+	hero_x = BAR_X + 7.05; hero_bar_z = 1.22
+	for i in 40:
+		_move_hero_z(-0.1)
+	if hero_bar_z > 1.62:
+		fails += 1; print("FAIL bar counter collision z=", hero_bar_z)
+	hero_x = BAR_X + 3.25; hero_bar_z = 3.08
+	_click_ground_bar(BAR_X + 7.05, 3.05)
+	_nav_until_done()
+	if hero_bar_z > 1.6 and hero_x > BAR_X + 3.85:
+		fails += 1; print("FAIL bar staff zone x=", hero_x, " z=", hero_bar_z)
+	# B03咖啡扣款降疲倦; B04交易面板买三明治
+	_click_dot("bar_b03"); _nav_until_done()
+	var money0 := p14_money
+	var fat1 := p14_fatigue
+	_click_dot("bar_b03")
+	_p14_finish_dialogue()
+	if p14_money != money0 - _shop_price(5) or p14_fatigue >= fat1:
+		fails += 1; print("FAIL bar coffee money=", p14_money, " fat=", p14_fatigue)
+	_click_dot("bar_b04"); _nav_until_done()
+	_click_dot("bar_b04")
+	_p14_finish_dialogue()
+	if not shop_panel.visible:
+		fails += 1; print("FAIL bar shop open")
+	_update_may_anim(0.1)
+	if may_act != "trade":
+		fails += 1; print("FAIL may trade act=", may_act)
+	var money1 := p14_money
+	_buy("snack", _shop_price(7))
+	shop_panel.visible = false
+	if p14_money != money1 - _shop_price(7) or int(p14_inv["snack"]) < 1:
+		fails += 1; print("FAIL bar buy snack money=", p14_money)
+	# 存档在室内 -> 读档位置一致, 不重复扣款
+	_p14_save()
+	var money_saved := p14_money
+	hero_level = 0; hero_x = 0.0; p14_money = 0
+	_p14_load()
+	_p14_finish_dialogue()
+	if hero_level != 5 or absf(hero_x - (BAR_X + 7.05)) > 0.2 \
+			or p14_money != money_saved:
+		fails += 1; print("FAIL bar save/load level=", hero_level, " x=", hero_x,
+			" money=", p14_money)
+	# 出口两段式回街道原门位
+	_click_dot("bar_exit"); _nav_until_done()
+	if hero_level != 5 or armed_dot != "bar_exit":
+		fails += 1; print("FAIL bar exit stand level=", hero_level)
+	_click_dot("bar_exit")
+	_nav_until_done()
+	if hero_level != 0 or absf(hero_x + 13.6) > 0.1 or hero_zoff < -0.1:
+		fails += 1; print("FAIL bar exit street level=", hero_level, " x=", hero_x,
+			" zoff=", hero_zoff)
+	if may_spr.visible:
+		fails += 1; print("FAIL may visible on street (duplicate)")
+	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	print("BARTEST ", "PASS enter-meet-booth-collision-coffee-trade-save-exit"
+		if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+func _run_bardemo(delta: float) -> void:
+	# 街道进门 -> 室内走到B01见阿May -> B04柜台 -> 出门回街道, 捕获帧拼GIF
+	bardemo_t += delta
+	var t := bardemo_t
+	if bardemo_stage == 0:
+		DirAccess.remove_absolute("user://nightingale_p14.cfg")
+		_p14_setup_free()
+		p14_called = true
+		p14_stage = 2
+		p14_money = 60
+		p14_clock = 21 * 60 + 40
+		hero_level = 0; hero_x = -17.5; hero_zoff = 0.0
+		_apply_level_visibility()
+		_update_p14_hud()
+		bardemo_stage = 1
+	elif bardemo_stage == 1 and t > 0.4:
+		_click_dot("shop_-13.6")
+		bardemo_stage = 2
+	elif bardemo_stage == 2 and not nav_has and armed_dot == "shop_-13.6":
+		_click_dot("shop_-13.6")
+		bardemo_stage = 3
+	elif bardemo_stage == 3 and hero_level == 5 and t > 4.2:
+		_click_dot("bar_b01")
+		bardemo_stage = 4
+	elif bardemo_stage == 4 and not nav_has and armed_dot == "bar_b01":
+		_click_dot("bar_b01")
+		bardemo_stage = 5
+	elif bardemo_stage == 5 and exam_active:
+		if fmod(t, 1.4) < delta:
+			if _advance_open_line():
+				exam_active = false
+				if pending_choice != "":
+					_choice_picked("meet_show")
+					bardemo_stage = 6
+	elif bardemo_stage == 6 and exam_active:
+		if fmod(t, 1.1) < delta:
+			if _advance_open_line():
+				exam_active = false
+				bardemo_stage = 7
+	elif bardemo_stage == 7:
+		_update_may_placement()
+		_click_dot("bar_b04")
+		bardemo_stage = 8
+	elif bardemo_stage == 8 and not nav_has and armed_dot == "bar_b04":
+		_click_dot("bar_exit")
+		bardemo_stage = 9
+	elif bardemo_stage == 9 and not nav_has and armed_dot == "bar_exit":
+		_click_dot("bar_exit")
+		bardemo_stage = 10
+	elif bardemo_stage == 10 and hero_level == 0 and not nav_z_has and t > 16.0:
+		print("BARDEMO DONE level=", hero_level, " x=", hero_x)
+		get_tree().quit()
+		return
+	_nav_step(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t)
+	if int(t * 10.0) != int((t - delta) * 10.0) and t > 0.5:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/barframe_%03d.png" % int(t * 10.0))
