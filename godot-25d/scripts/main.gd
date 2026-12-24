@@ -296,6 +296,9 @@ var fourcmdemo_emerg_done := false
 var dodgedemo := false
 var dodgedemo_t := 0.0
 var dodgedemo_stage := 0
+var bossdemo := false
+var bossdemo_t := 0.0
+var bossdemo_stage := 0
 var p21ddemo := false
 var p21ddemo_t := 0.0
 var p21ddemo_stage := 0
@@ -655,6 +658,7 @@ func _ready() -> void:
 	statusdemo = "--statusdemo" in args
 	fourcmdemo = "--fourcmdemo" in args
 	dodgedemo = "--dodgedemo" in args
+	bossdemo = "--bossdemo" in args
 	p21ddemo = "--p21ddemo" in args
 	officedemo = "--officedemo" in args
 	officetest = "--officetest" in args
@@ -1577,7 +1581,7 @@ func _anim_smooth(spr: Sprite3D, phase: float) -> void:
 		(spr.get_meta("ghost") as Sprite3D).visible = false
 
 func _build_characters() -> void:
-	hero = sprite(self, _frames("hero2"), Vector3(hero_x, 1.00, 0.0), 0.024, Color(1.28, 1.24, 1.20))
+	hero = sprite(self, _frames("hero2"), Vector3(hero_x, 1.00, 0.0), 0.024, Color(1.02, 0.99, 0.96))
 	hero.offset = Vector2(-2, 0)  # 46px 画布剪影中心对齐
 	_ghost_of(hero)
 	# 眼睛霓虹绿微光层（不打光，克制小点）
@@ -1595,7 +1599,7 @@ func _build_characters() -> void:
 	hero_blob = blob(self, Vector3(hero_x, 0.02, 0.05), 0.95)
 	# 主角光影基准：单边轮廓光+环境调制+接触阴影，全角色统一走此注册表；
 	# capture_base: 基础调制由 _set_state 按姿势/室内暖压每帧给出，再叠环境光
-	_register_char_lighting(hero, Color(1.28, 1.24, 1.20), 1.0, hero_blob, true)
+	_register_char_lighting(hero, Color(1.02, 0.99, 0.96), 1.0, hero_blob, true)
 	# 常驻路人：男女老少剪影变体（gen_ambient.py 程序生成，暗色+轮廓光）
 	# [帧前缀, z车道, 速度, 方向, pixel_size, 帧步长m]
 	var defs := [
@@ -2203,6 +2207,19 @@ func _build_cameras_and_viewports() -> void:
 	battle_test_btn.visible = not pano
 	battle_test_btn.pressed.connect(_toggle_battle_test.bind("1v1"))
 	test_layer.add_child(battle_test_btn)
+	var boss_btn := Button.new()
+	boss_btn.text = "BOSS战"
+	boss_btn.position = Vector2(242, 8)
+	boss_btn.size = Vector2(64, 34)
+	boss_btn.add_theme_font_size_override("font_size", 14)
+	boss_btn.add_theme_color_override("font_color", Color(1.0, 0.80, 0.72))
+	boss_btn.add_theme_stylebox_override("normal", test_style)
+	boss_btn.add_theme_stylebox_override("hover", test_style)
+	boss_btn.add_theme_stylebox_override("pressed", test_style)
+	boss_btn.visible = not pano
+	boss_btn.pressed.connect(_toggle_battle_test.bind("boss"))
+	test_layer.add_child(boss_btn)
+	battle_test_btns.append(boss_btn)
 	for i in 2:
 		var sb := Button.new()
 		sb.text = "1V%d" % (i + 2)
@@ -2441,8 +2458,8 @@ func _apply_char_lighting(entry: Dictionary, k: float) -> void:
 	# 环境明暗/色温调制: 近光提亮并染光色(街道霓虹/室内暖), 远光压暗,
 	# 幅度克制不洗白; 基底含各角色固有调制(室内暖压等)
 	var base: Color = spr.modulate if bool(entry["capture_base"]) else entry["base"]
-	var tint := Color.WHITE.lerp(sample[4], 0.30 * env_w)
-	var bright := 0.86 + 0.16 * env_w
+	var tint := Color.WHITE.lerp(sample[4], 0.48 * env_w)
+	var bright := 0.60 + 0.34 * env_w  # 整体偏暗融入环境, 近光才抬, 不自带高亮
 	spr.modulate = Color(base.r * tint.r * bright, base.g * tint.g * bright,
 		base.b * tint.b * bright, base.a)
 	# 单边轮廓光掩模: 跟随当前帧/位置/翻转, flip 时左右互换
@@ -2640,23 +2657,23 @@ func _set_state(t: float) -> void:
 			or hero_custom.begins_with("hero-drag"):
 		hero.pixel_size = 0.012
 		hero.offset = Vector2(0, 0)
-		hero.modulate = Color(1.28, 1.24, 1.20)  # 新帧不无故抬亮
+		hero.modulate = Color(1.02, 0.99, 0.96)  # 新帧不无故抬亮
 	elif hero_custom.begins_with("btp-"):
 		hero.pixel_size = 0.024  # 人物帧大包战斗帧 160x112
 		hero.offset = Vector2(0, 0)
-		hero.modulate = Color(1.28, 1.24, 1.20)
+		hero.modulate = Color(1.02, 0.99, 0.96)
 	elif hero_running and hero_custom == "":
 		hero.pixel_size = 0.024
 		hero.offset = Vector2(-11, 0)
-		hero.modulate = Color(1.28, 1.24, 1.20)
+		hero.modulate = Color(1.02, 0.99, 0.96)
 	elif hero_custom.begins_with("hero-sleep"):
 		hero.pixel_size = 0.021  # v25 躺长对齐床长 1.74m
 		hero.offset = Vector2(-2, 0)
-		hero.modulate = Color(1.28, 1.24, 1.20)
+		hero.modulate = Color(1.02, 0.99, 0.96)
 	else:
 		hero.pixel_size = 0.024
 		hero.offset = Vector2(-2, 0)
-		hero.modulate = Color(1.28, 1.24, 1.20)
+		hero.modulate = Color(1.02, 0.99, 0.96)
 	if hero_level == 3:
 		hero.pixel_size *= 0.92  # 室内人物与放大后家具比例协调
 		hero.modulate *= Color(0.74, 0.64, 0.56)  # 室内暖压收高光: 脸手层次靠帧内色阶, 不平亮
@@ -3100,6 +3117,8 @@ func _process(delta: float) -> void:
 		_run_officedemo(delta)
 	elif statusdemo:
 		_run_statusdemo(delta)
+	elif bossdemo:
+		_run_bossdemo(delta)
 	elif dodgedemo:
 		_run_dodgedemo(delta)
 	elif fourcmdemo:
@@ -9541,7 +9560,7 @@ func _build_battle() -> void:
 	bt_enemy.visible = false
 	bt_enemy_blob = blob(self, Vector3(BT_ARENA_X + 1.15, 0.02, 0.06), 0.95)
 	bt_enemy_blob.visible = false
-	_register_char_lighting(bt_enemy, Color(1.46, 1.42, 1.38), 1.0, bt_enemy_blob)  # 战斗敌人同主角光影
+	_register_char_lighting(bt_enemy, Color(1.05, 1.02, 0.99), 1.0, bt_enemy_blob)  # 战斗敌人同主角光影
 	bt_light = omni(self, Vector3(BT_ARENA_X, 3.2, 3.2), Color(0.85, 0.90, 1.0), 0.0, 9.0)
 	bt_arc = Sprite3D.new()
 	bt_arc.texture = load_tex("bt-arc-0")
@@ -9664,7 +9683,7 @@ func _build_battle() -> void:
 		Vector3(BT_ARENA_X + 1.15, 1.152, 0.0), 0.024, Color(1.46, 1.42, 1.38))
 	bt_street_enemy.flip_h = true
 	bt_street_enemy.visible = false
-	_register_char_lighting(bt_street_enemy, Color(1.46, 1.42, 1.38), 1.0)  # 街道站桩敌人同主角光影
+	_register_char_lighting(bt_street_enemy, Color(1.05, 1.02, 0.99), 1.0)  # 街道站桩敌人同主角光影
 	for i in 4:
 		var o := Sprite3D.new()
 		o.pixel_size = 0.0145
@@ -11515,6 +11534,81 @@ func _run_statusdemo(delta: float) -> void:
 	if statusdemo_t >= 2.8:  # 等战斗镜头推近到位再拍(1.4s时人物虚小)
 		get_viewport().get_texture().get_image().save_png("res://battle-status-bars.png")
 		print("STATUSDEMO DONE")
+		get_tree().quit()
+
+func _run_bossdemo(delta: float) -> void:
+	# BOSS验收演示: 常服变身开场 -> 决策图 -> 连斩/齐劈/刃墙格挡/受击倒地
+	if bossdemo_stage == 0:
+		story_dead = true
+		p14_stage = 5
+		p14_hp = 100.0
+		_start_group_battle("boss", "rain", true)
+		group_battle.set_weather("rain", false, 0.50)
+		for u in group_battle.units:
+			u["hp"] = 900.0
+			u["maxhp"] = 900.0
+			u["stam"] = 200.0
+		bossdemo_stage = 1
+		bossdemo_t = 0.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		return
+	bossdemo_t += delta
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	# 变身3.4s后进决策; 随后每3.2s一轮脚本交锋
+	var phases := ["slash", "heavy", "block", "hitdown"]
+	var idx := bossdemo_stage - 1
+	if idx < phases.size() and bossdemo_t >= 4.6 + idx * 3.4:
+		var kind: String = phases[idx]
+		var pl: Dictionary = group_battle.units[0]
+		var en: Dictionary = group_battle.units[1]
+		for u in [pl, en]:
+			u["state"] = "idle"; u["act"] = ""; u["act_t"] = 0.0
+			u["queue"] = []; u["down"] = false; u["delay"] = 0.0
+			u["z"] = 0.0; u["home_z"] = 0.0
+			u["stam"] = 200.0; u["hp"] = 900.0; u["reserve"] = 0
+		pl["x"] = -0.85; en["x"] = 0.85
+		pl["facing"] = 1; en["facing"] = -1
+		match kind:
+			"slash":
+				en["queue"] = [{"act": "quick", "target": 0}, {"act": "quick", "target": 0}]
+				pl["queue"] = [{"act": "dodge", "target": 1}]
+				pl["delay"] = 0.12
+			"heavy":
+				en["queue"] = [{"act": "heavy", "target": 0}]
+				pl["queue"] = [{"act": "defend", "target": 1}]
+				pl["delay"] = 0.55
+			"block":
+				pl["queue"] = [{"act": "quick", "target": 1}, {"act": "heavy", "target": 1}]
+				en["queue"] = [{"act": "defend", "target": 0}]
+			"hitdown":
+				pl["queue"] = [{"act": "heavy", "target": 1}]
+				en["queue"] = [{"act": "quick", "target": 0}]
+				en["delay"] = 0.55
+				en["hp"] = 20.0
+				en["maxhp"] = 900.0
+		group_battle.window_open = true
+		group_battle.execute_window()
+		group_battle.log_line = {"slash": "BOSS · 六臂连斩", "heavy": "BOSS · 六刃齐劈",
+			"block": "BOSS · 刃墙格挡", "hitdown": "BOSS · 受击倒地"}[kind]
+		group_battle._refresh_ui()
+		bossdemo_stage += 1
+	var t := bossdemo_t
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 19.0:
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/boss_%03d.png" % int(t * 12.0))
+	for shot in [[1.2, "boss-transform-mid"], [3.0, "boss-transform-burst"],
+			[4.2, "boss-decision"], [5.6, "boss-slash"], [9.2, "boss-heavy"],
+			[12.4, "boss-block"], [15.8, "boss-hitdown"]]:
+		if absf(t - float(shot[0])) < delta * 0.6:
+			get_viewport().get_texture().get_image().save_png(
+				"res://%s.png" % String(shot[1]))
+	if t >= 19.0:
+		print("BOSSDEMO DONE stats=", group_battle.stats,
+			" no_escape=", group_battle.no_escape,
+			" boss_frame=", group_battle.frame_name(group_battle.units[1]),
+			" frozen_blocked=", frozen_old_blocked)
 		get_tree().quit()
 
 func _run_dodgedemo(delta: float) -> void:

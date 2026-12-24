@@ -225,6 +225,11 @@ func _load_asset_blade_anchors() -> void:
 	var raw = JSON.parse_string(FileAccess.get_file_as_string(
 		"res://assets/nightingale_blade_anchors.json"))
 	asset_blade_anchors = raw.get("anchors", {}) if raw is Dictionary else {}
+	var raw2 = JSON.parse_string(FileAccess.get_file_as_string(
+		"res://assets/boss_blade_anchors.json"))
+	if raw2 is Dictionary:
+		for k in raw2.get("anchors", {}):
+			asset_blade_anchors[k] = raw2["anchors"][k]
 const ARENA_X := 18.6  # 街道默认竞技场
 var arena_x := ARENA_X  # P2-2: 办公楼内原地开打, 由 main 设置
 var arena_y := 0.0
@@ -257,6 +262,10 @@ const WEAPONS := {
 		"cost_mult": 1.0, "dmg_mult": 1.0, "dur_mult": 1.0},
 	"tanto": {"name": "单手刀", "quick_variants": ["slash", "thrust", "slash"],
 		"cost_mult": 0.92, "dmg_mult": 0.62, "dur_mult": 0.88},
+	# 办公楼BOSS六臂六刃(Hao 2026-12-24): 快攻六臂连斩/三刃突刺轮换,
+	# 伤害高于清道夫单手刀, 动作更沉; 初版数值待 Hao 实玩裁决
+	"sixblades": {"name": "六刃", "quick_variants": ["slash", "slash", "thrust"],
+		"cost_mult": 1.05, "dmg_mult": 1.30, "dur_mult": 1.12},
 }
 const MAX_SLOTS := 4
 var main: Node3D
@@ -272,6 +281,8 @@ var gauntlet_entering := false  # 下一位正从街上走入, 进场前不攻�
 var ally_mode := "focus"       # focus/protect/pin/retreat
 var result := ""               # win/lose/escape
 var no_escape := false         # BOSS战无法撤离
+var intro_t := -1.0            # BOSS变身开场剩余时间(>=0播放中, 决策未开)
+const INTRO_DUR := 3.4         # 常服转身->膨胀->爆衣->抓刀->架势
 var log_line := ""
 var rng := RandomNumberGenerator.new()
 var demo_mode := false
@@ -408,7 +419,7 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 	ch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	ch.layers = 1
 	ch.flip_h = side == 1
-	ch.modulate = Color(1.32, 1.27, 1.22) if side == 0 else Color(1.44, 1.40, 1.36)  # unshaded基底同探索, 蓝围巾/甲胄可辨不爆蓝
+	ch.modulate = Color(0.94, 0.91, 0.88) if side == 0 else Color(1.00, 0.97, 0.94)  # 压暗融入环境(Hao 2026-12-24), 特征靠单边轮廓
 	add_child(ch)
 	# 侧面轮廓光：左右边缘白色掩模（gen_battle_rim.py 生成），运行时按场景
 	# 真实光源方位/颜色/距离染色（见 _rim_sample），光色随场景走非固定白光
@@ -476,6 +487,8 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 		"x": x, "z": zoff, "home_z": zoff, "facing": 1 if side == 0 else -1,
 		"hp": hp, "maxhp": 100.0 if is_player else hp, "stam": stam, "reserve": 0,  # reserve=空槽应急防御次数; 未用空槽回合末回体力
 		"weapon": "katana" if side == 0 else "tanto", "prof": 35.0 if is_player else 30.0,
+		"frame_who": "hero" if side == 0 else "enemy",  # btp-<who>-<act>-<i>; BOSS=boss
+		"canvas_cx": 80.0, "canvas_cy": 56.0, "ground_px": 104.0, "marker_y": 2.22,
 		"inj_leg": 0.0, "inj_arm": 0.0, "variant_i": 0, "anim": "slash",
 		"state": "idle", "act": "", "act_t": 0.0, "act_dur": 0.0, "struck": false,
 		"target": -1, "queue": [], "ai_t": rng.randf_range(0.1, 0.5),
@@ -513,7 +526,20 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	if sc == "2v2":
 		sc = "1v2"  # 多对多暂停：旧入口自动降为单对多，队友不参战
 		scenario = sc
+	intro_t = -1.0
 	match sc:
+		"boss":  # 办公楼BOSS: 常服变身开场->六臂战斗, 不可撤退
+			no_escape = true
+			var bu := _mk_unit(1, "六臂职员", 1, false, 1.75, 0.0, 260.0, 130.0, Color(2.58, 2.48, 2.38))
+			bu["weapon"] = "sixblades"
+			bu["prof"] = 45.0
+			bu["frame_who"] = "boss"
+			bu["canvas_cx"] = 96.0
+			bu["canvas_cy"] = 64.0
+			bu["ground_px"] = 118.0
+			bu["marker_y"] = 2.62
+			units.append(bu)
+			intro_t = INTRO_DUR
 		"1v1":
 			units.append(_mk_unit(1, "清道夫", 1, false, 1.55, 0.0, 95.0, 100.0, Color(2.58, 2.48, 2.38)))
 		"1v2":  # 车轮战: 画面仅1V1, 后续画外等待, 前敌死亡后下一位进场
@@ -531,6 +557,11 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	player_target = _first_enemy()
 	_open_window()
 	log_line = "决策：快攻/重攻/防御/闪避排入4槽，空槽留力应急或回体力"
+	if intro_t >= 0.0:
+		window_open = false  # 变身播完才开决策(tick 内推进)
+		for u in units:
+			u["queue"] = []  # 开场 AI 不预排, 变身期间不交锋
+		log_line = "他转过身来——西装下的东西在动"
 	stats = {"hits": 0, "parries": 0, "rolls": 0, "downs": 0, "getups": 0, "contacts": 0, "guards": 0, "breaks": 0, "slips": 0, "counters": 0, "interrupts": 0, "regen": 0,
 		"gusts": 0, "lightning": 0, "cards": 0, "sparks": 0}
 	rim_light_t = 0.0
@@ -1403,7 +1434,13 @@ func tick(delta: float) -> void:
 		battle_rim_light.light_energy = 2.6 * rim_light_t
 		var bb := bounds()
 		battle_rim_light.position = Vector3(arena_x + bb["cx"] - 2.6, arena_y + 2.5, -2.4)
-	if gauntlet_entering and result == "":
+	if intro_t >= 0.0 and result == "":
+		intro_t -= delta
+		if intro_t < 0.0:
+			_open_window()
+			log_line = "决策 · %s · 排牌或直接交锋" % dist_label(player(), unit(player_target))
+			_refresh_ui()
+	elif gauntlet_entering and result == "":
 		var cur := unit(gauntlet_current)
 		var p0 := player()
 		if not cur.is_empty() and not p0.is_empty():
@@ -1436,8 +1473,9 @@ func tick(delta: float) -> void:
 			log_line = "决策 · %s · 排牌或直接交锋" % dist_label(player(), unit(player_target))
 			_refresh_ui()
 	_tick_weather(delta, dt)
-	for u in units:
-		_tick_unit(u, dt)
+	if intro_t < 0.0:  # 变身开场: 只播序列帧, 单位不行动
+		for u in units:
+			_tick_unit(u, dt)
 	_separation(maxf(dt, delta * 0.6))  # 决策慢动作里也缓慢拉开对峙间距
 	_sync_units(delta)
 	_tick_fx(dt)  # 特效与世界同流速: 慢镜里血/火花/剑气同步跟随, 不抢跑消失
@@ -1642,7 +1680,14 @@ func _tex(n: String) -> Texture2D:
 
 func frame_name(u: Dictionary) -> String:
 	# 状态/动作进度 -> btp 帧名（四动作全身关键姿态帧序）
-	var who := "hero" if int(u["side"]) == 0 else "enemy"
+	var who := String(u.get("frame_who", "hero" if int(u["side"]) == 0 else "enemy"))
+	if intro_t >= 0.0 and who == "boss":
+		var ip := clampf(1.0 - intro_t / INTRO_DUR, 0.0, 1.0)
+		return "btp-boss-transform-%d" % clampi(int(ip * 16.0), 0, 15)
+	if u.get("dead", false) and who == "boss" and String(u["state"]) in ["downfall", "down"]:
+		var dp := clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0) \
+			if String(u["state"]) == "downfall" else 1.0
+		return "btp-boss-death-%d" % clampi(int(dp * 4.0), 0, 3)
 	if u.get("entering", false):
 		var nwe: int = FRAME_N["walk"]
 		return "btp-%s-walk-%d" % [who, clampi(int(fmod(float(u["move_phase"]), 1.0) * float(nwe)), 0, nwe - 1)]
@@ -1807,10 +1852,12 @@ func _pixel_blade_sample(u: Dictionary, width: float, life: float) -> Array:
 	var facing := -1.0 if ch.flip_h else 1.0
 	var tip_px: Array = mark["tip_px"]
 	var base_px: Array = mark["base_px"]
-	var tip := ch.position + Vector3((float(tip_px[0]) - 80.0) * sz * facing,
-		(56.0 - float(tip_px[1])) * sz, -0.04)
-	var base := ch.position + Vector3((float(base_px[0]) - 80.0) * sz * facing,
-		(56.0 - float(base_px[1])) * sz, -0.04)
+	var ccx := float(u.get("canvas_cx", 80.0))
+	var ccy := float(u.get("canvas_cy", 56.0))
+	var tip := ch.position + Vector3((float(tip_px[0]) - ccx) * sz * facing,
+		(ccy - float(tip_px[1])) * sz, -0.04)
+	var base := ch.position + Vector3((float(base_px[0]) - ccx) * sz * facing,
+		(ccy - float(base_px[1])) * sz, -0.04)
 	return [tip, base, width, life]
 
 func _blade_tip(u: Dictionary) -> Array:
@@ -1980,7 +2027,8 @@ func _sync_units(delta: float) -> void:
 		var in_stance: bool = u["state"] == "idle"
 		var want_dx := 0.0  # 小碎步靠帧内交替抬脚, 整身平移会让支撑脚滑行
 		u["render_dx"] = lerpf(float(u["render_dx"]), want_dx, clampf(delta * 6.0, 0.0, 1.0) if delta > 0.0 else 1.0)
-		spr.position = Vector3(arena_x + u["x"] + float(u["render_dx"]), arena_y + 1.152, u["z"])
+		spr.position = Vector3(arena_x + u["x"] + float(u["render_dx"]),
+			arena_y + (float(u.get("ground_px", 104.0)) - float(u.get("canvas_cy", 56.0))) * 0.024, u["z"])
 		# 闪避衣摆/围巾随动: 身体顺势倾斜, 落地回正(帧内衣摆+倾斜双随动)
 		if u["state"] == "act" and u["act"] == "dodge":
 			var dp := clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0)
@@ -2007,11 +2055,13 @@ func _sync_units(delta: float) -> void:
 			rs.flip_h = spr.flip_h
 			rs.modulate = Color(rc.r, rc.g, rc.b, 1.0) * float(pair[2])  # 背光侧 0, 不描边
 		u["hit_flash"] = maxf(0.0, u["hit_flash"] - delta)
-		var base := Color(1.32, 1.27, 1.22) if int(u["side"]) == 0 else Color(1.44, 1.40, 1.36)
+		var base := Color(0.94, 0.91, 0.88) if int(u["side"]) == 0 else Color(1.00, 0.97, 0.94)
+		if String(u.get("frame_who", "")) == "boss":
+			base = Color(1.10, 1.06, 1.02)  # 黑西装常服需可读职员轮廓, 仍融入暗部
 		# 环境明暗/色温调制(同探索全角色): 近光提亮染光色, 远光压暗, 不洗白
 		var env_w := float(sample[3])
-		var tint := Color.WHITE.lerp(sample[4], 0.30 * env_w)
-		var bright := 1.02 + 0.14 * env_w
+		var tint := Color.WHITE.lerp(sample[4], 0.48 * env_w)
+		var bright := 0.72 + 0.34 * env_w  # 偏暗融入环境, 近光抬/远光沉, 不自带高亮
 		base = Color(base.r * tint.r * bright, base.g * tint.g * bright,
 			base.b * tint.b * bright)
 		var f := clampf(u["hit_flash"] / 0.16, 0.0, 1.0)
@@ -2039,7 +2089,7 @@ func _sync_units(delta: float) -> void:
 		marker.visible = u["id"] == player_target and not u["down"] and not u.get("entering", false)
 		# 红色向下三角形箭头慢速跳动（约2.9秒一周期），不旋转
 		marker.position = Vector3(arena_x + u["x"] + float(u["render_dx"]),
-			arena_y + 2.22 + sin(time * 2.2) * 0.06, u["z"] + 0.1)
+			arena_y + float(u.get("marker_y", 2.22)) + sin(time * 2.2) * 0.06, u["z"] + 0.1)
 		marker.rotation = Vector3.ZERO
 		marker.scale = Vector3(1.3, 1.3, 1.0)
 
