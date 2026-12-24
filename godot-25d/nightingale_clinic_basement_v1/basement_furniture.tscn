@@ -1,0 +1,45 @@
+[gd_scene load_steps=7 format=3]
+[ext_resource type="PackedScene" path="res://nightingale_clinic_basement_v1/models/basement_observation_bed.glb" id="1"]
+[ext_resource type="PackedScene" path="res://nightingale_clinic_basement_v1/models/basement_cold_storage.glb" id="2"]
+[ext_resource type="PackedScene" path="res://nightingale_clinic_basement_v1/models/basement_archive_cabinet.glb" id="3"]
+[ext_resource type="PackedScene" path="res://nightingale_clinic_basement_v1/models/basement_prosthetic_bench.glb" id="4"]
+[ext_resource type="PackedScene" path="res://nightingale_clinic_basement_v1/models/basement_medical_trolley.glb" id="5"]
+[ext_resource type="PackedScene" path="res://nightingale_clinic_basement_v1/models/basement_patient_monitor.glb" id="6"]
+
+[node name="BasementFurnitureOnly" type="Node3D"]
+
+[node name="B01_Bed" parent="." instance=ExtResource("1")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,3.2,0,-2.2)
+
+[node name="B01_Bed_stand" type="Marker3D" parent="."]
+position = Vector3(3.2,0,-1.35)
+
+[node name="B02_Cold" parent="." instance=ExtResource("2")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,5.4,0,-3.9)
+
+[node name="B02_Cold_stand" type="Marker3D" parent="."]
+position = Vector3(5.4,0,-3.05)
+
+[node name="B03_Archive" parent="." instance=ExtResource("3")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,7.2,0,-3.9)
+
+[node name="B03_Archive_stand" type="Marker3D" parent="."]
+position = Vector3(7.2,0,-3.05)
+
+[node name="B04_Bench" parent="." instance=ExtResource("4")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,9.0,0,-2.2)
+
+[node name="B04_Bench_stand" type="Marker3D" parent="."]
+position = Vector3(9.0,0,-1.35)
+
+[node name="B05_Trolley" parent="." instance=ExtResource("5")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,4.76,0,-2.55)
+
+[node name="B05_Trolley_stand" type="Marker3D" parent="."]
+position = Vector3(4.76,0,-1.8)
+
+[node name="B06_Monitor" parent="." instance=ExtResource("6")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,2.35,0,-3.65)
+
+[node name="B06_Monitor_stand" type="Marker3D" parent="."]
+position = Vector3(2.35,0,-3.03)

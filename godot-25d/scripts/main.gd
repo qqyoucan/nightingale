@@ -376,6 +376,13 @@ var clinic_staff_leaf: Node3D
 var doctor_spr: Sprite3D
 var doctor_blob: MeshInstance3D
 var doctor_phase := 0.0
+var doctor_act := "write"  # 沈医生专属帧状态机(Hao 2026-12-24供包128PNG)
+var doctor_dir := "r"  # 左右独立朝向帧, 永不flip_h镜像(义肢细节)
+var doctor_act_t := 0.0
+var doctor_path: Array = []
+var doctor_routine := 0  # 0写账本 1去洗手 2洗手 3回挂号台 4电话 5待机
+var doctor_one_shot := ""
+var doctor_one_shot_t := 0.0
 var clinic_treating := false
 var clinic_staff_door_open := false
 var clinic_quest_stage := 0  # 0未触发1听闻2调查3抉择后待深夜5结算
@@ -9881,6 +9888,9 @@ func _buy(key: String, price: int) -> void:
 	if p14_money < price:
 		return
 	p14_money -= price
+	if cur_shop == "1.9":  # 沈医生递药盒交易动作(单次, 不重复扣款)
+		doctor_one_shot = "trade"
+		doctor_one_shot_t = 2.2
 	if key in ["weapon1", "weapon2", "armor1", "armor2"]:
 		match key:
 			"weapon1":
@@ -14536,17 +14546,18 @@ func _run_bardemo(delta: float) -> void:
 
 # ================= I2 诊所（level 6 表层 / level 7 地下，docs/13）=================
 # 表层 10.4x4.4 诊所9件GLB按layout.json原坐标; 员工门东端墙z=0.85初始锁闭;
-# 地下独立场景冷白低照度; 老板沈医生专属帧待Hao确认设计图, 本轮占位剪影站位。
+# 地下独立场景冷白低照度+6件专属GLB; 老板沈医生128帧专属动作(Hao供包)。
 const CLINIC_FOOTPRINTS := [
 	[1.25, 2.10, 1.66, 0.78], [3.13, 2.05, 1.678, 0.58],
 	[4.55, 3.87, 1.02, 0.60], [6.40, 2.20, 2.08, 0.85],
 	[6.40, 3.19, 2.46, 0.31], [8.62, 3.87, 0.84, 0.59],
 	[8.04, 2.15, 0.674, 0.515], [9.72, 3.87, 0.92, 0.44],
 	[9.78, 2.15, 0.38, 0.445]]
-const CLINIC_B_FOOTPRINTS := [
-	[3.20, 2.20, 2.08, 0.85], [5.40, 3.90, 1.02, 0.60],
-	[7.20, 3.90, 1.60, 0.55], [9.00, 2.20, 1.80, 0.80],
-	[10.60, 3.90, 0.92, 0.44]]
+const CLINIC_B_FOOTPRINTS := [  # 地下6GLB施工包(Hao 2026-12-24)
+	[3.20, 2.20, 2.08, 0.85], [5.40, 3.90, 1.02, 0.64],
+	[7.20, 3.90, 1.60, 0.56], [9.00, 2.20, 1.80, 0.80],
+	[10.60, 3.90, 0.92, 0.44], [4.76, 2.55, 0.54, 0.44],
+	[2.35, 3.65, 0.54, 0.44]]
 
 func _in_clinic() -> bool:
 	return hero_level in [6, 7]
@@ -14845,15 +14856,17 @@ func _build_clinic() -> void:
 			{"pos": Vector2(2.10, 0.85), "kind": "stand", "face": -1},
 			{"pos": Vector2(5.30, 0.85), "kind": "stand", "face": 1},
 			{"pos": Vector2(7.60, 0.85), "kind": "stand", "face": -1}]})
-	# 老板占位剪影(专属帧待确认设计图后接入, 不冒充成品)
-	doctor_spr = sprite(self, _frames("amb_old"),
-		Vector3(CLINIC_X + 1.25, 0.95, -2.90), 0.045,
-		Color(0.55, 0.58, 0.56))
-	doctor_spr.flip_h = true
+	# 老板沈医生专属帧(128PNG左右独立朝向, 与阿May同尺寸152x168,
+	# pixel0.012/offset-4/Y0.99脚底基准, 不沿用旧占位0.045缩放与镜像)
+	doctor_spr = sprite(self, _frames("shen-r-write"),
+		Vector3(CLINIC_X + 2.45, 0.99, -2.75), 0.012,
+		Color(0.94, 0.93, 0.90))
+	doctor_spr.offset = Vector2(-4, 0)
+	doctor_spr.flip_h = false
 	doctor_spr.visible = false
-	doctor_blob = blob(self, Vector3(CLINIC_X + 1.25, 0.02, -2.84), 0.85)
+	doctor_blob = blob(self, Vector3(CLINIC_X + 2.45, 0.02, -2.69), 0.85)
 	doctor_blob.visible = false
-	_register_char_lighting(doctor_spr, Color(0.55, 0.58, 0.56), 0.9,
+	_register_char_lighting(doctor_spr, Color(0.94, 0.93, 0.90), 0.95,
 		doctor_blob)
 	_add_indoor_face_light(doctor_spr, 0.55)
 	clinic_root.visible = false
@@ -14887,31 +14900,24 @@ func _build_clinic_basement() -> void:
 			Vector3(0.28, 0.08, 0.9), conc_dark)
 	cyl(clinic_b_root, Vector3(CLINIC_B_X + 1.05, 1.25, -3.42),
 		0.025, 2.0, steel, L_WORLD, Vector3(0, 0, 1.05))
-	# 设施: 复用诊所GLB(观察病床/冷藏药柜/货架) + 工作台/档案柜程序化
-	# (地下专属模型缺口见docs/13清单, 不冒充最终美术)
-	_clinic_glb(clinic_b_root, CLINIC_B_X, "exam_cot", 3.20, 2.20,
-		Color(0.72, 0.78, 0.78))
-	_clinic_glb(clinic_b_root, CLINIC_B_X, "medicine_cabinet", 5.40, 3.90,
-		Color(0.70, 0.80, 0.82))
+	# 设施: 地下专属6GLB施工包组合(Hao 2026-12-24, 观察床/冷藏/
+	# 档案柜/义肢台/推车/监测仪), 组合原点CLINIC_B_X不旋转;
+	# 原supply_shelf保留I1模型。材质保留PBR原色弱去饱和, 过场景光照。
+	var furn := _glb_instance(
+		"res://nightingale_clinic_basement_v1/basement_furniture.tscn")
+	furn.position = Vector3(CLINIC_B_X, 0, 0)
+	clinic_b_root.add_child(furn)
+	_tune_glb(furn, L_WORLD, 0.12, 0.45, Color(0.88, 0.92, 0.92))
+	var fmeshes: Array = []
+	_collect_meshes(furn, fmeshes)
+	for mi in fmeshes:
+		(mi as MeshInstance3D).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for bp in [[3.20, 2.20], [5.40, 3.90], [7.20, 3.90], [9.00, 2.20]]:
+		blob(clinic_b_root, Vector3(CLINIC_B_X + float(bp[0]), 0.015,
+			-float(bp[1]) + 0.08), 1.1)
 	_clinic_glb(clinic_b_root, CLINIC_B_X, "supply_shelf", 10.60, 3.90,
 		Color(0.66, 0.70, 0.68))
-	_clinic_glb(clinic_b_root, CLINIC_B_X, "medical_trolley", 4.35, 2.15,
-		Color(0.72, 0.76, 0.74))
-	# 档案柜(7.2,3.9)与义肢工作台(9.0,2.2): 钢柜+台面+义肢件剪影
-	box(clinic_b_root, Vector3(CLINIC_B_X + 7.2, 0.95, -3.90),
-		Vector3(1.6, 1.9, 0.55), steel)
-	for i in 4:
-		box(clinic_b_root, Vector3(CLINIC_B_X + 7.2, 0.35 + i * 0.45, -3.61),
-			Vector3(1.45, 0.03, 0.03), conc_dark)
-	box(clinic_b_root, Vector3(CLINIC_B_X + 9.0, 0.45, -2.20),
-		Vector3(1.8, 0.9, 0.8), conc_dark)
-	box(clinic_b_root, Vector3(CLINIC_B_X + 9.0, 0.94, -2.20),
-		Vector3(1.9, 0.08, 0.9), steel)
-	cyl(clinic_b_root, Vector3(CLINIC_B_X + 8.7, 1.06, -2.20),
-		0.055, 0.65, steel, L_WORLD, Vector3(0, 0, PI / 2))
-	cyl(clinic_b_root, Vector3(CLINIC_B_X + 9.35, 1.04, -2.20),
-		0.04, 0.5, mat_color(Color(0.25, 0.30, 0.34), 0.4, 0.6),
-		L_WORLD, Vector3(PI / 2, 0, 0))
 	# 冷白低照度: 两盏荧光+冷藏柜青光, 与表层反差
 	for lx in [3.4, 8.6]:
 		var tube_m := _apt_emissive(Color(0.80, 0.94, 0.97), 1.1)
@@ -14928,6 +14934,20 @@ func _build_clinic_basement() -> void:
 		Color(0.45, 0.85, 0.90), 0.55, 2.6, "fluor_b")
 	clinic_b_root.visible = false
 
+func _set_doctor_act(act: String, dir: String) -> void:
+	if doctor_act == act and doctor_dir == dir:
+		return
+	doctor_act = act
+	doctor_dir = dir
+	doctor_act_t = 0.0
+	doctor_phase = 0.0
+	doctor_spr.flip_h = false  # 左右独立帧, 永不镜像(机械左臂细节)
+	doctor_spr.set_meta("frames", _frames("shen-" + dir + "-" + act))
+	_anim_smooth(doctor_spr, 0.0)
+
+func _doctor_go(points: Array) -> void:
+	doctor_path = points.duplicate()
+
 func _update_doctor(dt: float) -> void:
 	if not doctor_spr:
 		return
@@ -14936,23 +14956,87 @@ func _update_doctor(dt: float) -> void:
 	doctor_blob.visible = show
 	if not show:
 		return
-	# 日常站位: 挂号台后; 诊疗时走至诊疗床头(不瞬移)
-	var tx := CLINIC_X + (5.55 if clinic_treating else 1.25)
-	var tz := -1.95 if clinic_treating else -2.90
-	var cur := Vector2(doctor_spr.position.x, doctor_spr.position.z)
-	var tgt := Vector2(tx, tz)
-	var d := tgt - cur
-	if d.length() > 0.05:
-		var step := minf(d.length(), dt * 0.8)
-		cur += d.normalized() * step
-		doctor_phase += step / 0.40
-		doctor_spr.flip_h = d.x < 0.0
-		_anim_smooth(doctor_spr, doctor_phase)
+	doctor_act_t += dt
+	if doctor_one_shot_t > 0.0:
+		doctor_one_shot_t -= dt
+	# 优先级: 诊疗到位检查 > 交易递药 > 对话交谈 > 日常循环
+	# 日常: 挂号台后坐写账本 -> 走廊去洗手池洗手 -> 回台电话 -> 待机
+	var face_hero := "l" if hero_x < doctor_spr.position.x else "r"
+	if clinic_treating:
+		var tgt := Vector2(CLINIC_X + 5.45, -1.90)  # 诊疗床头前侧站位
+		var cur0 := Vector2(doctor_spr.position.x, doctor_spr.position.z)
+		if cur0.distance_to(tgt) > 0.08:
+			_doctor_walk(dt, tgt, 1.45)
+		else:
+			_set_doctor_act("examine", "r")  # 面向诊疗床检查
+			_anim_smooth(doctor_spr, doctor_act_t * 1.5)
+	elif shop_panel and shop_panel.visible and cur_shop == "1.9":
+		_set_doctor_act("trade", face_hero)
+		_anim_smooth(doctor_spr, doctor_act_t * 1.8)
+	elif doctor_one_shot_t > 0.0 and doctor_one_shot != "":
+		_set_doctor_act(doctor_one_shot, face_hero)
+		_anim_smooth(doctor_spr, doctor_act_t * 1.8)
+	elif exam_active:
+		_set_doctor_act("talk", face_hero)
+		_anim_smooth(doctor_spr, doctor_act_t * 1.8)
+	elif not doctor_path.is_empty():
+		var tgt2: Vector2 = doctor_path[0]
+		if _doctor_walk(dt, tgt2, 0.85):
+			doctor_path.pop_front()
 	else:
-		doctor_spr.flip_h = hero_x < doctor_spr.position.x
-		_anim_smooth(doctor_spr, doctor_phase)
-	doctor_spr.position = Vector3(cur.x, 0.95, cur.y)
-	doctor_blob.position = Vector3(cur.x, 0.02, cur.y + 0.06)
+		match doctor_routine:
+			0:  # 挂号台东侧坐写账本(全姿可见, 笔记本已绘入帧)
+				_set_doctor_act("write", "r")
+				_anim_smooth(doctor_spr, doctor_act_t * 1.2)
+				if doctor_act_t > 11.0:
+					doctor_routine = 1
+					_doctor_go([Vector2(CLINIC_X + 2.45, -1.55),
+						Vector2(CLINIC_X + 8.30, -1.55),
+						Vector2(CLINIC_X + 8.30, -3.28)])
+			1:
+				doctor_routine = 2
+			2:  # 洗手池前洗手(对准8.62,3.87水槽)
+				_set_doctor_act("wash", "r")
+				_anim_smooth(doctor_spr, doctor_act_t * 2.0)
+				if doctor_act_t > 6.0:
+					doctor_routine = 3
+					_doctor_go([Vector2(CLINIC_X + 8.30, -1.55),
+						Vector2(CLINIC_X + 2.45, -1.55),
+						Vector2(CLINIC_X + 2.45, -2.75)])
+			3:
+				doctor_routine = 4
+			4:  # 挂号台旁接电话
+				_set_doctor_act("phone", "l")
+				_anim_smooth(doctor_spr, doctor_act_t * 1.2)
+				if doctor_act_t > 7.0:
+					doctor_routine = 5
+			5:  # 待机呼吸
+				_set_doctor_act("idle", face_hero)
+				_anim_smooth(doctor_spr, doctor_act_t * 0.9)
+				if doctor_act_t > 6.0:
+					doctor_routine = 0
+	doctor_spr.position.y = 0.99
+	doctor_blob.position = Vector3(doctor_spr.position.x, 0.02,
+		doctor_spr.position.z + 0.06)
+
+func _doctor_walk(dt: float, tgt: Vector2, speed: float) -> bool:
+	var cur := Vector2(doctor_spr.position.x, doctor_spr.position.z)
+	var d := tgt - cur
+	if d.length() <= 0.04:
+		doctor_spr.position.x = tgt.x
+		doctor_spr.position.z = tgt.y
+		return true
+	var step := minf(d.length(), dt * speed)
+	cur += d.normalized() * step
+	var dir := doctor_dir
+	if absf(d.x) > 0.08:
+		dir = "l" if d.x < 0.0 else "r"
+	_set_doctor_act("walk", dir)
+	doctor_phase += step / 0.42
+	_anim_smooth(doctor_spr, doctor_phase)
+	doctor_spr.position.x = cur.x
+	doctor_spr.position.z = cur.y
+	return d.length() - step <= 0.04
 
 func _clinic_fact_count() -> int:
 	return clinic_facts.size()
@@ -15251,6 +15335,25 @@ func _run_clinictest() -> void:
 	_click_dot("clinic_exit"); _nav_until_done()
 	if hero_level != 0 or absf(hero_x - 1.9) > 0.1:
 		fails += 1; print("FAIL clinic exit level=", hero_level, " x=", hero_x)
+	# 沈医生专属帧+地下6GLB(Hao 2026-12-24供包): 不镜像/同阿May尺寸
+	var dfr: Array = doctor_spr.get_meta("frames")
+	if not String(dfr[0]).begins_with("shen-") or doctor_spr.flip_h \
+			or absf(doctor_spr.pixel_size - 0.012) > 0.0001:
+		fails += 1; print("FAIL clinic shen frames ", dfr[0],
+			" flip=", doctor_spr.flip_h, " px=", doctor_spr.pixel_size)
+	_set_doctor_act("examine", "l")
+	if not String((doctor_spr.get_meta("frames") as Array)[0]) \
+			.begins_with("shen-l-examine") or doctor_spr.flip_h:
+		fails += 1; print("FAIL clinic shen left examine")
+	_set_doctor_act("write", "r")
+	var furn_node := clinic_b_root.get_node_or_null("BasementFurnitureOnly")
+	if furn_node == null or furn_node.get_child_count() < 6:
+		fails += 1; print("FAIL clinic basement 6glb node")
+	else:
+		var bmeshes: Array = []
+		_collect_meshes(furn_node, bmeshes)
+		if bmeshes.size() < 6:
+			fails += 1; print("FAIL clinic basement meshes ", bmeshes.size())
 	# 前墙全删(Hao 2026-12-24 23:33): z≈0平面只许左侧门框(x<1.3)
 	var front_meshes := 0
 	var stack: Array = [clinic_root]

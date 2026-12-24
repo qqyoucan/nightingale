@@ -1,0 +1,79 @@
+{
+  "room_width": 12,
+  "room_depth": 4.6,
+  "room_height": 2.9,
+  "world_origin_x": 380,
+  "coordinates": "layout x right, z inward; Godot (origin+x,0,-z), yaw PI",
+  "items": [
+    {
+      "id": "B01_Bed",
+      "model": "basement_observation_bed",
+      "x": 3.2,
+      "z": 2.2,
+      "footprint_w": 2.08,
+      "footprint_d": 0.85,
+      "interact_x": 3.2,
+      "interact_z": 1.35
+    },
+    {
+      "id": "B02_Cold",
+      "model": "basement_cold_storage",
+      "x": 5.4,
+      "z": 3.9,
+      "footprint_w": 1.02,
+      "footprint_d": 0.64,
+      "interact_x": 5.4,
+      "interact_z": 3.05
+    },
+    {
+      "id": "B03_Archive",
+      "model": "basement_archive_cabinet",
+      "x": 7.2,
+      "z": 3.9,
+      "footprint_w": 1.6,
+      "footprint_d": 0.56,
+      "interact_x": 7.2,
+      "interact_z": 3.05
+    },
+    {
+      "id": "B04_Bench",
+      "model": "basement_prosthetic_bench",
+      "x": 9.0,
+      "z": 2.2,
+      "footprint_w": 1.8,
+      "footprint_d": 0.8,
+      "interact_x": 9.0,
+      "interact_z": 1.35
+    },
+    {
+      "id": "B05_Trolley",
+      "model": "basement_medical_trolley",
+      "x": 4.76,
+      "z": 2.55,
+      "footprint_w": 0.54,
+      "footprint_d": 0.44,
+      "interact_x": 4.76,
+      "interact_z": 1.8
+    },
+    {
+      "id": "B06_Monitor",
+      "model": "basement_patient_monitor",
+      "x": 2.35,
+      "z": 3.65,
+      "footprint_w": 0.54,
+      "footprint_d": 0.44,
+      "interact_x": 2.35,
+      "interact_z": 3.03
+    }
+  ],
+  "keep_existing_shelf": {
+    "id": "KEEP_SHELF",
+    "model": "existing_supply_shelf",
+    "x": 10.6,
+    "z": 3.9,
+    "footprint_w": 0.92,
+    "footprint_d": 0.44,
+    "interact_x": 10.6,
+    "interact_z": 3.15
+  }
+}
