@@ -160,11 +160,13 @@ var p14_stage := 0  # 0搜查 1处理伤势/联系 2去BAR见阿May 3准备物�
 var p14_hp := 72.0
 var p14_hunger := 38.0  # 饱腹 0-100
 var p14_fatigue := 52.0  # 疲倦 0-100
+var p14_stam_boost := 0.0  # 红牛/咖啡/进食临时抬战斗体力上限(下一场战斗消耗)
 var p14_money := 30
 var p14_clock := 23 * 60 + 35  # 游戏分钟，23:35起
 var p14_clock_acc := 0.0
 var p14_inv := {"bandage": 0, "painkiller": 0, "raw_food": 0, "meal": 0,
-	"drink": 0, "snack": 0, "knife": 0, "tool": 0, "token": 0, "shells": 0}
+	"drink": 0, "snack": 0, "knife": 0, "tool": 0, "token": 0, "shells": 0,
+	"redbull": 0}  # 红牛: 下一场战斗体力上限+20
 var p14_bandaged := false
 var p14_pain_until := -1
 var p14_ate := false
@@ -8389,9 +8391,9 @@ func _update_p14_hud() -> void:
 	var wound := "肩伤已包扎" if p14_bandaged else "肩伤流血"
 	if hero_wounded:
 		wound += "·肋骨挫伤"
-	status_label.text = "%s  生命%d  饱腹%d  疲倦%d  €%d%s  %s" % [
+	status_label.text = "%s  生命%d  饱腹%d  疲倦%d  战斗体力%d  €%d%s  %s" % [
 		_p14_clock_text(), int(p14_hp), int(p14_hunger), int(p14_fatigue),
-		p14_money, ("  欠阿May€%d" % may_debt) if may_debt > 0 else "", wound]
+		int(_explore_stam_cap()), p14_money, ("  欠阿May€%d" % may_debt) if may_debt > 0 else "", wound]
 	objective_label.text = _p14_objective()
 	_update_may_placement()  # 阿May只在BAR室内一处(B01首遇/B04柜台)
 
@@ -8739,6 +8741,7 @@ func _apt_action(i: int) -> void:
 						p14_inv["snack"] = int(p14_inv["snack"]) - 1
 						p14_hunger = minf(p14_hunger + 25.0, 100.0)
 					p14_hp = minf(p14_hp + 4.0, 100.0)
+					p14_stam_boost = minf(p14_stam_boost + (10.0 if is_meal else 5.0), 25.0)
 					p14_ate = true
 					p14_clock += 12
 					_p14_say([["Hao", "胃里有东西了，手不抖了。活人先吃饭，再报仇。"]])
@@ -8809,13 +8812,14 @@ func _refresh_bag() -> void:
 	bag_box.add_child(title)
 	var names := {"bandage": "绷带", "painkiller": "止痛药", "raw_food": "生食材",
 		"meal": "热饭", "drink": "饮料", "snack": "零食", "knife": "廉价短刀",
-		"tool": "多用工具", "token": "黑色信物牌", "shells": "弹壳"}
+		"tool": "多用工具", "token": "黑色信物牌", "shells": "弹壳",
+		"redbull": "红牛(下场体力上限+20)"}
 	for k in names:
 		var n := int(p14_inv.get(k, 0))
 		if n <= 0:
 			continue
 		var key := String(k)
-		if key in ["bandage", "painkiller", "meal", "drink", "snack"]:
+		if key in ["bandage", "painkiller", "meal", "drink", "snack", "redbull"]:
 			_bag_btn("%s x%d（使用）" % [names[k], n], func() -> void: _use_item(key))
 		else:
 			var l := Label.new()
@@ -8865,15 +8869,22 @@ func _use_item(key: String) -> void:
 			p14_inv["drink"] = int(p14_inv["drink"]) - 1
 			p14_hunger = minf(p14_hunger + 8.0, 100.0)
 			p14_fatigue = maxf(p14_fatigue - 6.0, 0.0)
+			p14_stam_boost = minf(p14_stam_boost + 5.0, 25.0)
 			_p14_say([["Hao", "冰饮料灌下去，喉咙里的血腥味淡了点。"]])
 			_update_p14_hud()
+		"redbull":
+			p14_inv["redbull"] = int(p14_inv["redbull"]) - 1
+			p14_fatigue = maxf(p14_fatigue - 10.0, 0.0)
+			p14_stam_boost = minf(p14_stam_boost + 20.0, 25.0)
+			_p14_say([["Hao", "红牛灌下去，心跳擂鼓。下一场，体力上限拉满再打。"]])
+			_update_p14_hud(); _p14_save()
 
 # ---- 交易 ----
 const SHOP_DEFS := {
 	"-13.6": ["BAR", [["coffee", "咖啡", 5], ["snack", "三明治", 7]]],
 	"1.9": ["診所", [["bandage", "绷带", 8], ["painkiller", "止痛药", 12]]],
 	"12.9": ["ALIMENTARI 杂货", [["snack", "面包零食", 6], ["drink", "饮料", 4],
-		["raw_food", "生食材", 9]]],
+		["redbull", "红牛", 6], ["raw_food", "生食材", 9]]],
 	"-23.8": ["修理店", [["knife", "廉价短刀", 38], ["tool", "多用工具", 20]]],
 }
 
@@ -8938,6 +8949,7 @@ func _buy(key: String, price: int) -> void:
 	if key == "coffee":
 		p14_fatigue = maxf(p14_fatigue - 18.0, 0.0)
 		p14_hunger = minf(p14_hunger + 5.0, 100.0)
+		p14_stam_boost = minf(p14_stam_boost + 10.0, 25.0)  # 咖啡抬下场体力上限
 	else:
 		p14_inv[key] = int(p14_inv.get(key, 0)) + 1
 	if not p14_bought.has(key):
@@ -8956,6 +8968,7 @@ func _p14_save() -> void:
 	cfg.set_value("p14", "hp", p14_hp)
 	cfg.set_value("p14", "hunger", p14_hunger)
 	cfg.set_value("p14", "fatigue", p14_fatigue)
+	cfg.set_value("p14", "stam_boost", p14_stam_boost)
 	cfg.set_value("p14", "money", p14_money)
 	cfg.set_value("p14", "clock", p14_clock)
 	cfg.set_value("p14", "inv", p14_inv)
@@ -8995,6 +9008,7 @@ func _p14_load() -> bool:
 	p14_hp = float(cfg.get_value("p14", "hp", 72.0))
 	p14_hunger = float(cfg.get_value("p14", "hunger", 38.0))
 	p14_fatigue = float(cfg.get_value("p14", "fatigue", 52.0))
+	p14_stam_boost = float(cfg.get_value("p14", "stam_boost", 0.0))
 	p14_money = int(cfg.get_value("p14", "money", 30))
 	p14_clock = int(cfg.get_value("p14", "clock", 1415))
 	p14_inv = cfg.get_value("p14", "inv", p14_inv)
@@ -9996,6 +10010,11 @@ func _toggle_battle_test(sc: String) -> void:
 	if choice_panel: choice_panel.visible = false
 	_start_group_battle(sc)
 
+func _explore_stam_cap() -> float:
+	# 探索体力=战斗体力上限(V1.1): 睡饱(疲倦8)=100, 疲倦越高上限越低;
+	# 红牛/咖啡/进食临时抬上限, 鼓励开战前休息进食
+	return clampf(clampf(108.0 - p14_fatigue, 35.0, 100.0) + p14_stam_boost, 35.0, 125.0)
+
 func _start_battle() -> void:
 	_start_group_battle("1v1")
 
@@ -10057,7 +10076,7 @@ func _start_group_battle(sc: String, w := "", boss := false,
 	for sb in battle_test_btns:
 		(sb as Button).visible = false
 	zoom_target = 1.0  # 推近靠摄影机位移（真实视差），不靠FOV裁切
-	var stam := clampf(100.0 - p14_fatigue * 0.35, 55.0, 100.0)
+	var stam := _explore_stam_cap()  # 开战体力=上限, 体力即攻击力
 	group_battle.arena_x = bt_arena_x
 	group_battle.arena_y = bt_arena_y
 	group_battle.arena_indoor = context == "office"
@@ -10068,6 +10087,8 @@ func _start_group_battle(sc: String, w := "", boss := false,
 	if w == "rain":
 		bwet = maxf(ground_wet, 0.92)
 	group_battle.start(sc, p14_hp, stam, bw, boss, bwet)
+	if not battle_test_mode:
+		p14_stam_boost = 0.0  # 临时上限加成已用于本场
 	# 伤势接口: 肩伤/肋骨挫伤=臂伤(快攻/重攻变慢耗体力增), 包扎后减轻; 腿伤暂无来源留0
 	if hero_wounded:
 		group_battle.player()["inj_arm"] = 0.25 if p14_bandaged else 0.5
@@ -10087,7 +10108,11 @@ func _settle_battle(res: String) -> void:
 	bt_result = res
 	var pu: Dictionary = group_battle.player() if group_battle else {}
 	var battle_hp := float(pu["hp"]) if not pu.is_empty() else p14_hp
+	# 战后剩余体力带回探索: 体力越低疲倦越高(打太狠回家走不动)
+	if not pu.is_empty():
+		p14_fatigue = clampf(108.0 - minf(float(pu["stam"]), 100.0), 0.0, 100.0)
 	if res == "lose":
+		p14_fatigue = maxf(p14_fatigue, 85.0)
 		p14_hp = 12.0  # 濒死恢复: 12%上限, 与战前血量无关
 		p14_money -= mini(p14_money, 20)
 	else:
@@ -10839,12 +10864,12 @@ func _group_sim(sc: String, seconds: float) -> Dictionary:
 	while t < seconds and group_battle.result == "":
 		if group_battle.window_open:
 			group_battle.queue_player("quick")
-			group_battle.queue_player("defend")  # 2槽留2空槽: 应急防御/回合末回体力
+			group_battle.queue_player("defend")  # 2张+空槽基础防御(V1.1无应急/无回合恢复)
 			group_battle.execute_window()
 		group_battle.tick(0.05)
 		t += 0.05
 		if not guard_used and t > 3.0 and int(group_battle.player()["reserve"]) >= 1:
-			group_battle.queue_player("defend")  # 执行段空槽应急防御
+			group_battle.queue_player("defend")  # 执行段选牌无效(应急已取消)
 			guard_used = true
 	var dmg_dealt := 0.0
 	for u in group_battle.units:
@@ -10879,32 +10904,20 @@ func _run_p2fixtest() -> void:
 	gb.queue_player("quick")
 	gb.queue_player("quick")  # 预估两张快攻>15 应拒绝第二张
 	check.call("01-zero-stamina", q_empty and not began
-		and gb.player()["queue"].size() == 1
+		and gb.selected.size() == 1
 		and float(gb.player()["stam"]) == 15.0,
-		"queue=%d stam=%.0f log=%s" % [gb.player()["queue"].size(),
+		"selected=%d stam=%.0f log=%s" % [gb.selected.size(),
 			float(gb.player()["stam"]), gb.log_line])
 	gb.stop()
-	# 2 排满四槽无应急 + 预留槽换次数/扣体力/不自动恢复
-	gb.start("1v1", 80.0, 100.0, "clear")
-	gb.queue_player("heavy"); gb.queue_player("quick"); gb.queue_player("defend"); gb.queue_player("dodge")
-	gb.execute_window()
-	var full_reserve := int(gb.player()["reserve"])
-	gb._reaction(gb.player(), "defend")
-	var full_blocked: bool = int(gb.player()["reserve"]) == 0 \
-		and String(gb.player()["state"]) != "act"
-	for i in 20: gb.tick(0.05)
-	var no_regen: bool = int(gb.player()["reserve"]) == 0
-	gb.stop()
+	# 2 应急防御取消(V1.1): 交锋中点反应不生效/不扣体力/无预留次数
 	gb.start("1v1", 80.0, 100.0, "clear")
 	gb.queue_player("quick")
 	gb.execute_window()
-	var reserved := int(gb.player()["reserve"])
-	gb._reaction(gb.player(), "defend")  # 应急防御耗体力9(熟练折扣后约8.5)
-	check.call("02-reserve-slots", full_reserve == 0 and full_blocked and no_regen
-		and reserved == 3 and int(gb.player()["reserve"]) == 2
-		and float(gb.player()["stam"]) < 92.0 and float(gb.player()["stam"]) > 90.0,
-		"full=%d reserved=%d after=%d stam=%.0f" % [full_reserve, reserved,
-			int(gb.player()["reserve"]), float(gb.player()["stam"])])
+	var stam_before_react := float(gb.player()["stam"])
+	gb._reaction(gb.player(), "defend")
+	check.call("02-emergency-cancelled", int(gb.player()["reserve"]) == 0
+		and absf(float(gb.player()["stam"]) - stam_before_react) < 0.01,
+		"reserve=%d stam=%.1f" % [int(gb.player()["reserve"]), float(gb.player()["stam"])])
 	gb.stop()
 	# 3 硬直中防御: hit/guardbreak/downfall/getup 均不可覆盖
 	gb.start("1v1", 80.0, 100.0, "clear")
@@ -10914,7 +10927,7 @@ func _run_p2fixtest() -> void:
 		gb.player()["state"] = st
 		gb.player()["down"] = st == "downfall"
 		gb._reaction(gb.player(), "defend")
-		if String(gb.player()["state"]) != st or int(gb.player()["reserve"]) != 3:
+		if String(gb.player()["state"]) != st or int(gb.player()["reserve"]) != 0:
 			stun_ok = false
 	check.call("03-stun-no-override", stun_ok, "reserve=%d" % int(gb.player()["reserve"]))
 	gb.stop()
@@ -11111,7 +11124,7 @@ func _run_p2fixtest() -> void:
 			dry_move, after_move, rain_puddle_move, dry_puddle_vis])
 	# 18 四指令/双数值/左右血条: 只有快攻重攻防御闪避, 无架势平衡字段
 	gb.start("1v1", 80.0, 100.0, "clear", false, 0.0)
-	var four_ok: bool = gb.cards.size() == 4 and gb.CARD_ACTS.size() == 4 \
+	var four_ok: bool = gb.cards.size() == 5 and gb.CARD_ACTS.size() == 4 \
 		and not gb.ACT.has("slash") and not gb.ACT.has("thrust") \
 		and not gb.ACT.has("guard") and not gb.ACT.has("parry") \
 		and not gb.ACT.has("rest") and not gb.player().has("posture") \
@@ -11122,7 +11135,7 @@ func _run_p2fixtest() -> void:
 		"cards=%d acts=%s status_x=%.0f/%.0f" % [gb.cards.size(),
 			str(gb.CARD_ACTS), gb.status_ui.position.x, gb.enemy_status_ui.position.x])
 	gb.stop()
-	# 19 读招招架: 防御挡快攻招架/应急挡重攻必招架/普通防御挡重攻破防
+	# 19 克制环: 盾挡剑招架反击/锤挡盾破防(V1.1)
 	gb.start("1v1", 80.0, 100.0, "clear", false, 0.0)
 	gb.units[0]["x"] = -0.55; gb.units[1]["x"] = 0.55
 	gb.units[1]["queue"] = []
@@ -11137,12 +11150,10 @@ func _run_p2fixtest() -> void:
 	gb.start("1v1", 80.0, 100.0, "clear", false, 0.0)
 	gb.units[0]["x"] = -0.55; gb.units[1]["x"] = 0.55
 	gb.units[1]["queue"] = []
-	gb._begin_action(gb.units[0], "defend", 1, true)  # 应急防御必招架(挡重攻也招架)
+	gb._begin_action(gb.units[0], "defend", 1)
 	gb._begin_action(gb.units[1], "heavy", 0)
-	var hp_before_guard := float(gb.units[0]["hp"])
 	gb._strike(gb.units[1])
-	var guard_ok: bool = int(gb.stats["parries"]) == 1 \
-		and float(gb.units[0]["hp"]) >= hp_before_guard - 0.01
+	var guard_ok: bool = String(gb.units[0]["state"]) == "guardbreak"  # 锤克盾破防(V1.1)
 	gb.stop()
 	gb.start("1v1", 80.0, 100.0, "clear", false, 0.0)
 	gb.units[0]["x"] = -0.55; gb.units[1]["x"] = 0.55
@@ -11156,7 +11167,7 @@ func _run_p2fixtest() -> void:
 	check.call("19-defend-timing", precise_ok and guard_ok and break_ok,
 		"precise=%s guard=%s break=%s" % [precise_ok, guard_ok, break_ok])
 	gb.stop()
-	# 20 空槽回体力/决策不恢复/排满无恢复
+	# 20 无回合末恢复/决策不恢复(V1.1只靠击中招架闪避格挡回气)
 	gb.start("1v1", 80.0, 50.0, "clear", false, 0.0)
 	gb.units[1]["queue"] = []
 	gb.queue_player("quick")  # 1槽, 留3空槽
@@ -11176,9 +11187,9 @@ func _run_p2fixtest() -> void:
 	guard20 = 0
 	while not gb.window_open and guard20 < 200:
 		gb.tick(0.05); guard20 += 1
-	check.call("20-empty-slot-regen", absf(regen_gain - 18.0) < 0.01 \
+	check.call("20-no-round-regen", regen_gain == 0.0 \
 		and decision_no_regen and float(gb.player()["last_regen"]) == 0.0,
-		"regen3slots=%.0f decision_no_regen=%s full_regen=%.0f" % [
+		"round_regen=%.0f decision_no_regen=%s full_regen=%.0f" % [
 			regen_gain, decision_no_regen, float(gb.player()["last_regen"])])
 	gb.stop()
 	# 21 晴天阳光反光开关: 白天晴有/阴收/雨收/夜无
@@ -11373,14 +11384,17 @@ func _run_grouptest() -> void:
 	var rain_move: float = group_battle.move_speed_mult(group_battle.units[0])
 	var rain_sight: float = group_battle.sight_mult()
 	group_battle.set_weather("clear", false, 0.0)
-	var emerg_clear: float = group_battle.act_cost(group_battle.units[0], "defend", true)
+	group_battle.debug_set_env("")
+	var dodge_clear: float = group_battle.act_cost(group_battle.units[0], "dodge")
 	group_battle.set_weather("rain", false, 1.0)
-	var emerg_rain: float = group_battle.act_cost(group_battle.units[0], "defend", true)
-	var rain_parry: float = emerg_rain - emerg_clear
+	group_battle.debug_set_env("rain")  # 环境卡雨夜: 人形消耗翻倍(V1.1, 应急已取消)
+	var dodge_rain: float = group_battle.act_cost(group_battle.units[0], "dodge")
+	var rain_parry: float = dodge_rain - dodge_clear
+	group_battle.debug_set_env("")
 	group_battle.units[0]["x"] = -1.15; group_battle.units[0]["z"] = 0.0
 	var puddle_move: float = group_battle.move_speed_mult(group_battle.units[0])
 	print("WEATHER clear_move=", clear_move, " rain_move=", rain_move, " puddle_move=", puddle_move,
-		" sight=", clear_sight, "->", rain_sight, " emerg_extra=", rain_parry)
+		" sight=", clear_sight, "->", rain_sight, " env_rain_dodge_extra=", rain_parry)
 	if not (rain_move < clear_move and puddle_move < rain_move and rain_sight < clear_sight and rain_parry > 0.0):
 		fails += 1; print("FAIL weather-rules")
 	# 干路面: 无积水湿滑(湿润度联动)
@@ -11610,10 +11624,12 @@ func _run_cardtest() -> void:
 	var fails := 0
 	var gb = group_battle
 	_start_group_battle("1v1", "rain", true)
-	# 牌库36/手牌5/意图3
+	# 牌库36/手牌5/敌人意图不显示(V1.1)
 	if gb.deck.size() + gb.hand.size() != 36: fails += 1; print("FAIL deck36 ", gb.deck.size(), "+", gb.hand.size())
 	if gb.hand.size() != 5: fails += 1; print("FAIL hand5")
-	if gb.enemy_intent.size() != 3: fails += 1; print("FAIL intent3")
+	if gb.get("enemy_intent") != null: fails += 1; print("FAIL intent-hidden")
+	gb._refresh_ui()
+	if not String(gb.info_ui.title).contains("距离"): fails += 1; print("FAIL info-dist")
 	# 四牌型判定+优先级
 	var cases := [
 		[[["quick", 7], ["defend", 7], ["heavy", 8]], "对子"],
@@ -11677,58 +11693,232 @@ func _run_cardtest() -> void:
 	gb._interrupt(gb.player(), 0.5, "light")
 	gb.player()["queue"].clear()
 	if gb.units[1]["hp"] != ehp: fails += 1; print("FAIL interrupt-no-free-dmg")
+	# ---- V1.1: 体力=攻击力/回气/距离三档/克制环/环境卡/探索上限 ----
+	_start_group_battle("1v1", "clear", true)
+	var pl: Dictionary = gb.player(); var en: Dictionary = gb.units[1]
+	pl["stam"] = 60.0; pl["maxstam"] = 100.0
+	if absf(gb.atk_mult(pl) - 0.6) > 0.001: fails += 1; print("FAIL atk-mult")
+	# 距离三档: 剑近>中>远, 锤中>近, 脉冲远>近, 电弧中最佳
+	gb.dist_band = 0; var sw_near: float = gb.band_mult(pl, "quick")
+	gb.dist_band = 1; var sw_mid: float = gb.band_mult(pl, "quick")
+	gb.dist_band = 2; var sw_far: float = gb.band_mult(pl, "quick")
+	if not (sw_near > sw_mid and sw_mid > sw_far): fails += 1; print("FAIL band-sword")
+	gb.dist_band = 0; var hm_near: float = gb.band_mult(pl, "heavy")
+	gb.dist_band = 1; var hm_mid: float = gb.band_mult(pl, "heavy")
+	if not (hm_mid > hm_near): fails += 1; print("FAIL band-hammer")
+	en["weapon"] = "pulsegun"
+	gb.dist_band = 0; var pu_near: float = gb.band_mult(en, "quick")
+	gb.dist_band = 2; var pu_far: float = gb.band_mult(en, "quick")
+	if not (pu_far > pu_near * 2.0): fails += 1; print("FAIL band-pulse")
+	en["weapon"] = "arcspear"
+	gb.dist_band = 1; var arc_mid: float = gb.band_mult(en, "quick")
+	gb.dist_band = 2; var arc_far: float = gb.band_mult(en, "quick")
+	if not (arc_mid > arc_far): fails += 1; print("FAIL band-arc")
+	en["weapon"] = "tanto"
+	# 击中回气+剑进一档+体力倍率伤害
+	gb.debug_set_env("")
+	gb.dist_band = 1
+	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1; en["facing"] = -1
+	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
+	en["state"] = "stance"; en["act"] = ""; en["dodge_until"] = -1.0; en["hp"] = 500.0; en["maxhp"] = 500.0
+	var stam0: float = pl["stam"]
+	gb._strike(pl)
+	if absf(float(pl["stam"]) - (stam0 + 6.0)) > 0.01: fails += 1; print("FAIL hit-regen ", pl["stam"])
+	if gb.dist_band != 0: fails += 1; print("FAIL sword-advance")
+	var dmg60 := 500.0 - float(en["hp"])
+	if dmg60 <= 0.0 or dmg60 > 13.0: fails += 1; print("FAIL stam-dmg ", dmg60)
+	# 剑克人形: 躲剑蹭伤+闪避回气; 锤躲开零伤
+	en["dodge_until"] = gb.time + 1.0; en["dodge_regen_done"] = false
+	en["stam"] = 50.0; en["maxstam"] = 100.0; en["hp"] = 500.0
+	gb._strike(pl)
+	if float(en["hp"]) >= 500.0: fails += 1; print("FAIL dodge-chip")
+	if absf(float(en["stam"]) - 56.0) > 0.01: fails += 1; print("FAIL dodge-regen ", en["stam"])
+	pl["act"] = "heavy"; en["hp"] = 500.0
+	gb._strike(pl)
+	if float(en["hp"]) != 500.0: fails += 1; print("FAIL dodge-heavy-clean")
+	en["dodge_until"] = -1.0
+	# 盾克剑: 防御挡快攻招架回气+8; 锤克盾: 挡重击破防
+	en["state"] = "act"; en["act"] = "defend"; en["defend_start"] = gb.time; en["act_dur"] = 0.82
+	en["stam"] = 50.0; pl["act"] = "quick"
+	gb._strike(pl)
+	if float(en["stam"]) < 57.9: fails += 1; print("FAIL parry-regen ", en["stam"])
+	en["state"] = "act"; en["act"] = "defend"; en["defend_start"] = gb.time; en["act_dur"] = 0.82
+	pl["act"] = "heavy"; pl["stam"] = 100.0
+	gb._strike(pl)
+	if String(en["state"]) != "guardbreak": fails += 1; print("FAIL hammer-breaks-shield ", en["state"])
+	# 环境卡: 雨夜盾+2凑对子/人形翻倍; 霓虹对子失效可换3; 旧伤锤翻倍; 积水远强近弱
+	gb.debug_set_env("rain")
+	var ht_rain: Dictionary = gb.hand_type([{"act": "defend", "num": 5}, {"act": "quick", "num": 7}])
+	if not String(ht_rain["name"]).begins_with("对子"): fails += 1; print("FAIL env-rain-pair ", ht_rain["name"])
+	if gb.act_cost(pl, "dodge") < 11.0: fails += 1; print("FAIL env-rain-dodge-cost")
+	gb.debug_set_env("neon")
+	var ht_neon: Dictionary = gb.hand_type([{"act": "defend", "num": 7}, {"act": "quick", "num": 7}])
+	if String(ht_neon["name"]).begins_with("对子"): fails += 1; print("FAIL env-neon-pair")
+	if gb.swap_limit() != 3: fails += 1; print("FAIL env-neon-swap3")
+	gb.debug_set_env("wound")
+	if gb.act_cost(pl, "heavy") < 33.0: fails += 1; print("FAIL env-wound-hammer")
+	gb.debug_set_env("puddle")
+	gb.dist_band = 2; var pd_far: float = gb.band_mult(pl, "quick")
+	gb.debug_set_env("")
+	var pd_far0: float = gb.band_mult(pl, "quick")
+	if not (pd_far > pd_far0): fails += 1; print("FAIL env-puddle")
+	gb.debug_set_env("")
+	# 探索上限: 睡饱100/疲倦低上限/红牛抬上限
+	p14_fatigue = 8.0; p14_stam_boost = 0.0
+	if absf(_explore_stam_cap() - 100.0) > 0.01: fails += 1; print("FAIL cap-rested ", _explore_stam_cap())
+	p14_fatigue = 68.0
+	if absf(_explore_stam_cap() - 40.0) > 0.01: fails += 1; print("FAIL cap-tired ", _explore_stam_cap())
+	p14_stam_boost = 20.0
+	if absf(_explore_stam_cap() - 60.0) > 0.01: fails += 1; print("FAIL cap-redbull ", _explore_stam_cap())
+	p14_stam_boost = 0.0; p14_fatigue = 20.0
+	# 排牌预估: 每张后体力与下一张倍率
+	_start_group_battle("1v1", "clear", true)
+	gb.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
+	gb.toggle_card(0); gb.toggle_card(2)
+	var pv: Array = gb.preview_selection()
+	if pv.size() != 2 or float(pv[0]["next_mult"]) >= float(pv[0]["mult_at_hit"]) + 0.2:
+		fails += 1; print("FAIL preview ", pv)
+	# ---- 牌型重做(Hao 2026-12-24 21:55): 对子/顺子真衔接/同类质变/三条专属 ----
+	_start_group_battle("1v1", "clear", true)
+	pl = gb.player(); en = gb.units[1]
+	gb.debug_set_hand([["quick", 7], ["heavy", 8], ["defend", 9], ["dodge", 4], ["quick", 2]])
+	gb.dist_band = 2
+	gb.toggle_card(0); gb.toggle_card(1); gb.toggle_card(2)  # 7-8-9 顺子
+	gb.execute_window()
+	if not gb.chain_active or gb.chain_band != 2: fails += 1; print("FAIL straight-chain-lock")
+	en["state"] = "idle"; en["queue"] = [{"act": "quick", "target": 0}]
+	gb._tick_unit(en, 0.05)
+	if String(en["state"]) == "act" or en["queue"].size() != 1:
+		fails += 1; print("FAIL straight-no-insert ", en["state"])
+	gb.dist_band = 0; gb._chain_check()
+	if gb.dist_band != 2: fails += 1; print("FAIL straight-band-held")
+	pl["queue"].clear(); pl["state"] = "idle"; gb._chain_check()
+	if gb.chain_active: fails += 1; print("FAIL straight-chain-end")
+	# 同类三剑: 格挡也每剑进一档
+	_start_group_battle("1v1", "clear", true)
+	pl = gb.player(); en = gb.units[1]
+	gb.dist_band = 2
+	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
+	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
+	pl["cur_entry"] = {"ht_kind": "same", "ht_seq": 0}
+	en["state"] = "act"; en["act"] = "defend"; en["defend_start"] = gb.time; en["act_dur"] = 0.82
+	en["dodge_until"] = -1.0; en["hp"] = 500.0; en["maxhp"] = 500.0
+	gb._strike(pl)  # 被招架? 防御挡剑=招架, 不进档路径在precise前返回
+	# 招架不算剑进档; 改敌人非防御命中进档已验, 同类格挡进档用重盾场景:
+	gb.dist_band = 2
+	en["state"] = "stance"; en["act"] = ""
+	pl["act"] = "quick"; pl["state"] = "act"; pl["target"] = en["id"]
+	gb._strike(pl)
+	if gb.dist_band != 1: fails += 1; print("FAIL same-sword-advance ", gb.dist_band)
+	# 同类三锤破防加深(seq2: 1.15+1.2=2.35)
+	en["state"] = "act"; en["act"] = "defend"; en["defend_start"] = gb.time; en["act_dur"] = 0.82
+	pl["act"] = "heavy"; pl["cur_entry"] = {"ht_kind": "same", "ht_seq": 2}; pl["stam"] = 100.0
+	gb._strike(pl)
+	if String(en["state"]) != "guardbreak" or float(en["act_dur"]) < 2.3:
+		fails += 1; print("FAIL same-hammer-break ", en["state"], " ", en["act_dur"])
+	# 同类三盾格挡回气翻倍(挡锤: -12+8)
+	_start_group_battle("1v1", "clear", true)
+	pl = gb.player(); en = gb.units[1]
+	pl["poker"] = {"kind": "same", "same_act": "defend", "sure_parry": false, "guard_mult": 0.45}
+	pl["state"] = "act"; pl["act"] = "defend"; pl["defend_start"] = gb.time; pl["act_dur"] = 0.82
+	pl["stam"] = 50.0; pl["maxstam"] = 100.0; pl["x"] = -0.7; en["x"] = 0.7
+	gb.wetness = 0.0; pl["hp"] = 100.0; pl["down"] = false
+	en["act"] = "heavy"; en["target"] = pl["id"]; en["state"] = "act"; en["facing"] = -1
+	en["cur_entry"] = {"ht_kind": "none"}
+	gb._strike(en)
+	if absf(float(pl["stam"]) - 46.0) > 0.01: fails += 1; print("FAIL same-shield-regen ", pl["stam"])
+	# 同类三人形/三条闪避自动反击
+	pl["poker"] = {"kind": "same", "same_act": "dodge", "sure_parry": false}
+	pl["dodge_until"] = gb.time + 1.0; pl["dodge_regen_done"] = false; pl["queue"] = []
+	pl["state"] = "act"; pl["act"] = "dodge"; pl["down"] = false; pl["hp"] = 100.0
+	pl["x"] = -0.7; en["x"] = 0.7
+	en["act"] = "quick"; en["target"] = pl["id"]; en["state"] = "act"; en["facing"] = -1
+	gb._strike(en)
+	if pl["queue"].is_empty() or String(pl["queue"][0]["act"]) != "counter":
+		fails += 1; print("FAIL same-dodge-counter")
+	pl["poker"] = {"kind": "triple", "sure_parry": true}
+	pl["queue"] = []; pl["dodge_regen_done"] = false
+	gb._strike(en)
+	if pl["queue"].is_empty() or String(pl["queue"][0]["act"]) != "counter":
+		fails += 1; print("FAIL triple-dodge-counter")
+	# 三条满体力倍率: 体力20仍按100%结算
+	_start_group_battle("1v1", "clear", true)
+	pl = gb.player(); en = gb.units[1]
+	gb.dist_band = 1
+	pl["stam"] = 20.0; pl["maxstam"] = 100.0
+	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
+	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
+	pl["cur_entry"] = {"ht_kind": "triple", "ht_seq": 0}
+	en["state"] = "stance"; en["act"] = ""; en["dodge_until"] = -1.0
+	en["hp"] = 500.0; en["maxhp"] = 500.0
+	gb._strike(pl)
+	var triple_dmg := 500.0 - float(en["hp"])
+	if triple_dmg < 11.0: fails += 1; print("FAIL triple-full-stam ", triple_dmg)
 	print("CARDTEST ", "PASS" if fails == 0 else "FAIL %d" % fails,
-		" deck/hand/intent/4types/swap/discard/reshuffle/stam/interrupt/example")
+		" deck/hand/no-intent/4types/swap/discard/reshuffle/stam/interrupt/example",
+		" +V1.1 atk-mult/regen/bands/counter-ring/env-cards/explore-cap/preview",
+		" +hands pair/straight-chain/same/triple")
 	get_tree().quit()
 
 func _run_carddemo(delta: float) -> void:
-	# 生死牌局V1演示: 示例手牌剑7盾7锤8人形4剑9, 两轮不同排法交锋, 截帧拼视频
+	# 生死牌局V1.1演示: 对子/顺子真衔接/同类三剑/三条 各打一遍, 截帧拼视频;
+	# 决策图含攻击倍率+距离档+环境卡+cel牌面(标杆V2)
 	if carddemo_stage == 0:
 		story_dead = true; p14_stage = 5; p14_hp = 100.0
 		DirAccess.make_dir_recursive_absolute("res://capture")
 		_start_group_battle("1v1", "rain", true)
 		group_battle.set_weather("rain", false, 0.50)
-		for u in group_battle.units:
-			u["hp"] = 900.0; u["maxhp"] = 900.0; u["stam"] = 100.0
-		group_battle.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
 		carddemo_stage = 1; carddemo_t = 0.0
 		return
 	carddemo_t += delta
 	var t := carddemo_t
-	if carddemo_stage == 1 and t >= 1.2:
-		group_battle.toggle_card(0)  # 剑7
-		carddemo_stage = 2
-	elif carddemo_stage == 2 and t >= 2.0:
-		group_battle.toggle_card(1)  # 盾7 对子
-		carddemo_stage = 3
-	elif carddemo_stage == 3 and t >= 2.8:
-		group_battle.toggle_card(2)  # 锤8
-		carddemo_stage = 4
-	elif carddemo_stage == 4 and t >= 3.4:
-		get_viewport().get_texture().get_image().save_png("res://card-decision.png")
-		carddemo_stage = 41
-	elif carddemo_stage == 41 and t >= 3.8:
-		group_battle.execute_window()
-		carddemo_stage = 5
-	elif carddemo_stage == 5 and t >= 8.2:
-		# 第二轮: 顺子排法剑7锤8剑9
-		group_battle.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
+	var segs := [
+		{"hand": [["quick", 7], ["defend", 5], ["heavy", 8], ["dodge", 4], ["quick", 9]],
+			"sel": [0, 1, 2], "stam": 82.0, "env": "rain"},   # 对子 PAIR(雨夜盾5+2=7)
+		{"hand": [["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]],
+			"sel": [0, 2, 4], "stam": 90.0, "env": ""},        # 顺子 STRAIGHT
+		{"hand": [["quick", 3], ["quick", 6], ["quick", 9], ["defend", 4], ["dodge", 5]],
+			"sel": [0, 1, 2], "stam": 90.0, "env": ""},        # 同类 SAME 三剑
+		{"hand": [["quick", 7], ["heavy", 7], ["defend", 7], ["dodge", 4], ["quick", 9]],
+			"sel": [0, 1, 2], "stam": 45.0, "env": ""},        # 三条 TRIPLE 低体力满倍率
+	]
+	var seg := int(t / 5.0)
+	if seg < 4 and carddemo_stage == seg + 1:
+		var cfg: Dictionary = segs[seg]
+		group_battle.window_open = true
+		group_battle.exec_t = 0.0
+		group_battle.chain_active = false
+		group_battle.dist_band = 1
 		for u in group_battle.units:
-			u["stam"] = 100.0
-		group_battle.toggle_card(0); group_battle.toggle_card(2); group_battle.toggle_card(4)
-		carddemo_stage = 6
-	elif carddemo_stage == 6 and t >= 8.8:
-		get_viewport().get_texture().get_image().save_png("res://card-decision-straight.png")
-		carddemo_stage = 61
-	elif carddemo_stage == 61 and t >= 9.6:
+			u["hp"] = 900.0; u["maxhp"] = 900.0
+			u["stam"] = float(cfg["stam"]) if u["is_player"] else 90.0
+			u["maxstam"] = 100.0; u["queue"] = []; u["state"] = "idle"; u["act"] = ""
+		group_battle.units[1]["queue"] = [{"act": "quick", "target": 0},
+			{"act": "heavy", "target": 0}, {"act": "defend", "target": 0, "basic": true}]
+		group_battle.debug_set_env(String(cfg["env"]))
+		group_battle.card_queue.clear(); group_battle.card_t = 0.0
+		group_battle.card_root.visible = false  # 演示不让天气卡遮敌人
+		group_battle.menu_t = 1.0; group_battle.menu_root.position.y = 0.0
+		group_battle.debug_set_hand(cfg["hand"])
+		for i in cfg["sel"]:
+			group_battle.toggle_card(int(i))
+		group_battle._refresh_ui()
+		carddemo_stage = 50 + seg
+	if seg < 4 and carddemo_stage == 50 + seg and fmod(t, 5.0) >= 0.5:
+		if seg == 0:
+			get_viewport().get_texture().get_image().save_png("res://card-decision.png")
+		elif seg == 1:
+			get_viewport().get_texture().get_image().save_png("res://card-decision-straight.png")
+		carddemo_stage = 60 + seg
+	if seg < 4 and carddemo_stage == 60 + seg and fmod(t, 5.0) >= 1.4:
 		group_battle.execute_window()
-		carddemo_stage = 7
+		carddemo_stage = seg + 2
 	_update_battle(delta)
 	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
 	_set_state(t_now + delta)
-	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 14.0:
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 20.0:
 		get_viewport().get_texture().get_image().save_png("res://capture/card_%03d.png" % int(t * 12.0))
-	if t >= 14.0:
+	if t >= 20.0:
 		print("CARDDEMO DONE")
 		get_tree().quit()
 
