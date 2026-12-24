@@ -13,6 +13,14 @@ class Poster:
 	var cells: Array = []     # timeline: [{glyph,tex,accent}] / status: unit dicts
 	var prog := 0.0           # timeline 执行进度
 	var phase := ""
+	var on_wheel: Callable  # battlelog 展开后滚轮回滚
+	func _gui_input(event: InputEvent) -> void:
+		if kind == "battlelog" and event is InputEventMouseButton and event.pressed \
+				and on_wheel.is_valid():
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				on_wheel.call(1); accept_event()
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				on_wheel.call(-1); accept_event()
 	func _ready() -> void:
 		focus_mode = Control.FOCUS_NONE
 		clip_contents = false
@@ -272,6 +280,26 @@ class Poster:
 					else:
 						_txt(st_txt, Vector2(bx, 43), 9, Color(0.98, 0.78, 0.52),
 							HORIZONTAL_ALIGNMENT_RIGHT, bw)
+			"battlelog":
+				# 战斗日志小框(Hao 2026-12-24): 收起只一行最新经过, 点击展开回滚
+				_poly(_slant(6.0), Color(0.01, 0.01, 0.015, 0.82))
+				var ptsl := _slant(6.0); ptsl.append(ptsl[0])
+				draw_polyline(ptsl, Color(0.42, 0.98, 0.72, 0.55), 1.2)
+				if phase != "open":
+					var fs0 := 11
+					while fs0 > 8 and _font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs0).x > size.x - 34:
+						fs0 -= 1
+					_txt(title, Vector2(8, size.y * 0.72), fs0, bone)
+					_txt("▲记录", Vector2(size.x - 34, size.y * 0.72), 10, acid)
+				else:
+					_txt("战斗记录（滚轮回滚 · 点此收起）", Vector2(8, 15), 10, acid)
+					var ly := 31.0
+					for ln in cells:
+						var fs1 := 10
+						while fs1 > 8 and _font().get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fs1).x > size.x - 16:
+							fs1 -= 1
+						_txt(String(ln), Vector2(8, ly), fs1, Color(0.88, 0.87, 0.82))
+						ly += 14.0
 			"subtitle":
 				_poly(_slant(10.0), Color(0, 0, 0, 0.78))
 				var fs := 11
@@ -399,7 +427,22 @@ var result := ""               # win/lose/escape
 var no_escape := false         # BOSS战无法撤离
 var intro_t := -1.0            # BOSS变身开场剩余时间(>=0播放中, 决策未开)
 const INTRO_DUR := 3.4         # 常服转身->膨胀->爆衣->抓刀->架势
-var log_line := ""
+var battle_log: Array = []  # 每回合经过一行, 点击小框展开回滚(Hao 2026-12-24)
+var log_expanded := false
+var log_scroll := 0  # 从最新往上滚的行数
+var battle_log_ui: Poster
+var _last_blog := ""
+var _last_blog_t := -9.0
+var log_line := "":
+	set(v):
+		log_line = v
+		if v != "" and (v != _last_blog or time - _last_blog_t > 0.35):
+			_last_blog = v; _last_blog_t = time
+			battle_log.append(v)
+			while battle_log.size() > 80:
+				battle_log.pop_front()
+			if battle_log_ui:
+				_refresh_battle_log()
 var rng := RandomNumberGenerator.new()
 var demo_mode := false
 
@@ -430,7 +473,7 @@ var ghost_pool: Array = []  # 闪避极短残影
 var fx_light_pool: Array = []  # 接触点短促光照（火花/剑气轻微光渲染）
 var swing_light: OmniLight3D   # 挥砍剑气跟随刀尖的微光
 var swing_light_t := 0.0
-var stats := {"hits": 0, "parries": 0, "rolls": 0, "downs": 0, "getups": 0, "contacts": 0, "guards": 0, "breaks": 0, "slips": 0, "counters": 0, "interrupts": 0, "regen": 0, "gusts": 0, "lightning": 0, "cards": 0, "sparks": 0}
+var stats := {"hits": 0, "parries": 0, "rolls": 0, "downs": 0, "getups": 0, "contacts": 0, "guards": 0, "breaks": 0, "slips": 0, "counters": 0, "interrupts": 0, "actions": 0, "enemy_actions": 0, "regen": 0, "gusts": 0, "lightning": 0, "cards": 0, "sparks": 0}
 var battle_rim_light: OmniLight3D  # 入战侧逆光: 场景侧后方店铺/霓虹方向的真实光源
 var rim_light_t := 0.0
 # P2-1C 天气与局势牌：晴夜/雨夜，湿滑/视线/失衡敌我同规则
@@ -708,6 +751,8 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	dist_band = 2 if sc == "scavpulse" else 1  # 脉冲手开局远距, 其余中距
 	chain_active = false
 	round_no = 0
+	battle_log.clear(); log_expanded = false; log_scroll = 0
+	_last_blog = ""; _last_blog_t = -9.0
 	_new_deck()
 	hand.clear(); selected.clear()
 	for u in units:
@@ -721,7 +766,7 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 		for u in units:
 			u["queue"] = []  # 开场 AI 不预排, 变身期间不交锋
 		log_line = "他转过身来——西装下的东西在动"
-	stats = {"hits": 0, "parries": 0, "rolls": 0, "downs": 0, "getups": 0, "contacts": 0, "guards": 0, "breaks": 0, "slips": 0, "counters": 0, "interrupts": 0, "regen": 0,
+	stats = {"hits": 0, "parries": 0, "rolls": 0, "downs": 0, "getups": 0, "contacts": 0, "guards": 0, "breaks": 0, "slips": 0, "counters": 0, "interrupts": 0, "actions": 0, "enemy_actions": 0, "regen": 0,
 		"gusts": 0, "lightning": 0, "cards": 0, "sparks": 0}
 	rim_light_t = 0.0
 	hitstop = 0.0
@@ -1176,8 +1221,7 @@ func _slip(u: Dictionary, why: String) -> bool:
 	u["state"] = "guardbreak"
 	u["act"] = "break"
 	u["act_t"] = 0.0
-	u["act_dur"] = 0.9
-	u["queue"].clear()
+	u["act_dur"] = 0.9  # 滑倒后剩余槽继续, 不清空
 	u["defend_start"] = -9.0
 	_spawn_burst_at(Vector3(arena_x + float(u["x"]), arena_y + 0.12, float(u["z"]) + 0.15),
 		Color(0.55, 0.68, 0.85), 12, 1.3, Vector3(-float(u["facing"]) * 0.7, 0.8, 0.2))
@@ -1352,6 +1396,9 @@ func execute_window() -> void:
 	while p["queue"].size() < 3:  # 只选2张/无好牌: 剩余槽基础防御, 不参与牌型, 仍耗体力
 		p["queue"].append({"act": "defend", "target": player_target, "basic": true,
 			"cost_mult": 1.0, "dur_mult": 1.0, "dmg_mult": 1.0})
+	var foe := unit(gauntlet_current)
+	if not foe.is_empty() and not foe["down"]:
+		_ensure_enemy_attack(foe)
 	for c in hand:  # 用过+未选全部进弃牌堆
 		discard.append(c)
 	hand.clear(); selected.clear(); swap_marks.clear(); swap_armed = false
@@ -1548,6 +1595,22 @@ func _ai_decide(u: Dictionary) -> void:
 		u["queue"].append(item)
 	while u["queue"].size() < 3:  # 意图三槽: 不足以基础防御补齐(仍耗体力)
 		u["queue"].append({"act": "defend", "target": tgt["id"], "basic": true})
+	_ensure_enemy_attack(u)
+
+func _ensure_enemy_attack(u: Dictionary) -> void:
+	# Hao 2026-12-24: 玩家不出牌/没体力时敌人也必须行动, 绝不双方静止。
+	# 敌人每轮至少一槽真攻击; 体力不足标 desperate, 耗尽剩余体力也要打出来
+	# (伤害按体力倍率自然低, 但动作与格挡/招架结算真实发生)。
+	if u.get("is_player", false) or u["down"] or u.get("dead", false):
+		return
+	for q in u["queue"]:
+		if String(q["act"]) in ["quick", "heavy", "counter"]:
+			return
+	var entry := {"act": "quick", "target": 0, "desperate": true}
+	if u["queue"].is_empty():
+		u["queue"].append(entry)
+	else:
+		u["queue"][0] = entry
 
 # ---------- 动作执行（共享时间轴） ----------
 func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -> bool:
@@ -1562,8 +1625,12 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 	var entry: Dictionary = u.get("cur_entry", {})
 	var cost := act_cost(u, act, emerg) * float(entry.get("cost_mult", 1.0))
 	# P2-FIX 执行前查实际剩余体力: 不足取消该动作并提示(禁止零体力重攻)
+	# 保底行动(Hao 2026-12-24): 基础防御与敌人保底攻击体力不足也执行,
+	# 耗尽剩余体力为止——玩家0体力不出牌时双方不静止, 格挡结算真实发生。
+	# 玩家主动牌仍严格查体力(禁止零体力重斩, P2-FIX不变)。
+	if bool(entry.get("basic", false)) or bool(entry.get("desperate", false)):
+		cost = minf(cost, float(u["stam"]))
 	if float(u["stam"]) < cost:
-		u["state"] = "idle"
 		u["act"] = ""
 		u["act_t"] = 0.0
 		log_line = "%s 体力不足，「%s」取消（需%d/剩%d）" % [u["name"],
@@ -1582,6 +1649,8 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 	if act == "dodge":
 		dur_mult *= 1.0 + 0.35 * float(u.get("inj_leg", 0.0))
 	u["base_dur"] = float(def["dur"]) * dur_mult * float(entry.get("dur_mult", 1.0)) * (1.25 if u["stam"] < 15.0 else 1.0)
+	if bool(entry.get("basic", false)):
+		u["base_dur"] *= 0.70  # 基础防御短收势, 空槽轮次不拖沓
 	u["approach_t"] = 0.0
 	u["strike_at"] = -1.0
 	u["act_dur"] = u["base_dur"]
@@ -1590,6 +1659,11 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 	u["hit_kind"] = "light"
 	u["target"] = target_id
 	u["stam"] = maxf(0.0, u["stam"] - cost)
+	stats["actions"] = int(stats.get("actions", 0)) + 1
+	if not u.get("is_player", false):
+		stats["enemy_actions"] = int(stats.get("enemy_actions", 0)) + 1
+	log_line = "%s · %s%s" % [u["name"], def["name"],
+		"（基础防御）" if bool(entry.get("basic", false)) else ""]
 	# 快攻动画变体: 武器变体表轮换(横斩/袈裟/突刺帧), 熟练>=60解锁突刺变体权重
 	if act == "quick":
 		var variants: Array = wpn["quick_variants"]
@@ -1729,8 +1803,7 @@ func _strike(u: Dictionary) -> void:
 		if act == "heavy":
 			main.cam_shake = maxf(main.cam_shake, 0.14)
 		u["anim_outcome"] = "parried"
-		# 攻方失衡硬直(动作表现, 无数值条): 快攻被弹开硬直0.8s, 重攻踉跄1.0s
-		u["queue"].clear()
+		# 攻方失衡硬直后剩余槽继续执行(不清空队列造成双方空转, Hao 2026-12-24)
 		if act == "heavy":
 			u["state"] = "guardbreak"
 			u["act"] = "break"
@@ -1739,7 +1812,7 @@ func _strike(u: Dictionary) -> void:
 		else:
 			_interrupt(u, 0.80, "parried")
 		# 守方拨开后自动反击(不占槽, 耗体力4; 体力不足反击伤害减半)
-		tgt["act_t"] = float(tgt["act_dur"]) * 0.48
+		tgt["act_t"] = float(tgt["act_dur"]) * 0.78  # 招架后反击紧接, 不拖半秒
 		tgt["queue"].push_front({"act": "counter", "target": u["id"]})
 		log_line = "%s 精准招架 %s，反击！" % [tgt["name"], u["name"]]
 		return
@@ -1838,8 +1911,7 @@ func _strike(u: Dictionary) -> void:
 		var break_dur := 1.15
 		if String((u.get("cur_entry", {}) as Dictionary).get("ht_kind", "")) == "same":
 			break_dur += 0.40 * float(int((u.get("cur_entry", {}) as Dictionary).get("ht_seq", 0)) + 1)
-		tgt["act_dur"] = break_dur  # 同类三锤每锤破防加深
-		tgt["queue"].clear()
+		tgt["act_dur"] = break_dur  # 同类三锤每锤破防加深; 剩余槽踉跄后继续
 		tgt["defend_start"] = -9.0
 		tgt["immune_until"] = time + break_dur + 0.20
 		_clash_attacker_stop(u)
@@ -1876,8 +1948,7 @@ func _strike(u: Dictionary) -> void:
 		var was_windup: bool = tgt["state"] == "act" and String(tgt["act"]) in ["quick", "heavy"] \
 			and not tgt.get("struck", false)
 		if was_windup:
-			stats["interrupts"] += 1
-			tgt["queue"].clear()
+			stats["interrupts"] += 1  # 当前出招被打断, 剩余槽硬直后继续不空转
 			log_line = "%s 打断 %s 的出招！" % [u["name"], tgt["name"]]
 		_interrupt(tgt, 0.65 if act == "heavy" else (0.45 if act == "counter" else 0.35),
 			String(tgt["hit_kind"]))
@@ -1886,7 +1957,7 @@ func _clash_attacker_stop(u: Dictionary) -> void:
 	# 攻方在接触点停挥并分离收招; 其他单位不受影响继续各自行动
 	u["state"] = "clash"
 	u["act_t"] = 0.0
-	u["act_dur"] = 0.52
+	u["act_dur"] = 0.38
 	u["x"] = clampf(u["x"] - u["facing"] * 0.16, -3.4, 3.4)
 
 func _interrupt(u: Dictionary, stun: float, kind := "light") -> void:
@@ -1956,7 +2027,16 @@ func tick(delta: float) -> void:
 				_refresh_ui()
 	elif not window_open and result == "":
 		exec_t += delta
-		if exec_t >= WINDOW_LEN:
+		# 动态回合结束(Hao 2026-12-24): 双方队列打完且动作收尾即开新决策,
+		# 不再固定3.6秒等空转; 上限防长连段卡死
+		var both_done := exec_t >= 1.0
+		if both_done:
+			for u2 in units:
+				if u2.get("waiting", false) or u2.get("dead", false):
+					continue
+				if not u2["queue"].is_empty() or String(u2["state"]) in ["act", "hit", "clash", "guardbreak", "downfall", "getup"]:
+					both_done = false
+		if both_done or exec_t >= WINDOW_LEN + 1.2:
 			# 回合结束不自动回体力(V1.1): 只靠击中/招架/闪避/格挡回气
 			for u in units:
 				u["last_regen"] = 0.0
@@ -2152,8 +2232,9 @@ func _separation(dt: float) -> void:
 					var push := (1.00 - absf(dx)) * 0.5 * clampf(dt * 6.0, 0.0, 0.25)
 					a["x"] = clampf(a["x"] - s * push, -3.4, 3.4)
 					b["x"] = clampf(b["x"] + s * push, -3.4, 3.4)
-			elif a["state"] == "clash" or b["state"] == "clash":
-				pass  # 分离收招保持接触点, 不弹开
+			elif a["state"] == "clash" or b["state"] == "clash" \
+					or a["state"] == "act" or b["state"] == "act":
+				pass  # 动作中不拉扯间距(防距离跳变/滑步), 只对峙期校准档位
 			else:
 				var want_dx := float(DIST_SPACING[clampi(dist_band, 0, 2)])
 				var err := want_dx - absf(dx)
@@ -2812,6 +2893,13 @@ func _build_ui() -> void:
 	# 距离档+攻击倍率+环境卡(左上血条下; 敌人意图不显示)
 	info_ui = _mk_poster("info", Vector2(8, 58), Vector2(330, 36), ui)
 	info_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 战斗日志小框(Hao 2026-12-24): ui层常驻, 决策/交锋都可见不随菜单退场;
+	# 收起一行最新经过, 点击展开回滚(滚轮), 再点收起; 左侧不挡人物主体
+	battle_log_ui = _mk_poster("battlelog", Vector2(8, 98), Vector2(360, 22), ui)
+	battle_log_ui.pressed.connect(_toggle_battle_log)
+	battle_log_ui.on_wheel = func(d: int) -> void:
+		log_scroll = clampi(log_scroll + d, 0, maxi(0, battle_log.size() - 8))
+		_refresh_battle_log()
 	# 字幕行在牌上方, 不压牌面
 	subtitle_ui = _mk_poster("subtitle", Vector2(6, 174), Vector2(392, 24), menu_root)
 	subtitle_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2875,6 +2963,29 @@ func _mk_btn(txt: String, pos: Vector2, sz: Vector2) -> Button:
 		ui.add_child(b)
 	return b
 
+func _toggle_battle_log() -> void:
+	log_expanded = not log_expanded
+	if log_expanded:
+		log_scroll = 0
+	_refresh_battle_log()
+
+func _refresh_battle_log() -> void:
+	if not battle_log_ui:
+		return
+	if log_expanded:
+		battle_log_ui.position = Vector2(8, 98)
+		battle_log_ui.size = Vector2(360, 140)
+		battle_log_ui.phase = "open"
+		var end := battle_log.size() - log_scroll
+		var begin := maxi(0, end - 8)
+		battle_log_ui.cells = battle_log.slice(begin, end)
+	else:
+		battle_log_ui.position = Vector2(8, 98)
+		battle_log_ui.size = Vector2(360, 22)
+		battle_log_ui.phase = ""
+		battle_log_ui.title = battle_log.back() if not battle_log.is_empty() else "战斗记录"
+	battle_log_ui.queue_redraw()
+
 func _refresh_ui() -> void:
 	if not ui or units.is_empty():
 		return
@@ -2919,6 +3030,7 @@ func _refresh_ui() -> void:
 	if subtitle_ui:
 		subtitle_ui.title = log_line
 		subtitle_ui.queue_redraw()
+	_refresh_battle_log()
 	# 生死牌局手牌刷新: 图标+数字+类别色, 已选上移(tick动画)
 	for i in cards.size():
 		var node := cards[i]["node"] as Poster

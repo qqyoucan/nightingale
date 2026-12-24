@@ -26,6 +26,7 @@ var npcs: Array = []
 var ambient: Array = []  # 环境路人：男女老少/儿童/推车/狗/猫，偶发经过
 var cart_root: Node3D
 var ambientdemo := false
+var raindemo := false  # --raindemo 雨夜街道行走30秒有声录像
 var traffic: Array = []  # 中远景停泊+双向通行车辆（假光池，无实时反射）
 var trafficdemo := false
 var skylinedemo := false
@@ -301,6 +302,7 @@ var dodgedemo_stage := 0
 var bossdemo := false
 var scavdemo := false
 var carddemo := false
+var flowdemo := false
 var cardtest := false
 var carddemo_t := 0.0
 var carddemo_stage := 0
@@ -672,6 +674,7 @@ func _ready() -> void:
 	bossdemo = "--bossdemo" in args
 	scavdemo = "--scavdemo" in args
 	carddemo = "--carddemo" in args
+	flowdemo = "--flowdemo" in args
 	cardtest = "--cardtest" in args
 	p21ddemo = "--p21ddemo" in args
 	officedemo = "--officedemo" in args
@@ -702,6 +705,7 @@ func _ready() -> void:
 	aptdemo = "--aptdemo" in args
 	apttest = "--apttest" in args
 	ambientdemo = "--ambientdemo" in args
+	raindemo = "--raindemo" in args
 	trafficdemo = "--trafficdemo" in args
 	skylinedemo = "--skylinedemo" in args
 	old_cam = "--oldcam" in args
@@ -2664,7 +2668,7 @@ func _set_state(t: float) -> void:
 				wx_state = "cloudy"
 				ground_wet = maxf(ground_wet - dt_state / 55.0, 0.18)
 		wx_until = p14_clock + 600
-	if demo or camdemo or fgdemo or ambientdemo or trafficdemo or skylinedemo or shot_name != "" or city_demo != "":
+	if demo or camdemo or fgdemo or ambientdemo or raindemo or trafficdemo or skylinedemo or shot_name != "" or city_demo != "":
 		hero_level = 3 if apt_shot >= 0.0 else (shot_level if shot_level >= 0 else 0)
 		hero_floor = _floor_y()
 		cam_floor = hero_floor
@@ -2690,8 +2694,8 @@ func _set_state(t: float) -> void:
 	elif fgdemo:
 		hero_x = -20.0 + t * 2.3  # 5 秒横移：前景车过边缘→空白路面
 		hero_dir = 1
-	elif ambientdemo:
-		hero_x = -10.0 + (t - AMBIENT_T0) * 0.5  # 20 秒慢走，看路人经过
+	elif ambientdemo or raindemo:
+		hero_x = -16.0 + (t - AMBIENT_T0) * 0.75 if raindemo else -10.0 + (t - AMBIENT_T0) * 0.5  # 20 秒慢走，看路人经过
 		hero_dir = 1
 	elif trafficdemo:
 		hero_x = -16.0 + (t - TRAFFIC_T0) * 1.6  # 12 秒连续横移看交通层次
@@ -3080,6 +3084,19 @@ func _process(delta: float) -> void:
 			print("CITYDEMO DONE ", city_demo, " clock=", p14_clock,
 				" wet=", ground_wet, " rain_f=", wx_rain_f)
 			get_tree().quit()
+	elif raindemo:
+		demo_frame += 1
+		if demo_frame == 1:
+			opening = false
+			hero_level = 0
+			_wx_set("rain", true)
+			p14_clock = 21 * 60 + 30
+			_unlock_audio()
+			_apply_level_visibility()
+		_set_state(AMBIENT_T0 + demo_frame / 30.0)
+		_update_audio_mix(delta)
+		if demo_frame > 31 * 30:
+			get_tree().quit()
 	elif camdemo:
 		demo_frame += 1
 		var tt := demo_frame / 10.0
@@ -3190,6 +3207,8 @@ func _process(delta: float) -> void:
 		_run_statusdemo(delta)
 	elif cardtest:
 		_run_cardtest()
+	elif flowdemo:
+		_run_flowdemo(delta)
 	elif carddemo:
 		_run_carddemo(delta)
 	elif scavdemo:
@@ -4596,21 +4615,36 @@ func _build_alley_street() -> void:
 
 # ================= 声场（程序音效 + 总线滤波） =================
 func _noise_wav(seconds: float, brown: bool, hum: float) -> AudioStreamWAV:
+	# 无缝循环: 多生成2秒尾巴与头部等功率交叉淡化(循环相位连续),
+	# 禁止首尾淡到零(旧版3秒循环每3秒音量归零=断续沙沙, Hao实机判不行)。
+	# 雨声用双极点平滑粉噪去颗粒感, 恒定RMS不呼吸抖动。
 	var rate := 22050
 	var frames := int(seconds * rate)
-	var data := PackedByteArray()
-	data.resize(frames * 2)
+	var xfade := rate * 2
+	var raw := PackedFloat32Array()
+	raw.resize(frames + xfade)
 	var rng2 := RandomNumberGenerator.new()
 	rng2.seed = 777
 	var last := 0.0
-	for i in frames:
+	var last2 := 0.0
+	for i in frames + xfade:
 		var w := rng2.randf_range(-1.0, 1.0)
-		last = last * (0.94 if brown else 0.55) + w * (0.06 if brown else 0.45)
-		var v := last * (2.6 if brown else 1.15) + sin(TAU * 50.0 * i / rate) * hum
-		# 循环接缝淡入淡出
-		var fade := minf(1.0, minf(i, frames - i) / 2205.0)
-		var s16 := int(clampf(v * fade, -1.0, 1.0) * 32767.0)
-		data.encode_s16(i * 2, s16)
+		if brown:
+			last = last * 0.94 + w * 0.06
+			raw[i] = last * 2.6
+		else:
+			last = last * 0.72 + w * 0.28
+			last2 = last2 * 0.72 + last * 0.28
+			raw[i] = last2 * 1.9
+		raw[i] += sin(TAU * 50.0 * i / rate) * hum
+	var data := PackedByteArray()
+	data.resize(frames * 2)
+	for i in frames:
+		var v := raw[i]
+		if i < xfade:
+			var k := float(i) / float(xfade)
+			v = raw[i] * sqrt(k) + raw[frames + i] * sqrt(1.0 - k)
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32767.0))
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = rate
@@ -4656,13 +4690,13 @@ func _build_audio() -> void:
 	AudioServer.add_bus(bus)
 	AudioServer.set_bus_name(bus, "Outside")
 	rain_filter = AudioEffectLowPassFilter.new()
-	rain_filter.cutoff_hz = 9000.0
+	rain_filter.cutoff_hz = 6200.0  # 压高频颗粒, 雨声连续柔和
 	AudioServer.add_bus_effect(bus, rain_filter)
 	# v15 沙沙声根因：程序粉噪/棕噪是3秒循环且首尾各0.1秒淡入淡出，
 	# 每3秒音量归零一次=断断续续；叠在S1真实街声上更违和。宁缺毋滥：
 	# 两层程序噪声全部删除（不播放），只留S1城市底声/人声/室内底噪。
 	rain_player = AudioStreamPlayer.new()
-	rain_player.stream = _noise_wav(3.0, false, 0.0)
+	rain_player.stream = _noise_wav(14.0, false, 0.0)
 	rain_player.bus = "Outside"
 	rain_player.volume_db = -60.0
 	add_child(rain_player)
@@ -4671,7 +4705,7 @@ func _build_audio() -> void:
 	bird_player.volume_db = -60.0
 	add_child(bird_player)
 	room_player = AudioStreamPlayer.new()
-	room_player.stream = _noise_wav(3.0, true, 0.05)
+	room_player.stream = _noise_wav(14.0, true, 0.05)
 	room_player.volume_db = -60.0
 	add_child(room_player)
 	_build_audio_s1s2()
@@ -11854,10 +11888,80 @@ func _run_cardtest() -> void:
 	gb._strike(pl)
 	var triple_dmg := 500.0 - float(en["hp"])
 	if triple_dmg < 11.0: fails += 1; print("FAIL triple-full-stam ", triple_dmg)
+	# ---- Hao 2026-12-24 22:41: 日志小框/空交锋敌人必行动/流程顺畅 ----
+	_start_group_battle("1v1", "clear", true)
+	pl = gb.player(); en = gb.units[1]
+	gb.debug_set_env("")
+	pl["stam"] = 0.0; pl["hp"] = 100.0; pl["maxhp"] = 100.0
+	en["stam"] = 90.0; en["hp"] = 500.0; en["maxhp"] = 500.0
+	pl["x"] = -0.85; en["x"] = 0.85; pl["facing"] = 1; en["facing"] = -1
+	gb.dist_band = 1
+	gb.selected.clear()  # 0体力0选牌直接交锋
+	var ea0: int = int(gb.stats.get("enemy_actions", 0))
+	var guards0: int = int(gb.stats.get("guards", 0)) + int(gb.stats.get("parries", 0))
+	var php0: float = pl["hp"]
+	gb.execute_window()
+	var saw_enemy_act := false
+	var steps := 0
+	while steps < 200 and not gb.window_open and gb.result == "":
+		gb.tick(0.05); steps += 1
+		if String(en["state"]) == "act":
+			saw_enemy_act = true
+	if not saw_enemy_act or int(gb.stats.get("enemy_actions", 0)) <= ea0:
+		fails += 1; print("FAIL empty-clash-enemy-idle actions=", gb.stats.get("enemy_actions"))
+	if float(pl["hp"]) >= php0 and int(gb.stats.get("guards", 0)) + int(gb.stats.get("parries", 0)) <= guards0:
+		fails += 1; print("FAIL empty-clash-no-settlement hp=", pl["hp"], " guards=", gb.stats.get("guards"))
+	if steps >= 72:  # 动态回合: 打完即开新决策, 不等满3.6秒空转
+		fails += 1; print("FAIL idle-tail steps=", steps)
+	# 双方0体力: 敌人保底攻击+玩家基础防御仍真实演出结算
+	_start_group_battle("1v1", "clear", true)
+	pl = gb.player(); en = gb.units[1]
+	gb.debug_set_env("")
+	pl["stam"] = 0.0; en["stam"] = 0.0
+	en["queue"] = [{"act": "defend", "target": 0, "basic": true},
+		{"act": "defend", "target": 0, "basic": true},
+		{"act": "defend", "target": 0, "basic": true}]
+	gb.selected.clear()
+	ea0 = int(gb.stats.get("enemy_actions", 0))
+	gb.execute_window()
+	var has_atk := false
+	for q in en["queue"]:
+		if String(q["act"]) in ["quick", "heavy"]:
+			has_atk = true
+	steps = 0
+	saw_enemy_act = false
+	while steps < 200 and not gb.window_open and gb.result == "":
+		gb.tick(0.05); steps += 1
+		if String(en["state"]) == "act" and String(en["act"]) in ["quick", "heavy"]:
+			saw_enemy_act = true
+	if not has_atk or not saw_enemy_act:
+		fails += 1; print("FAIL both-zero-enemy-attack has=", has_atk, " saw=", saw_enemy_act)
+	# 战斗日志: 一行最新/点击展开/滚轮回滚/再点收起
+	if gb.battle_log.size() < 3:
+		fails += 1; print("FAIL battle-log-lines ", gb.battle_log.size())
+	gb._toggle_battle_log()
+	if not gb.log_expanded or gb.battle_log_ui.phase != "open" or gb.battle_log_ui.cells.is_empty():
+		fails += 1; print("FAIL battle-log-expand")
+	var last_cell: String = String(gb.battle_log_ui.cells.back())
+	gb.battle_log_ui.on_wheel.call(2)
+	if gb.log_scroll != 2 or String(gb.battle_log_ui.cells.back()) == last_cell:
+		fails += 1; print("FAIL battle-log-scroll ", gb.log_scroll)
+	gb._toggle_battle_log()
+	if gb.log_expanded or gb.battle_log_ui.title != String(gb.battle_log.back()):
+		fails += 1; print("FAIL battle-log-collapse")
+	# 打断不清空剩余队列(硬直后继续, 不空转)
+	pl["queue"] = [{"act": "quick", "target": 1}, {"act": "defend", "target": 1}]
+	pl["state"] = "act"; pl["act"] = "quick"; pl["struck"] = false
+	pl["immune_until"] = -1.0; pl["down"] = false
+	en["x"] = float(pl["x"]) + 1.2; pl["facing"] = 1
+	en["act"] = "quick"; en["target"] = 0; en["state"] = "act"; en["stam"] = 90.0
+	gb._strike(en)
+	if pl["queue"].size() != 2:
+		fails += 1; print("FAIL interrupt-keeps-queue ", pl["queue"].size())
 	print("CARDTEST ", "PASS" if fails == 0 else "FAIL %d" % fails,
 		" deck/hand/no-intent/4types/swap/discard/reshuffle/stam/interrupt/example",
 		" +V1.1 atk-mult/regen/bands/counter-ring/env-cards/explore-cap/preview",
-		" +hands pair/straight-chain/same/triple")
+		" +hands pair/straight-chain/same/triple +log/empty-clash/flow")
 	get_tree().quit()
 
 func _run_carddemo(delta: float) -> void:
@@ -11920,6 +12024,66 @@ func _run_carddemo(delta: float) -> void:
 		get_viewport().get_texture().get_image().save_png("res://capture/card_%03d.png" % int(t * 12.0))
 	if t >= 20.0:
 		print("CARDDEMO DONE")
+		get_tree().quit()
+
+func _run_flowdemo(delta: float) -> void:
+	# Hao 2026-12-24 22:41 验收演示: 正常三对三一轮 + 玩家0体力不出牌一轮
+	# (敌人照常进攻) + 战斗日志展开滚轮回滚; 截帧拼 flow-demo.mp4
+	if carddemo_stage == 0:
+		story_dead = true; p14_stage = 5; p14_hp = 100.0
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		_start_group_battle("1v1", "rain", true)
+		group_battle.set_weather("rain", false, 0.50)
+		carddemo_stage = 1; carddemo_t = 0.0
+		return
+	carddemo_t += delta
+	var t := carddemo_t
+	var seg := int(t / 5.0)
+	if seg < 2 and carddemo_stage == seg + 1:
+		group_battle.window_open = true
+		group_battle.exec_t = 0.0
+		group_battle.chain_active = false
+		group_battle.dist_band = 1
+		for u in group_battle.units:
+			u["hp"] = 900.0; u["maxhp"] = 900.0; u["maxstam"] = 100.0
+			u["queue"] = []; u["state"] = "idle"; u["act"] = ""; u["down"] = false
+		group_battle.player()["stam"] = 90.0 if seg == 0 else 0.0
+		group_battle.units[1]["stam"] = 90.0
+		group_battle.units[1]["queue"] = [{"act": "quick", "target": 0},
+			{"act": "heavy", "target": 0}, {"act": "quick", "target": 0}]
+		group_battle.debug_set_env("")
+		group_battle.card_queue.clear(); group_battle.card_t = 0.0
+		group_battle.card_root.visible = false
+		group_battle.menu_t = 1.0; group_battle.menu_root.position.y = 0.0
+		group_battle.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
+		if seg == 0:
+			for i in [0, 1, 2]:
+				group_battle.toggle_card(i)
+		group_battle.log_line = "演示一: 正常三对三" if seg == 0 else "演示二: 玩家0体力不出牌, 敌人照常进攻"
+		group_battle._refresh_ui()
+		carddemo_stage = 50 + seg
+	if seg < 2 and carddemo_stage == 50 + seg and fmod(t, 5.0) >= 1.0:
+		group_battle.execute_window()
+		carddemo_stage = seg + 2
+	if seg == 2 and carddemo_stage == 3:
+		group_battle._toggle_battle_log()
+		group_battle.log_line = "演示三: 日志展开回滚"
+		carddemo_stage = 4
+	if seg == 2 and carddemo_stage == 4:
+		var lt := fmod(t, 5.0)
+		group_battle.log_scroll = clampi(int(lt * 1.6), 0, maxi(0, group_battle.battle_log.size() - 8))
+		group_battle._refresh_battle_log()
+		if lt >= 2.0 and lt < 2.0 + delta * 1.5:
+			get_viewport().get_texture().get_image().save_png("res://battle-log-expanded.png")
+	_update_battle(delta)
+	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+	_set_state(t_now + delta)
+	if int(t * 12.0) != int((t - delta) * 12.0) and t <= 15.0:
+		get_viewport().get_texture().get_image().save_png("res://capture/flow_%03d.png" % int(t * 12.0))
+	if t >= 15.0:
+		print("FLOWDEMO DONE log_lines=", group_battle.battle_log.size(),
+			" enemy_actions=", group_battle.stats.get("enemy_actions"),
+			" player_hp=", group_battle.player()["hp"])
 		get_tree().quit()
 
 func _run_scavdemo(delta: float) -> void:
