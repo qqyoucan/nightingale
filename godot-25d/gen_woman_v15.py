@@ -14,7 +14,7 @@ from gen_opening_v9 import (GROUND, HSKIN, HSKIN_D, HHAIR, COAT, COAT_D,
 from gen_opening_v10 import woman_sink_frame, sitface_frame
 from gen_opening_v11 import woman_table_sit
 from gen_opening_v12 import woman_table_frame
-from gen_p13 import woman_cowgirl, woman_slump, woman_dead, blood_blob, BLOOD, BLOOD_D
+from gen_p13 import woman_slump, woman_dead, blood_blob, BLOOD, BLOOD_D
 
 WSKIN_L = C(216, 168, 130)
 WSKIN_DD = C(116, 78, 56)
@@ -115,22 +115,6 @@ def sitface(f):
     line(d, [(35, 60), (37.5, 69), (36.5, 77)], WSKIN_L)  # 小腿肚
     line(d, [(36, 76), (39, 80)], WSKIN_DD)  # 脚踝
     line(d, [(24, 38 + br), (31, 47 + br), (39, 54)], TOP_DD)  # 近臂袖褶
-    return cleanup(img)
-
-
-def cowgirl(f, shot=0):
-    img = detail(woman_cowgirl(f, shot=shot)); d = ImageDraw.Draw(img)
-    ph = f / 8.0; bounce = -abs(math.sin(math.pi * ph)) * 4.2
-    jerk = (2.2 if f % 2 else -1.2) * shot
-    hip = (24.0 + jerk * .4, 51.0 + bounce); sh = (27.0 + jerk, 28.0 + bounce * .62)
-    d.arc([sh[0] - 8, sh[1] + 3, sh[0] - 1, sh[1] + 11], 90, 300, fill=WSKIN_DD)  # 乳房下缘
-    line(d, [(sh[0] - 3, sh[1] + 11), (hip[0] - 3, hip[1] - 5)])  # 腰腹
-    line(d, [(hip[0] - 2, hip[1] + 2), (14, 58 + bounce * .3)], WSKIN_DD)  # 近大腿
-    d.ellipse([11, 56 + bounce * .3, 15, 60 + bounce * .3], outline=WSKIN_DD)  # 膝
-    line(d, [(14, 61 + bounce * .3), (16, 71), (14.5, GROUND - 4)], WSKIN_L)  # 小腿
-    line(d, [(hip[0] + 3, hip[1] + 2), (35, 59 + bounce * .3)], WSKIN_D)  # 远大腿
-    d.ellipse([34, 57 + bounce * .3, 38, 61 + bounce * .3], outline=WSKIN_D)
-    line(d, [(sh[0] - 1, sh[1] + 5), (19, 37 + bounce * .4), (13, 42 + bounce * .4)])  # 近臂肘
     return cleanup(img)
 
 
@@ -305,14 +289,7 @@ def hero_kneel_panic(f):
 
 if __name__ == "__main__":
     for f in range(8):
-        detail(walk_frame(f, True, 0.0)).save(f"assets/woman-nude-{f}.png")
         detail(walk_frame(f, True, 1.0)).save(f"assets/woman-walk-{f}.png")
-        detail(shower_frame(f, True)).save(f"assets/woman-shower-{f}.png")
-        detail(dress_frame(f, True)).save(f"assets/woman-dress-{f}.png")
-        sink(f).save(f"assets/woman-sink-{f}.png")
-        table(f).save(f"assets/woman-table-{f}.png")
-        cowgirl(f).save(f"assets/woman-cowgirl-{f}.png")
-        cowgirl(f, shot=1).save(f"assets/woman-shot-{f}.png")
         hero_drag_panic(f).save(f"assets/hero-drag-{f}.png")
     for f in range(4):
         sitface(f).save(f"assets/woman-sitface-{f}.png")
@@ -321,11 +298,9 @@ if __name__ == "__main__":
         slump(f).save(f"assets/woman-slump-{f}.png")
         woman_drag_limp(f).save(f"assets/woman-drag-{f}.png")
         hero_kneel_panic(f).save(f"assets/hero-kneel-{f}.png")
-    detail(woman_table_sit()).save("assets/woman-table-sit.png")
     dead().save("assets/woman-dead-0.png")
     # 帧表：各姿势细节近景
     cells = [("sink", sink(0)), ("table", table(0)), ("sofa", sitface(0)),
-             ("cowgirl", cowgirl(2)), ("dead", dead()),
              ("drag-limp", woman_drag_limp(1)), ("walk", detail(walk_frame(0, True, 1.0))),
              ("nude", detail(walk_frame(0, True, 0.0)))]
     sheet = Image.new("RGBA", (4 * 190, 2 * 220), (24, 26, 34, 255))

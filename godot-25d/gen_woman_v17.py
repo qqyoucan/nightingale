@@ -39,24 +39,14 @@ def flesh(img):
 
 if __name__ == "__main__":
     for f in range(8):
-        flesh(v15.detail(walk_frame(f, True, 0.0))).save(f"assets/woman-nude-{f}.png")
         flesh(v15.detail(walk_frame(f, True, 1.0))).save(f"assets/woman-walk-{f}.png")
-        flesh(v15.detail(shower_frame(f, True))).save(f"assets/woman-shower-{f}.png")
-        flesh(v15.detail(dress_frame(f, True))).save(f"assets/woman-dress-{f}.png")
-        flesh(v15.sink(f)).save(f"assets/woman-sink-{f}.png")
-        flesh(v15.table(f)).save(f"assets/woman-table-{f}.png")
-        flesh(v15.cowgirl(f)).save(f"assets/woman-cowgirl-{f}.png")
-        flesh(v15.cowgirl(f, shot=1)).save(f"assets/woman-shot-{f}.png")
     for f in range(4):
         flesh(v15.sitface(f)).save(f"assets/woman-sitface-{f}.png")
         flesh(v15.detail(sit_frame(f, True))).save(f"assets/woman-sit-{f}.png")
         flesh(v15.detail(idle_frame(f))).save(f"assets/woman-idle-{f}.png")
-        flesh(v15.slump(f)).save(f"assets/woman-slump-{f}.png")
         flesh(v15.woman_drag_limp(f)).save(f"assets/woman-drag-{f}.png")
-    flesh(v15.detail(woman_table_sit())).save("assets/woman-table-sit.png")
     flesh(v15.dead()).save("assets/woman-dead-0.png")
     cells = [("sink", flesh(v15.sink(0))), ("table", flesh(v15.table(0))),
-             ("sofa", flesh(v15.sitface(0))), ("cowgirl", flesh(v15.cowgirl(2))),
              ("dead", flesh(v15.dead())), ("drag-limp", flesh(v15.woman_drag_limp(1))),
              ("walk", flesh(v15.detail(walk_frame(0, True, 1.0)))),
              ("nude", flesh(v15.detail(walk_frame(0, True, 0.0))))]

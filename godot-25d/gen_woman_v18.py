@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """《夜莺》v18 映月定版 B 冷艳黑长直（woman-candidates v2 B，Hao 选定）。
-全姿势接入：站/走/裸走/淋浴/扶池/餐桌腿搭肩/穿衣/沙发/女上M腿/
 中弹/瘫倒/拖行瘫软/尸体。长腿（腿长过半身）、丰满大腿收细小腿、
 膝/小腿肚/脚踝靠体积明暗读形，无深色骨骼/关节/脊背/膝骨线。
 画布为旧版 2 倍（92x168，宽姿势 152/168x168），游戏内 pixel_size
@@ -281,69 +280,6 @@ def sitface(f):
     return cleanup(im)
 
 
-# ---------- 女上 M 腿 / 中弹 / 瘫倒 ----------
-def cowgirl(f, shot=False):
-    ph = f / 8.0 * math.tau
-    bounce = -abs(math.sin(ph / 2)) * 7 if not shot else [0, -4, 2, -5, 1, -3, 0, -2][f]
-    jerk = ([3, -2, 4, -3, 2, -1, 1, 0][f] if shot else math.sin(ph) * 1.5)
-    im, d = canvas()
-    cx = 46 + jerk
-    hip_y = 108 + bounce
-    # M腿：大腿抬起向两侧分开（膝高于髋）、小腿垂直朝下
-    leg(d, (cx - 8, hip_y), (cx - 33, hip_y - 14), (cx - 31, hip_y + 40),
-        (cx - 22, hip_y + 47), far=True)
-    arm(d, (cx - 10, 50 + bounce * 0.7), (cx - 20, 80 + bounce * 0.4),
-        (cx - 24, hip_y - 12), far=True, sleeve=False)
-    # 正面躯干
-    hw, b = B['hipw'], B['bust']
-    top_y = 40 + bounce * 0.7
-    d.polygon([(cx - 11, top_y), (cx + 11, top_y), (cx + 8, 74 + bounce * 0.5),
-               (cx + hw * 0.85, hip_y - 16), (cx + hw * 0.75, hip_y + 6),
-               (cx - hw * 0.75, hip_y + 6), (cx - hw * 0.85, hip_y - 16),
-               (cx - 8, 74 + bounce * 0.5)], fill=SK)
-    d.polygon([(cx - 11, top_y), (cx - 4, top_y), (cx - 5, 74 + bounce * 0.5),
-               (cx - hw * 0.75, hip_y + 6), (cx - hw * 0.85, hip_y - 16),
-               (cx - 8, 74 + bounce * 0.5)], fill=SKD)
-    bb = bounce * 0.7 + (2 if f % 4 == 2 else 0)  # 乳房滞后弹动
-    d.ellipse([cx - b - 5, top_y + 8 + bb * 0.3, cx - 1,
-               top_y + 8 + b * 1.3 + bb * 0.3], fill=SK)
-    d.ellipse([cx + 1, top_y + 8 + bb * 0.3, cx + b + 5,
-               top_y + 8 + b * 1.3 + bb * 0.3], fill=SK)
-    d.ellipse([cx - b - 3, top_y + 8 + b * 0.8, cx - 1,
-               top_y + 8 + b * 1.3], fill=SKD)
-    d.ellipse([cx + 2, top_y + 8 + b * 0.8, cx + b + 3,
-               top_y + 8 + b * 1.3], fill=SKD)
-    # 敞开上衣两侧 + 裙摆堆腰
-    d.polygon([(cx - 13, top_y - 2), (cx - 8, top_y), (cx - 9, 76),
-               (cx - 15, 84)], fill=TOP)
-    d.polygon([(cx + 13, top_y - 2), (cx + 8, top_y), (cx + 9, 76),
-               (cx + 15, 84)], fill=TOPD)
-    d.polygon([(cx - hw - 3, hip_y - 14), (cx + hw + 3, hip_y - 14),
-               (cx + hw + 5, hip_y + 4), (cx - hw - 5, hip_y + 4)], fill=BOT)
-    d.ellipse([cx - hw * 0.8, hip_y - 18, cx + hw * 0.8, hip_y + 8],
-              fill=SK)  # 髋体积（裙摆下缘内）
-    leg(d, (cx + 8, hip_y), (cx + 33, hip_y - 14), (cx + 31, hip_y + 40),
-        (cx + 40, hip_y + 47))
-    arm(d, (cx + 10, 50 + bounce * 0.7), (cx + 20, 80 + bounce * 0.4),
-        (cx + 24, hip_y - 12), sleeve=False)
-    # 黑长直垂两侧
-    for sx in (-1, 1):
-        d.polygon([(cx + sx * 13, 14 + bounce * 0.7),
-                   (cx + sx * 6, 10 + bounce * 0.7),
-                   (cx + sx * 8, 66 + bounce * 0.5),
-                   (cx + sx * 14, 78 + bounce * 0.5)], fill=HAIR)
-    face(d, cx + 2, 26 + bounce * 0.7, eyes_closed=shot,
-         mouth_open=True)
-    if shot:
-        blood_blob(d, cx + 6, top_y + 20, 9, 31 + f)
-        blood_blob(d, cx - 4, hip_y - 24, 7, 47 + f)
-        for i in range(7):  # 喷溅
-            rnd = random.Random(90 + f * 7 + i)
-            x = cx + rnd.uniform(8, 30); y = top_y + rnd.uniform(4, 44)
-            d.ellipse([x, y, x + 3, y + 3], fill=BLOOD_L if i % 2 else BLOOD)
-    return cleanup(im)
-
-
 def slump(f):
     """瘫倒他身上：头垂、臂垂、M腿无力塌下，背血扩散。"""
     trem = math.sin(f * 2.4) * 1.5
@@ -446,29 +382,17 @@ def dead():
 
 if __name__ == "__main__":
     for f in range(8):
-        walk(f, clothed=False).save(f"assets/woman-nude-{f}.png")
         walk(f, clothed=True).save(f"assets/woman-walk-{f}.png")
-        shower(f).save(f"assets/woman-shower-{f}.png")
-        dress(f).save(f"assets/woman-dress-{f}.png")
-        sink(f).save(f"assets/woman-sink-{f}.png")
-        table(f).save(f"assets/woman-table-{f}.png")
-        cowgirl(f).save(f"assets/woman-cowgirl-{f}.png")
-        cowgirl(f, shot=True).save(f"assets/woman-shot-{f}.png")
     for f in range(4):
         sitface(f).save(f"assets/woman-sitface-{f}.png")
         sitface(f).save(f"assets/woman-sit-{f}.png")
         stand(f).save(f"assets/woman-idle-{f}.png")
-        slump(f).save(f"assets/woman-slump-{f}.png")
         drag(f).save(f"assets/woman-drag-{f}.png")
-    table_sit().save("assets/woman-table-sit.png")
     dead().save("assets/woman-dead-0.png")
-    # 近景帧表自查（无骨骼线）：全姿势放大
-    cells = [("stand", stand(0)), ("walk", walk(1)), ("nude", walk(1, False)),
-             ("sink", sink(2)), ("table", table(2)), ("table-sit", table_sit()),
-             ("dress", dress(6)), ("sofa", sitface(1)),
-             ("cowgirl-M", cowgirl(2)), ("shot", cowgirl(1, shot=True)),
-             ("slump", slump(1)), ("drag", drag(1)), ("dead", dead()),
-             ("shower", shower(2))]
+    # 近景帧表自查（无骨骼线）：现行姿势放大
+    cells = [("stand", stand(0)), ("walk", walk(1)),
+             ("sofa", sitface(1)),
+             ("slump", slump(1)), ("drag", drag(1)), ("dead", dead())]
     font = ImageFont.truetype(
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 20)
     cols, cw, ch = 4, 360, 400

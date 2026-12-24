@@ -79,8 +79,7 @@ var hero_custom := ""  # 非空时覆盖主角帧（裸体/淋浴/穿衣/坐姿�
 var hero_custom_z := -999.0
 var hero_custom_y := 0.0
 var opening := false
-var opening_phase := 0  # 0洗手池 1转移 2上桌 3餐桌 10内射慢镜 4回穿衣 5穿衣 6走沙发 7坐下 8沙发
-# P1-3: 11走露台 12靠栏上椅 13女上 14扫射 15拖行 16跪地止血/死亡 17带伤自由(9=旧自由)
+var opening_phase := 0  # 单一路线: 20餐桌吃饭 11走露台 21抽烟陪站 22拥抱 14扫射 15拖行 16跪地止血/死亡 17带伤自由(9=旧自由)
 var p13demo := false
 var story_dead := false
 var hero_wounded := false
@@ -119,7 +118,6 @@ var gun_impact_count := 0
 var gun_hit_count := 0
 var opening_t := 0.0
 var openingdemo := false
-var climaxdemo := false
 var openingtest := false
 var hero_seated := false
 var hero_stand_t := 0.0
@@ -127,7 +125,6 @@ var shower_water: GPUParticles3D
 var tv_screen_mat: StandardMaterial3D
 var tv_light: OmniLight3D
 var shower_steam: GPUParticles3D
-var clothes_pile: Node3D
 var apt_chair_e: Node3D  # 餐桌东椅，开场被推开让位
 var dlg_panel: PanelContainer
 var dlg_hint: Label
@@ -140,8 +137,6 @@ var last_click_msec := -10000  # v17 点击防抖：一次点击只推进一句
 var last_click_pos := Vector2(-999, -999)
 var hero_running := false  # 双击地面跑动(单击走), 到达/改点/键盘取消
 var run_dist := 0.0  # 跑动累计距离驱动步频防滑步
-var xsec_panel: PanelContainer  # 剖面小窗（做爱段）
-var xsec_tex: TextureRect
 var open_lines: Array = []  # 开场当前对话段 [[说话人, 台词], ...]
 var open_line_idx := 0
 var open_line_t := 0.0
@@ -334,13 +329,10 @@ var battle_emissives: Array = []  # [mat, base_energy] 招牌/发光面，战斗
 var battle_lights: Array = []     # [light, base_energy]
 var battle_mats_collected := false
 var parked_cars: Array = []
-# 版本切换: 默认健康版(无做爱动画), 完整版保留原开场
-var adult_version := false
-var version_btn: Button
-var healthydemo := false
-var v27demo := false  # v27 字体验证: 版本按钮+映月首句截图后退出
-var open_from_h := 7.15
-var open_from_w := 7.65
+var healthydemo := false  # 开场单一路线的演示截图钩子(eat/smoke/hug/shooting/drag)
+var v27demo := false  # v27 字体验证: 映月首句截图后退出
+var open_from_h := 5.53  # phase11 起点(餐桌位)
+var open_from_w := 6.33
 var bag_panel: PanelContainer
 var bag_box: VBoxContainer
 var choice_panel: PanelContainer
@@ -363,28 +355,18 @@ var music_street: AudioStreamPlayer
 var music_restricted: AudioStreamPlayer
 var music_apt: AudioStreamPlayer  # 公寓氛围乐（bar钢琴2D低音量，开场可闻）
 var audio_listener: AudioListener3D  # 监听点跟主角（旧版无监听=按相机z~20算距离，3D声源全被衰减/超max_distance静音）
-var slap_players: Array = []  # v16候选1深闷撞击（3变体轮换，3D贴人物）
-var wet_players: Array = []  # v16候选1尾部吸附（3变体轮换）
-var sex_last_db := -60.0  # 最近一拍撞击音量（AUDIOTEST验慢镜头变轻）
-var sex_last_pitch := 1.0
-var sex_slap_idx := -999
-var sex_wet_idx := -999
-var sex_alt := 0
-var sex_slap_count := 0
-var sex_wet_count := 0
 var audiotest := false
 var veh_l2r: AudioStreamPlayer
 var veh_r2l: AudioStreamPlayer
 var street_music_t := -1.0
 var street_music_wait := 3.0  # v14: 进街3s起（旧20s+曲间40s像没音乐）
-var hero_rim_l: Sprite3D
-var hero_rim_r: Sprite3D
 var hero_eye_spr: Sprite3D
-var light_registry: Array = []  # 真实光源注册表：主角轮廓光按位置/颜色/距离实时算
-var _rim_col := Color(0.4, 0.5, 0.7)
-var _rim_l_w := 0.0
-var _rim_r_w := 0.0
-var _rim_last_t := -1.0
+var light_registry: Array = []  # 真实光源注册表：全角色轮廓光按位置/颜色/距离实时算
+# 全角色统一光影注册表（Hao: 任何角色遵循主角光影类型，不能太纸片）：
+# 每项 {spr, rim_l, rim_r, base, strength, blob, capture_base, col, wl, wr, frame}
+# 单边环境轮廓光掩模 + 环境明暗/色温调制 + 接触阴影，见 _apply_char_lighting。
+var char_light_entries: Array = []
+var _char_light_last_t := -1.0
 var tunnel_root: Node3D
 var street_nodes: Array = []
 var zone_label: Label
@@ -561,7 +543,6 @@ func _ready() -> void:
 	loopdemo = "--loopdemo" in args
 	clickdemo = "--clickdemo" in args
 	openingdemo = "--openingdemo" in args
-	climaxdemo = "--climaxdemo" in args
 	p13demo = "--p13demo" in args
 	v15demo = "--v15demo" in args
 	p14test = "--p14test" in args
@@ -592,8 +573,7 @@ func _ready() -> void:
 		healthydemo = true
 	if healthydemo:
 		openingdemo = true
-	adult_version = false  # 收敛: 删除女上/完整版, 只阳台拥抱被射杀路线
-	if climaxdemo or p13demo:
+	if p13demo:
 		openingdemo = true
 	openingtest = "--openingtest" in args
 	audiotest = "--audiotest" in args
@@ -1123,6 +1103,7 @@ func _stall(cx: float, cz: float, canopy_tex: String, sign_tex: String,
 	var clerk := sprite(root, clerk_frames, Vector3(0.55 if kind == 0 else -0.4, 0.98, -0.25),
 		0.046, Color(0.88, 0.81, 0.75))
 	clerk.texture = load_tex(clerk_frames[1])
+	_register_char_lighting(clerk, Color(0.88, 0.81, 0.75), 0.9)  # 店员同主角光影
 
 func _steam(parent: Node, pos: Vector3) -> void:
 	var p := GPUParticles3D.new()
@@ -1418,24 +1399,6 @@ func _build_characters() -> void:
 	hero = sprite(self, _frames("hero2"), Vector3(hero_x, 1.00, 0.0), 0.024, Color(1.28, 1.24, 1.20))
 	hero.offset = Vector2(-2, 0)  # 46px 画布剪影中心对齐
 	_ghost_of(hero)
-	# 主角左右轮廓掩模（白色）：运行时按真实光源方位/颜色/距离染色，
-	# 光在左亮左缘、光在右亮右缘，无光处弱、近光处强（见 _update_hero_rim）
-	for side in ["l", "r"]:
-		var rs := Sprite3D.new()
-		rs.texture = load_tex("hero2-rim%s-0" % side)
-		rs.pixel_size = 0.024
-		rs.offset = Vector2(-2, 0)
-		rs.position = hero.position + Vector3(0, 0, 0.02)
-		rs.shaded = false
-		rs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		rs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		rs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		rs.layers = L_WORLD
-		add_child(rs)
-		if side == "l":
-			hero_rim_l = rs
-		else:
-			hero_rim_r = rs
 	# 眼睛霓虹绿微光层（不打光，克制小点）
 	hero_eye_spr = Sprite3D.new()
 	hero_eye_spr.texture = load_tex("hero2-eye-0")
@@ -1449,6 +1412,9 @@ func _build_characters() -> void:
 	hero_eye_spr.layers = L_WORLD
 	add_child(hero_eye_spr)
 	hero_blob = blob(self, Vector3(hero_x, 0.02, 0.05), 0.95)
+	# 主角光影基准：单边轮廓光+环境调制+接触阴影，全角色统一走此注册表；
+	# capture_base: 基础调制由 _set_state 按姿势/室内暖压每帧给出，再叠环境光
+	_register_char_lighting(hero, Color(1.28, 1.24, 1.20), 1.0, hero_blob, true)
 	# 常驻路人：男女老少剪影变体（gen_ambient.py 程序生成，暗色+轮廓光）
 	# [帧前缀, z车道, 速度, 方向, pixel_size, 帧步长m]
 	var defs := [
@@ -1466,6 +1432,7 @@ func _build_characters() -> void:
 			Color(0.96, 0.97, 1.0))  # 路人弱于主角
 		_ghost_of(spr)
 		var b := blob(self, Vector3(0, 0.02, d[1] + 0.05), 0.8)
+		_register_char_lighting(spr, Color(0.96, 0.97, 1.0), 0.85, b)  # 路人同主角光影
 		npcs.append({"spr": spr, "blob": b, "z": d[1], "speed": d[2],
 			"dir": d[3], "off": i * 9.3, "half_h": half_h, "stride": d[5]})
 	# 前景失焦行人剪影（独立实体，自己走）
@@ -1473,12 +1440,14 @@ func _build_characters() -> void:
 		Color(0.34, 0.36, 0.42), L_FG)
 	fg_walker.shaded = false
 	_ghost_of(fg_walker)
-	# 成年女性（开场）：独立帧，默认坐沙发；开场时在淋浴间
+	_register_char_lighting(fg_walker, Color(0.34, 0.36, 0.42), 0.3)  # 前景剪影弱轮廓
+	# 映月（开场）：独立帧，默认坐沙发
 	woman = sprite(self, _frames("woman-sitface"), Vector3(woman_x, 1.00, woman_z),
 		0.012, Color(0.92, 0.80, 0.72))  # 室内暖压, 不平光过曝
 	woman.offset = Vector2(-4, 0)
 	woman.shaded = false  # 同主角: 暖压调制+轮廓光
 	woman_blob = blob(self, Vector3(woman_x, 0.02, woman_z + 0.06), 0.85)
+	_register_char_lighting(woman, Color(0.92, 0.80, 0.72), 1.0, woman_blob)  # 映月同主角光影(室内暖压基底)
 	woman_outlines = _sprite_outlines(Color(1, 1, 1))  # v25 白涟漪点代白点
 	# v25 尸体橙涟漪点副本（遗体未处理时描映月轮廓）
 	for pd in p13_dots:
@@ -1497,6 +1466,7 @@ func _build_characters() -> void:
 	may_spr.visible = false
 	may_blob = blob(self, Vector3(-12.15, 0.02, -2.49), 0.85)
 	may_blob.visible = false
+	_register_char_lighting(may_spr, Color(0.92, 0.88, 0.84), 1.0, may_blob)  # 阿May同主角光影
 	_build_shower_fx()
 	_build_ambient()
 
@@ -1512,6 +1482,7 @@ func _ambient_agent(kind: String, dir: int, speed: float, z: float,
 		Color(0.96, 0.97, 1.0))
 	_ghost_of(spr)
 	var b := blob(self, Vector3(0, feet + 0.02, z + 0.05), blob_sx)
+	_register_char_lighting(spr, Color(0.96, 0.97, 1.0), 0.8, b)  # 环境路人同主角光影
 	var a := {"kind": kind, "spr": spr, "blob": b, "dir": dir, "speed": speed,
 		"z": z, "feet": feet, "half_h": half_h, "stride": stride,
 		"cycle": cycle, "off": off, "pause_at": pause_at,
@@ -1840,18 +1811,6 @@ func _build_cameras_and_viewports() -> void:
 	skip_btn.visible = false
 	skip_btn.pressed.connect(_skip_dialogue)
 	layer.add_child(skip_btn)
-	version_btn = Button.new()
-	version_btn.position = Vector2(VIEW.x - 402, 10)
-	version_btn.size = Vector2(150, 26)
-	version_btn.z_index = 120
-	version_btn.add_theme_font_size_override("font_size", 12)
-	version_btn.add_theme_color_override("font_color", Color(0.72, 0.92, 0.80))
-	version_btn.add_theme_stylebox_override("normal", ab_style)
-	version_btn.add_theme_stylebox_override("hover", ab_style)
-	version_btn.add_theme_stylebox_override("pressed", ab_style)
-	version_btn.pressed.connect(_toggle_version)
-	layer.add_child(version_btn)
-	_refresh_version_btn()
 	# ===== P1-4 HUD：状态/目标/背包/选择/交易（克制，不占画面）=====
 	status_label = Label.new()
 	status_label.position = Vector2(12, 32)
@@ -1976,31 +1935,6 @@ func _build_cameras_and_viewports() -> void:
 	shop_panel.add_child(shop_box)
 	shop_panel.visible = false
 	layer.add_child(shop_panel)
-	# 剖面小窗：右下对话上方，边框融入 UI，不遮对话；做爱段显示
-	xsec_panel = PanelContainer.new()
-	xsec_panel.position = Vector2(VIEW.x - 146, VIEW.y - 166)
-	xsec_panel.size = Vector2(136, 100)
-	xsec_panel.z_index = 105
-	var xs_style := StyleBoxFlat.new()
-	xs_style.bg_color = Color(0.03, 0.04, 0.07, 0.72)
-	xs_style.corner_radius_top_left = 6
-	xs_style.corner_radius_top_right = 6
-	xs_style.corner_radius_bottom_left = 6
-	xs_style.corner_radius_bottom_right = 6
-	xs_style.border_color = Color(0.45, 0.55, 0.72, 0.55)
-	xs_style.set_border_width_all(1)
-	xs_style.content_margin_left = 2
-	xs_style.content_margin_right = 2
-	xs_style.content_margin_top = 2
-	xs_style.content_margin_bottom = 2
-	xsec_panel.add_theme_stylebox_override("panel", xs_style)
-	xsec_tex = TextureRect.new()
-	xsec_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	xsec_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	xsec_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	xsec_panel.add_child(xsec_tex)
-	xsec_panel.visible = false
-	layer.add_child(xsec_panel)
 	# 平面反射镜像相机
 	var refl_vp := SubViewport.new()
 	refl_vp.size = VIEW
@@ -2027,12 +1961,40 @@ func _flicker(t: float) -> float:
 		v *= 1.0 - 0.16 * sin(k * PI) * sin(k * PI)
 	return v
 
-func _update_hero_rim(t: float) -> void:
-	# 真实环境轮廓光：遍历场景真实光源（路灯/霓虹/摊位/室内/地下），
-	# 按距离衰减、光源在身后(z<主角)才成轮廓、左右方位决定亮哪侧边缘。
-	# 霓虹闪烁经 light_energy 实时反映；无光处只剩极弱冷色环境边。
-	var hp := Vector3(hero_x, hero_floor + 1.1, _hero_z())
+
+func _register_char_lighting(spr: Sprite3D, base: Color, strength := 1.0,
+		blob_mi: MeshInstance3D = null, capture_base := false) -> void:
+	# 全角色统一光影注册（主角为基准类型）：shaded 精灵正面背光必黑/纸片，
+	# 统一改 unshaded + 环境明暗色温调制 + 单边轮廓光掩模 + 接触阴影。
+	spr.shaded = false
+	var entry := {"spr": spr, "base": base, "strength": strength,
+		"blob": blob_mi, "capture_base": capture_base,
+		"col": Color(0.35, 0.45, 0.65), "wl": 0.0, "wr": 0.0, "frame": ""}
+	for side in ["l", "r"]:
+		var rs := Sprite3D.new()
+		rs.pixel_size = spr.pixel_size
+		rs.offset = spr.offset
+		rs.position = spr.position + Vector3(0, 0, 0.02)
+		rs.shaded = false
+		rs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		rs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		rs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rs.layers = spr.layers
+		rs.visible = false
+		spr.get_parent().add_child(rs)
+		entry["rim_" + side] = rs
+	char_light_entries.append(entry)
+
+func _sample_char_light(pos: Vector3) -> Array:
+	# 按场景真实光源算单边轮廓光+环境色（原主角 _update_hero_rim 口径，
+	# 现全角色共用）：距离衰减、光在身后(z<角色)轮廓最强、左右方位决定
+	# 亮哪侧边缘、高饱和霓虹颜色权重更高不被暖光洗白。
+	# 返回 [轮廓色(朝光侧), 左权重, 右权重, 环境权重, 环境色]
 	var col_acc := Color(0, 0, 0)
+	var col_l := Color(0, 0, 0)  # 左侧光源颜色(轮廓在左时取此, 不与右侧冷暖平均成粉灰)
+	var col_r := Color(0, 0, 0)
+	var wsum_l := 0.0
+	var wsum_r := 0.0
 	var w_l := 0.0
 	var w_r := 0.0
 	var w_sum := 0.0
@@ -2041,7 +2003,7 @@ func _update_hero_rim(t: float) -> void:
 		if not li or not li.visible or not li.is_inside_tree():
 			continue
 		var lp: Vector3 = li.global_position
-		var d := hp.distance_to(lp)
+		var d := pos.distance_to(lp)
 		var rng_m := 8.0
 		if li is OmniLight3D:
 			rng_m = (li as OmniLight3D).omni_range
@@ -2052,52 +2014,114 @@ func _update_hero_rim(t: float) -> void:
 		var att := li.light_energy / (1.0 + pow(d / maxf(rng_m * 0.55, 0.1), 2.0))
 		if att < 0.02:
 			continue
-		# 光在身后（建筑侧）轮廓最强；光在身前（镜头侧）只给弱边
-		var behind := clampf((hp.z - lp.z) / 3.0, -1.0, 1.0)
+		var behind := clampf((pos.z - lp.z) / 3.0, -1.0, 1.0)
 		var rim_f := 0.30 + 0.70 * maxf(behind, 0.0)
-		var side := clampf((lp.x - hp.x) / 2.2, -1.0, 1.0)  # 光在左<0 右>0
+		var side := clampf((lp.x - pos.x) / 2.2, -1.0, 1.0)  # 光在左<0 右>0
 		var w := att * rim_f
 		w_l += w * pow(maxf(-side, 0.0), 0.7)
 		w_r += w * pow(maxf(side, 0.0), 0.7)
-		# 高饱和光源（霓虹）颜色权重更高，避免被多盏暖光洗成白色
 		var lc := li.light_color
 		var sat := maxf(lc.r, maxf(lc.g, lc.b)) - minf(lc.r, minf(lc.g, lc.b))
 		col_acc += lc * w * (1.0 + sat * 2.2)
 		w_sum += w * (1.0 + sat * 2.2)
-	var target_col := Color(0.35, 0.45, 0.65)  # 无光处极弱冷边
-	if w_sum > 0.001:
-		target_col = col_acc / w_sum
-	# 强度映射：近强光约1.5，远/无光趋近0.06，不自带固定亮度
+		if side < -0.05:
+			col_l += lc * w * (1.0 + sat * 2.2); wsum_l += w * (1.0 + sat * 2.2)
+		elif side > 0.05:
+			col_r += lc * w * (1.0 + sat * 2.2); wsum_r += w * (1.0 + sat * 2.2)
 	var tl := clampf(w_l * 0.55, 0.0, 0.90)
 	var tr := clampf(w_r * 0.55, 0.0, 0.90)
 	# 单边轮廓光: 只亮朝光一侧, 背光侧完全不亮 (不是描边)
 	if tl >= tr: tr = 0.0
 	else: tl = 0.0
-	# 推饱和读得出色温: 暖光暖边/冷光冷边, 多光混合不洗成白
+	var env_col := Color(0.35, 0.45, 0.65)  # 环境色(全体光源平均, 供调制)
 	if w_sum > 0.001:
-		var mx := maxf(target_col.r, maxf(target_col.g, target_col.b))
-		var mn := minf(target_col.r, minf(target_col.g, target_col.b))
+		env_col = col_acc / w_sum
+	# 轮廓色只取朝光侧光源: 室内右侧暖光给暖边, 不与左侧冷光平均成粉灰
+	var col := env_col
+	if tl > 0.0 and wsum_l > 0.001:
+		col = col_l / wsum_l
+	elif tr > 0.0 and wsum_r > 0.001:
+		col = col_r / wsum_r
+	if w_sum > 0.001:
+		# 推饱和读得出色温: 暖光暖边/冷光冷边, 多光混合不洗成白
+		var mx := maxf(col.r, maxf(col.g, col.b))
+		var mn := minf(col.r, minf(col.g, col.b))
 		var mid := (mx + mn) * 0.5
-		target_col = Color(clampf(mid + (target_col.r - mid) * 1.4, 0.0, 1.2), clampf(mid + (target_col.g - mid) * 1.4, 0.0, 1.2), clampf(mid + (target_col.b - mid) * 1.4, 0.0, 1.2))
-	if shot_name != "":  # 截图模式直接落定，避免平滑未收敛
-		_rim_col = target_col
-		_rim_l_w = tl
-		_rim_r_w = tr
-	else:  # 平滑过渡(与帧率无关的指数衰减, 低帧率不跳变)
-		var rdt := 0.016 if _rim_last_t < 0.0 else clampf(absf(t - _rim_last_t), 0.001, 0.10)
-		var rk := 1.0 - exp(-rdt * 6.0)
-		_rim_col = _rim_col.lerp(target_col, rk)
-		_rim_l_w = lerpf(_rim_l_w, tl, rk)
-		_rim_r_w = lerpf(_rim_r_w, tr, rk)
-	_rim_last_t = t
-	# flip_h 时左右掩模互换：光在世界左侧应亮画面左侧边缘
-	var wl := _rim_r_w if hero_dir < 0 else _rim_l_w
-	var wr := _rim_l_w if hero_dir < 0 else _rim_r_w
-	if hero_rim_l:
-		hero_rim_l.modulate = Color(_rim_col.r, _rim_col.g, _rim_col.b, 1.0) * wl  # 背光侧0, 无保底描边
-	if hero_rim_r:
-		hero_rim_r.modulate = Color(_rim_col.r, _rim_col.g, _rim_col.b, 1.0) * wr
+		col = Color(clampf(mid + (col.r - mid) * 1.25, 0.0, 1.0),
+			clampf(mid + (col.g - mid) * 1.25, 0.0, 1.0),
+			clampf(mid + (col.b - mid) * 1.25, 0.0, 1.0))
+		# 去饱和一档: 边缘不染成糖果色, 街道霓虹仍读得出色
+		var lum := col.r * 0.35 + col.g * 0.45 + col.b * 0.20
+		col = col.lerp(Color(lum, lum, lum), 0.28)
+	return [col, tl, tr, clampf(w_sum * 0.30, 0.0, 1.0), env_col]
 
+func _apply_char_lighting(entry: Dictionary, k: float) -> void:
+	var spr := entry["spr"] as Sprite3D
+	var rim_l := entry["rim_l"] as Sprite3D
+	var rim_r := entry["rim_r"] as Sprite3D
+	if not spr or not spr.visible or not spr.texture:
+		rim_l.visible = false
+		rim_r.visible = false
+		return
+	var gp := spr.global_position
+	if absf(gp.x - hero_x) > 30.0:  # 远离镜头角色不算光(省性能, 也看不见)
+		rim_l.visible = false
+		rim_r.visible = false
+		return
+	var sample := _sample_char_light(gp + Vector3(0, 0.1, 0))
+	var strength := float(entry["strength"])
+	if k >= 1.0:  # 截图模式直接落定，避免平滑未收敛
+		entry["col"] = sample[0]
+		entry["wl"] = sample[1]
+		entry["wr"] = sample[2]
+	else:
+		entry["col"] = (entry["col"] as Color).lerp(sample[0], k)
+		entry["wl"] = lerpf(float(entry["wl"]), float(sample[1]), k)
+		entry["wr"] = lerpf(float(entry["wr"]), float(sample[2]), k)
+	var col: Color = entry["col"]
+	var env_w := float(sample[3])
+	# 环境明暗/色温调制: 近光提亮并染光色(街道霓虹/室内暖), 远光压暗,
+	# 幅度克制不洗白; 基底含各角色固有调制(室内暖压等)
+	var base: Color = spr.modulate if bool(entry["capture_base"]) else entry["base"]
+	var tint := Color.WHITE.lerp(sample[4], 0.30 * env_w)
+	var bright := 0.86 + 0.16 * env_w
+	spr.modulate = Color(base.r * tint.r * bright, base.g * tint.g * bright,
+		base.b * tint.b * bright, base.a)
+	# 单边轮廓光掩模: 跟随当前帧/位置/翻转, flip 时左右互换
+	var frame := spr.texture.resource_path.get_file().trim_suffix(".png")
+	if frame != String(entry["frame"]):
+		entry["frame"] = frame
+		for pair in [[rim_l, "l"], [rim_r, "r"]]:
+			var rn := frame + "-rim" + String(pair[1])
+			(pair[0] as Sprite3D).texture = \
+				load_tex(rn) if ResourceLoader.exists("res://assets/" + rn + ".png") else null
+	var wl := float(entry["wr"]) if spr.flip_h else float(entry["wl"])
+	var wr := float(entry["wl"]) if spr.flip_h else float(entry["wr"])
+	for pair in [[rim_l, wl], [rim_r, wr]]:
+		var rs := pair[0] as Sprite3D
+		rs.visible = rs.texture != null and float(pair[1]) * strength > 0.01
+		rs.pixel_size = spr.pixel_size
+		rs.offset = spr.offset
+		rs.position = spr.position + Vector3(0, 0, 0.02)
+		rs.flip_h = spr.flip_h
+		rs.modulate = Color(col.r, col.g, col.b, 1.0) * float(pair[1]) * strength
+	# 接触阴影: 光越强影越实, 无光处淡; 只调透明度不抢可见性管理
+	var blob_mi := entry["blob"] as MeshInstance3D
+	if blob_mi and blob_mi.visible:
+		var pm := blob_mi.mesh as PlaneMesh
+		if pm and pm.material is StandardMaterial3D:
+			(pm.material as StandardMaterial3D).albedo_color.a = \
+				clampf(0.62 + 0.38 * env_w, 0.0, 1.0)
+
+func _apply_all_char_lighting(t: float) -> void:
+	var k := 1.0
+	if shot_name == "":
+		var dt := 0.016 if _char_light_last_t < 0.0 \
+			else clampf(absf(t - _char_light_last_t), 0.001, 0.10)
+		k = 1.0 - exp(-dt * 6.0)  # 与帧率无关的指数平滑, 低帧率不跳变
+	_char_light_last_t = t
+	for entry in char_light_entries:
+		_apply_char_lighting(entry, k)
 
 func _dot_fade(dist: float, keep := false) -> float:
 	# v15：交互点只在靠近时渐显（2.4m 内全显，4.2m 外不显示不误触）；
@@ -2216,10 +2240,6 @@ func _set_state(t: float) -> void:
 		hero.pixel_size = 0.024
 		hero.offset = Vector2(-11, 0)
 		hero.modulate = Color(1.75, 1.65, 1.55)  # 无轮廓光掩模时提亮读形
-	elif hero_custom.begins_with("hero-table"):
-		hero.pixel_size = 0.012
-		hero.offset = Vector2(-4, 0)
-		hero.modulate = Color(0.92, 0.88, 0.84)
 	elif hero_custom.begins_with("hero-sleep"):
 		hero.pixel_size = 0.021  # v25 躺长对齐床长 1.74m
 		hero.offset = Vector2(-2, 0)
@@ -2238,14 +2258,6 @@ func _set_state(t: float) -> void:
 		woman.flip_h = woman_flip
 		woman_blob.position = Vector3(woman_x, 0.02, woman_z + 0.06)
 	var hfr := int(floor(hphase)) % 8
-	for pair in [[hero_rim_l, "l"], [hero_rim_r, "r"]]:
-		var rs := pair[0] as Sprite3D
-		if rs:
-			rs.pixel_size = hero.pixel_size
-			rs.texture = load_tex("hero2-rim%s-%d" % [pair[1], hfr])
-			rs.position = hero.position + Vector3(0, 0, 0.02)
-			rs.flip_h = hero.flip_h
-			rs.visible = hero.visible and hero_custom == "" and not hero_running
 	if hero_eye_spr:
 		hero_eye_spr.pixel_size = hero.pixel_size
 		hero_eye_spr.texture = load_tex("hero2-eye-%d" % hfr)
@@ -2254,7 +2266,6 @@ func _set_state(t: float) -> void:
 		hero_eye_spr.visible = hero.visible and hero_custom == "" and not hero_running
 		hero_eye_spr.modulate = Color(1, 1, 1, 0.82 + 0.18 * sin(t * 2.3))
 	hero_blob.position = Vector3(hero_x, hero_floor + 0.02, hz + 0.06)
-	_update_hero_rim(t)
 	if chimney_smoke:
 		chimney_smoke.emitting = shot_name != "" or fmod(t, 18.0) < 7.0
 	if tv_screen_mat:  # 电视节目画面：约4秒切镜头+不规则明暗闪烁，冷光同步溢出
@@ -2380,7 +2391,7 @@ func _set_state(t: float) -> void:
 		ch = lerpf(ch, 1.62, bc)
 		cz = lerpf(cz, battle_cam_z, bc)
 		ly = lerpf(ly, 1.16, bc)
-		# 事件推近：女上/扫射段镜头缓推，人物读形（游戏内镜头，非视频）
+		# 事件推近：拥抱/扫射段镜头缓推，人物读形（游戏内镜头，非视频）
 		ch = lerpf(ch, 2.72, cam_event)
 		cz = lerpf(cz, 11.6, cam_event)
 		ly = lerpf(ly, 0.95, cam_event)
@@ -2523,6 +2534,7 @@ func _set_state(t: float) -> void:
 	indoor_factor = lerpf(indoor_factor, indoor_target, 0.16)
 	_apply_indoor_transition()
 	_update_audio_mix(0.016)
+	_apply_all_char_lighting(t)  # 全角色统一光影(位置/帧已更新后)
 
 func _process(delta: float) -> void:
 	if p3demo:
@@ -2758,7 +2770,7 @@ func _process(delta: float) -> void:
 				hero_custom = ""
 				hero_custom_z = -999.0
 				hero_custom_y = 0.0
-				hero.shaded = true
+				hero.shaded = false  # 统一光影: 环境调制+单边轮廓光, 不吃 shaded
 		elif move != 0.0:
 			_cancel_nav()
 			hero_running = Input.is_key_pressed(KEY_SHIFT)
@@ -6147,24 +6159,13 @@ func _run_clickdemo() -> void:
 		get_tree().quit()
 
 # ================= 开场亲密戏（v10 修订） =================
-# Hao 与映月（约炮关系）：映月扶洗手池（池台 x3.16-3.69 高0.88）
-# 弯腰、Hao 身后后入 → 背对背各自穿衣 → 走沙发面对面侧坐温存
-# 骚话对话（点击继续 / 右上 AUTO 自动推进）→ 自由走动交流。
-# 全程脚贴地面、走通行带 z0.9、坐下/站起有过渡，不穿模不瞬移。
-const OPEN_SINK_H := 2.62   # Hao 中心（髋部贴映月身后）
-const OPEN_SINK_W := 2.86   # 映月中心（手掌压池台 x≈3.22）
-const OPEN_DRESS_H := 2.72  # 穿衣：Hao 朝左、映月朝右，背对背
-const OPEN_DRESS_W := 3.30
-const OPEN_TABLE_W := 5.72  # 映月躺餐桌中心（头西髋东，桌面x4.95-6.55高0.62）
-const OPEN_TABLE_H := 6.40  # Hao 站桌东端朝左，髋对她髋
-const OPEN_SOFA_H := 7.15   # 面对面：Hao 朝右、映月朝左，膝腿相触
+# 开场单一路线：餐桌吃饭 -> 走露台 -> 抽烟陪站 -> 拥抱聊天 -> 扫射突袭
+# 映月中弹死亡留信物、Hao 肩擦伤+肋骨挫伤。骚话对话点击继续/AUTO。
+const OPEN_SOFA_H := 7.15   # 沙发座位（audiotest/v15demo 定位用）
 const OPEN_SOFA_W := 7.65
-const P13_CHAIR_X := 15.55  # 露台椅女上位（地毯中心）
 const P13_RAIL_W := 16.55   # 映月靠栏位
 const P13_BODY_X := 11.35    # 拖进卧室尸体中心
 const P13_KNEEL_H := 10.62   # Hao 跪地止血位
-const OPEN_LINES_TERRACE := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
-const OPEN_LINES_COWGIRL := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
 const OPEN_LINES_DEATH := [
 	["Hao", "映月。映月！看着我，别睡——"],
 	["映月", "好疼……他们……不是冲我……是冲你来的……"],
@@ -6175,11 +6176,6 @@ const OPEN_LINES_DEATH := [
 	["映月", "还有……替我跟他说……说我今晚……没等他……"],
 	["Hao", "映月？……映月！"]
 ]
-const OPEN_LINES_SINK := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
-const OPEN_LINES_TABLE := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
-const OPEN_LINES_CLIMAX := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
-const OPEN_LINES_SOFA := []  # 已删除: 开篇收敛为餐桌->阳台拥抱路线
-
 const OPEN_LINES_EAT := [
 	["映月", "尝尝，我绕过老街才买到的。你这冰箱啊，除了啤酒，只剩夜里回声。"],
 	["Hao", "他知道你这么晚，还来给我送一顿饭吗？"],
@@ -6194,7 +6190,7 @@ const OPEN_LINES_EAT := [
 	["映月", "好啊。你抽你的烟，我站在旁边，看夜市把灯一盏盏点进河里。"],
 	["Hao", "别站太久。风凉，你又要把感冒赖到我头上。"]
 ]
-const OPEN_LINES_TERRACE_H := [
+const OPEN_LINES_TERRACE := [
 	["映月", "走，阳台去。屋里闷得像没写完的信，电视吵得我头疼。"],
 	["Hao", "刚吃完就走，胃不疼了？"],
 	["映月", "你扶着就不疼。……看，串灯，楼下夜市，风里全是烤栗子的甜味。"],
@@ -6283,18 +6279,6 @@ func _build_shower_fx() -> void:
 	shower_steam.layers = L_WORLD
 	shower_steam.emitting = false
 	add_child(shower_steam)
-	# 地上叠好的衣物（穿衣后隐藏）
-	clothes_pile = Node3D.new()
-	add_child(clothes_pile)
-	box(clothes_pile, Vector3(APT_X + OPEN_DRESS_H - 0.30, 0.05, 0.62),
-		Vector3(0.34, 0.10, 0.26), mat_color(Color(0.16, 0.20, 0.28), 0.95))
-	box(clothes_pile, Vector3(APT_X + OPEN_DRESS_H - 0.30, 0.13, 0.62),
-		Vector3(0.28, 0.07, 0.22), mat_color(Color(0.13, 0.31, 0.69), 0.95))
-	box(clothes_pile, Vector3(APT_X + OPEN_DRESS_W + 0.32, 0.05, 0.62),
-		Vector3(0.32, 0.10, 0.25), mat_color(Color(0.12, 0.11, 0.15), 0.95))
-	box(clothes_pile, Vector3(APT_X + OPEN_DRESS_W + 0.32, 0.13, 0.62),
-		Vector3(0.26, 0.07, 0.21), mat_color(Color(0.54, 0.20, 0.19), 0.95))
-	clothes_pile.visible = false
 
 func _say(who: String, text: String, dur := 3.2) -> void:
 	if dlg_panel:
@@ -6320,24 +6304,7 @@ func _toggle_auto() -> void:
 		auto_btn.add_theme_color_override("font_color",
 			Color(0.45, 1.0, 0.72) if dlg_auto else Color(0.72, 0.78, 0.88))
 
-func _refresh_version_btn() -> void:
-	if version_btn:
-		version_btn.visible = false  # 版本切换已取消
-
-func _toggle_version() -> void:
-	return  # 已收敛单一路线
-	if battle_active or story_dead or opening_phase >= 14:
-		return
-	adult_version = not adult_version
-	var cfg := ConfigFile.new()
-	cfg.set_value("version", "adult", adult_version)
-	cfg.save("user://nightingale_version.cfg")
-	_refresh_version_btn()
-	if opening:
-		_restart_opening()
-
 func _restart_opening() -> void:
-	adult_version = false  # 单一路线: 餐桌->阳台拥抱被射杀
 	opening = true
 	story_dead = false
 	hero_wounded = false
@@ -6349,34 +6316,17 @@ func _restart_opening() -> void:
 	indoor_factor = 1.0
 	hero_custom_y = 0.0
 	hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形
-	if xsec_panel: xsec_panel.visible = false
 	if apt_chair_e:
 		apt_chair_e.position.x = APT_X + 6.33
 		apt_chair_e.rotation.y = PI
 	_apply_level_visibility()
-	if adult_version:
-		opening_phase = 0
-		opening_t = 0.0
-		hero_x = APT_X + OPEN_SINK_H
-		hero_custom_z = -0.88
-		woman_x = APT_X + OPEN_SINK_W
-		woman_z = -1.02
-		woman_flip = false
-		clothes_pile.visible = true
-		shower_water.emitting = true
-		shower_steam.emitting = true
-		_start_open_lines(OPEN_LINES_SINK)
-	else:
-		clothes_pile.visible = false
-		shower_water.emitting = false
-		shower_water.position = Vector3(APT_X + 3.42, 1.12, -1.30)
-		shower_steam.emitting = false
-		_next_opening(20)
-	_refresh_version_btn()
+	shower_water.emitting = false
+	shower_steam.emitting = false
+	_next_opening(20)
 
 func _skip_dialogue() -> void:
 	# v17 开发阶段：跳过当前对话/动作段到下个动作点，状态衔接
-	# （位置/朝向/淋浴/衣物/椅子/受损/伤势按段末状态补齐）
+	# （位置/朝向/椅子/受损/伤势按段末状态补齐）
 	if exam_active:
 		exam_active = false
 		if pending_choice != "":
@@ -6388,48 +6338,13 @@ func _skip_dialogue() -> void:
 	if not opening:
 		return
 	match opening_phase:
-		0:
-			shower_water.emitting = false; shower_steam.emitting = false
-			_next_opening(1)
-		1:
-			woman_x = APT_X + 5.55; hero_x = APT_X + OPEN_TABLE_H
-			woman_z = 0.45; hero_custom_z = 0.45
-			if apt_chair_e:
-				apt_chair_e.position.x = APT_X + 7.05
-				apt_chair_e.rotation.y = PI + 0.7
-			_next_opening(2)
-		2:
-			woman_x = APT_X + OPEN_TABLE_W; woman_z = -0.02
-			hero_x = APT_X + OPEN_TABLE_H; hero_custom_z = -0.18
-			_next_opening(3)
-		3: _next_opening(10)
-		10: _next_opening(4)
-		4:
-			woman_x = APT_X + OPEN_DRESS_W; hero_x = APT_X + OPEN_DRESS_H
-			woman_z = 0.66; hero_custom_z = 0.62
-			_next_opening(5)
-		5:
-			clothes_pile.visible = false
-			_next_opening(6)
-		6:
-			hero_x = APT_X + OPEN_SOFA_H; woman_x = APT_X + OPEN_SOFA_W
-			hero_custom_z = 0.9; woman_z = 0.9
-			_next_opening(7)
-		7:
-			hero_custom_z = -1.08; woman_z = -1.02; hero_custom_y = 0.0
-			_next_opening(8)
-		8: _next_opening(11)
 		20: _next_opening(11)
 		21: _next_opening(22)
 		22: _next_opening(14)
 		11:
-			hero_x = APT_X + P13_CHAIR_X; woman_x = APT_X + P13_RAIL_W
+			hero_x = APT_X + 15.55; woman_x = APT_X + P13_RAIL_W
 			hero_custom_z = 1.82; woman_z = 2.55; hero_custom_y = 0.0
-			_next_opening(12 if adult_version else 21)
-		12:
-			woman_x = APT_X + P13_CHAIR_X + 0.10; woman_z = 1.95
-			_next_opening(13)
-		13: _next_opening(14)
+			_next_opening(21)
 		14:
 			_apply_damage(); _hide_tracers(); cam_shake = 0.0
 			_next_opening(15)
@@ -6492,60 +6407,17 @@ func _init_opening() -> void:
 		opening = false
 		opening_phase = 9
 		return
-	if true:  # 单一开场: 餐桌聊天 -> 露台拥抱 -> 被射杀
-		# 健康版默认开场: 餐桌吃饭 -> 露台抽烟 -> 她抱他聊天 -> 被射杀
-		opening = true
-		hero_level = 3
-		hero_floor = 0.0
-		cam_floor = 0.0
-		indoor_factor = 1.0
-		hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形
-		clothes_pile.visible = false
-		shower_water.emitting = false
-		shower_steam.emitting = false
-		_apply_level_visibility()
-		_next_opening(20)
-		_refresh_version_btn()
-		return
+	# 单一开场: 餐桌吃饭 -> 露台抽烟 -> 她抱他聊天 -> 被射杀
 	opening = true
-	opening_phase = 0
-	opening_t = 0.0
 	hero_level = 3
-	hero_x = APT_X + OPEN_SINK_H
-	_hero_prev_x = hero_x
-	hero_dir = 1
 	hero_floor = 0.0
 	cam_floor = 0.0
 	indoor_factor = 1.0
-	hero_custom_z = -0.88
-	hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形  # 开场室内近景不吃暗光，站起后恢复
-	woman_x = APT_X + OPEN_SINK_W
-	woman_z = -1.02
-	woman_flip = false  # 映月朝右扶池，Hao 在她身后
-	_start_open_lines(OPEN_LINES_SINK)
-	clothes_pile.visible = true
-	shower_water.emitting = true
-	shower_steam.emitting = true
+	hero.shaded = false  # 精灵正面背光, shaded必黑; 靠室内暖压调制+单边轮廓光塑形
+	shower_water.emitting = false
+	shower_steam.emitting = false
 	_apply_level_visibility()
-	if p13demo:  # 演示直达 P1-3（沙发段后，截图/GIF用）
-		shower_water.emitting = false
-		shower_steam.emitting = false
-		hero_x = APT_X + OPEN_SOFA_H
-		woman_x = APT_X + OPEN_SOFA_W
-		hero_custom = "hero-sitface-0"
-		woman_frame = "woman-sitface-0"
-		woman_flip = true
-		hero_custom_z = -1.08
-		woman_z = -1.02
-		_next_opening(11)
-	elif climaxdemo:  # 演示直达餐桌段（截图/GIF用）
-		shower_water.emitting = false
-		shower_steam.emitting = false
-		hero_x = APT_X + OPEN_TABLE_H
-		woman_x = APT_X + OPEN_TABLE_W
-		_next_opening(3)
-		open_line_idx = 13
-		_say(open_lines[13][0], open_lines[13][1], 999.0)
+	_next_opening(20)
 
 func _opening_walk(from_x: float, to_x: float, k: float) -> float:
 	return lerpf(from_x, to_x, clampf(k, 0.0, 1.0))
@@ -6554,165 +6426,6 @@ func _update_opening(delta: float) -> void:
 	opening_t += delta
 	var t := opening_t
 	match opening_phase:
-		0:  # 扶洗手池后入（16句，节奏随对话推进加快），镜头跟随主角
-			var spd := 4.2 + float(mini(open_line_idx, 15)) * 0.28
-			var fr := int(t * spd) % 8
-			hero_custom = "hero-rear-%d" % fr
-			woman_frame = "woman-sink-%d" % fr
-			if xsec_panel:
-				xsec_panel.visible = true
-				xsec_tex.texture = load_tex("xsec-sink-%d" % fr)
-			_sex_beat(t * spd / 8.0, 1.0)
-			hero_x = APT_X + OPEN_SINK_H + sin(t * spd * 0.785) * 0.018
-			woman_x = APT_X + OPEN_SINK_W + sin(t * spd * 0.785) * 0.010
-			if _open_lines_tick(delta, 2.6):
-				_next_opening(1)
-		1:  # 关水，裸体走通行带转移餐桌（她先行，他推开东椅让位）
-			shower_water.emitting = false
-			shower_steam.emitting = false
-			var fr2 := int(t * 7.0) % 8
-			hero_dir = 1
-			woman_flip = false
-			var kw := clampf(t * 1.35 / (5.55 - OPEN_SINK_W), 0.0, 1.0)
-			var kh := clampf((t - 0.35) * 1.35 / (OPEN_TABLE_H - OPEN_SINK_H),
-				0.0, 1.0)
-			woman_frame = "woman-nude-%d" % fr2 if kw < 1.0 else "woman-nude-0"
-			hero_custom = "hero-nude-%d" % fr2 if kh < 1.0 else "hero-nude-0"
-			woman_x = APT_X + _opening_walk(OPEN_SINK_W, 5.55, kw)
-			hero_x = APT_X + _opening_walk(OPEN_SINK_H, OPEN_TABLE_H, kh)
-			woman_z = lerpf(-1.02, 0.45, clampf(t / 0.9, 0.0, 1.0))
-			hero_custom_z = lerpf(-0.88, 0.45, clampf(t / 0.9, 0.0, 1.0))
-			if apt_chair_e and kh > 0.55:
-				var ck := clampf((kh - 0.55) / 0.3, 0.0, 1.0)
-				apt_chair_e.position.x = APT_X + lerpf(6.33, 7.05, ck)
-				apt_chair_e.rotation.y = PI + ck * 0.7
-			if t >= 3.4:
-				_next_opening(2)
-		2:  # 她坐上桌沿再躺下（臀/背贴桌面0.62），他站桌东端就位
-			var k := clampf(t / 1.6, 0.0, 1.0)
-			var e := k * k * (3.0 - 2.0 * k)
-			woman_frame = "woman-table-sit" if k < 0.5 else "woman-table-0"
-			woman_x = APT_X + lerpf(5.55, OPEN_TABLE_W, e)
-			woman_z = lerpf(0.45, -0.02, e)  # 她在前：搭肩双腿可见
-			hero_custom = "hero-table-0"
-			hero_dir = 1  # 帧本身面朝西（对她），不翻转
-			hero_x = APT_X + OPEN_TABLE_H
-			hero_custom_z = lerpf(0.45, -0.18, e)
-			if t >= 1.7:
-				_next_opening(3)
-		3:  # 餐桌传教士腿搭肩（16句，节奏加快；Hao面朝西对她）
-			hero_dir = 1
-			woman_z = -0.02
-			hero_custom_z = -0.18
-			var spd3 := 4.0 + float(mini(open_line_idx, 15)) * 0.30
-			var fr3 := int(t * spd3) % 8
-			hero_custom = "hero-table-%d" % fr3
-			woman_frame = "woman-table-%d" % fr3
-			if xsec_panel:
-				xsec_panel.visible = true
-				xsec_tex.texture = load_tex("xsec-table-%d" % fr3)
-			_sex_beat(t * spd3 / 8.0, 1.05)
-			hero_x = APT_X + OPEN_TABLE_H + sin(t * spd3 * 0.785) * 0.012
-			woman_x = APT_X + OPEN_TABLE_W + sin(t * spd3 * 0.785) * 0.008
-			if _open_lines_tick(delta, 2.6):
-				_next_opening(10)
-		10:  # 内射慢镜头：顶动渐缓定格、身体绷紧颤抖，剖面放大慢放注入
-			hero_dir = 1
-			woman_z = -0.02
-			hero_custom_z = -0.18
-			var seq := [0, 1, 2, 2, 1, 2, 2, 2]
-			var frc: int = seq[int(t / 0.62) % seq.size()]
-			hero_custom = "hero-table-%d" % frc
-			woman_frame = "woman-table-%d" % frc
-			_sex_beat(t / 2.48, 0.65)  # 慢镜头：拍打/黏稠同步放慢变轻
-			var trem := sin(t * 21.0) * 0.0045 + sin(t * 13.7) * 0.003
-			hero_x = APT_X + OPEN_TABLE_H + trem
-			woman_x = APT_X + OPEN_TABLE_W + trem * 0.7
-			if xsec_panel:
-				xsec_panel.visible = true
-				var ek := clampf(t / 0.9, 0.0, 1.0)
-				ek = ek * ek * (3.0 - 2.0 * ek)
-				xsec_panel.position = Vector2(lerpf(VIEW.x - 146.0, VIEW.x - 214.0, ek),
-					lerpf(VIEW.y - 166.0, VIEW.y - 216.0, ek))
-				xsec_panel.size = Vector2(lerpf(136.0, 204.0, ek), lerpf(100.0, 150.0, ek))
-				var frx := maxi(mini(int(t / 1.15), 11), mini(open_line_idx * 2 + 1, 11))
-				if t > 13.8:
-					frx = 10 + int(t * 1.4) % 2  # 注入完积聚颤动
-				xsec_tex.texture = load_tex("xsec-climax-%d" % frx)
-			if _open_lines_tick(delta, 3.4):
-				_next_opening(4)
-		4:  # 她下桌，两人裸体走回卫生间衣物旁
-			var fr4 := int(t * 7.0) % 8
-			hero_dir = 1 if t < 1.1 else -1  # 餐桌帧朝西不翻；走回朝西翻转
-			woman_flip = true
-			var kd := clampf(t / 1.1, 0.0, 1.0)
-			if t < 1.1:
-				woman_frame = "woman-table-sit"
-				woman_x = APT_X + lerpf(OPEN_TABLE_W, 5.55, kd)
-				woman_z = lerpf(-0.02, 0.45, kd)
-				hero_custom = "hero-table-0"
-				hero_x = APT_X + OPEN_TABLE_H
-				hero_custom_z = lerpf(-0.18, 0.45, kd)
-			else:
-				var tt := t - 1.1
-				var kw4 := clampf(tt * 1.35 / (5.55 - OPEN_DRESS_W), 0.0, 1.0)
-				var kh4 := clampf(tt * 1.35 / (OPEN_TABLE_H - OPEN_DRESS_H),
-					0.0, 1.0)
-				woman_frame = "woman-nude-%d" % fr4 if kw4 < 1.0 else "woman-nude-0"
-				hero_custom = "hero-nude-%d" % fr4 if kh4 < 1.0 else "hero-nude-0"
-				woman_x = APT_X + _opening_walk(5.55, OPEN_DRESS_W, kw4)
-				hero_x = APT_X + _opening_walk(OPEN_TABLE_H, OPEN_DRESS_H, kh4)
-				woman_z = lerpf(0.45, 0.66, clampf(tt / 0.8, 0.0, 1.0))
-				hero_custom_z = lerpf(0.45, 0.62, clampf(tt / 0.8, 0.0, 1.0))
-			if t >= 4.2:
-				_next_opening(5)
-		5:  # 背对背各自穿衣：Hao 朝左、映月朝右，不对视
-			hero_dir = -1
-			woman_flip = false
-			var fr5 := mini(int(t / 4.6 * 8.0), 7)
-			hero_custom = "hero-dress-%d" % fr5
-			woman_frame = "woman-dress-%d" % fr5
-			if t > 2.2 and clothes_pile.visible:
-				clothes_pile.visible = false
-			if t >= 4.7:
-				_next_opening(6)
-		6:  # 穿好走通行带到沙发前（她先行半步）
-			var dist_h := OPEN_SOFA_H - OPEN_DRESS_H
-			var kh6 := clampf(t * 1.45 / dist_h, 0.0, 1.0)
-			var kw6 := clampf((t * 1.45 + 0.35) / (OPEN_SOFA_W - OPEN_DRESS_W),
-				0.0, 1.0)
-			hero_dir = 1
-			hero_custom = ""  # 已穿好：蓝围巾主角帧
-			hero_dist += 1.45 * delta if kh6 < 1.0 else 0.0
-			hero_x = APT_X + _opening_walk(OPEN_DRESS_H, OPEN_SOFA_H, kh6)
-			woman_x = APT_X + _opening_walk(OPEN_DRESS_W, OPEN_SOFA_W, kw6)
-			hero_custom_z = lerpf(0.62, 0.9, clampf(t / 0.8, 0.0, 1.0))
-			woman_z = lerpf(0.66, 0.9, clampf(t / 0.8, 0.0, 1.0))
-			woman_frame = "woman-walk-%d" % (int(t * 7.0) % 8)
-			woman_flip = false
-			if kh6 >= 1.0 and kw6 >= 1.0:
-				_next_opening(7)
-		7:  # 后退贴沙发坐下（z 由通行带退到座面、身体下沉）
-			var k7 := clampf(t / 0.85, 0.0, 1.0)
-			var e7 := k7 * k7 * (3.0 - 2.0 * k7)
-			hero_custom = "hero-sitface-0"
-			woman_frame = "woman-sitface-0"
-			woman_flip = true  # 面对面：映月朝左对 Hao
-			hero_custom_z = lerpf(0.9, -1.08, e7)
-			woman_z = lerpf(0.9, -1.02, e7)
-			hero_custom_y = 0.10 * (1.0 - e7)
-			if t >= 0.9:
-				hero_custom_y = 0.0
-				_next_opening(8)
-		8:  # 沙发面对面撩骚（36句，点击继续 / AUTO，说话者手势）
-			var idx := mini(open_line_idx, open_lines.size() - 1)
-			var talk_fr := 1 + int(t * 3.0) % 2
-			hero_custom = "hero-sitface-%d" % (talk_fr
-				if open_lines[idx][0] == "Hao" else 0)
-			woman_frame = "woman-sitface-%d" % (talk_fr
-				if open_lines[idx][0] == "映月" else 0)
-			if _open_lines_tick(delta, 2.8):
-				_next_opening(11)
 		11:  # 起身走通行带去露台，映月靠栏（9句）
 			var stand_k := clampf(t / 0.8, 0.0, 1.0)
 			hero_custom_z = lerpf(-1.08, 0.9, stand_k * stand_k)
@@ -6722,7 +6435,7 @@ func _update_opening(delta: float) -> void:
 			var kw11 := clampf((t - 0.45) * 1.5 / (P13_RAIL_W - open_from_w), 0.0, 1.0)
 			hero_dir = 1
 			woman_flip = false
-			hero_custom = ("hero-sitface-0" if adult_version else "hero-eat2-0") if t < 0.8 else ""
+			hero_custom = "hero-eat2-0" if t < 0.8 else ""
 			if kh11 > 0.0 and kh11 < 1.0:
 				hero_dist += 1.5 * delta
 			hero_x = APT_X + _opening_walk(open_from_h, 15.55, kh11)
@@ -6735,84 +6448,31 @@ func _update_opening(delta: float) -> void:
 			if kw11 >= 1.0:
 				woman_flip = true  # 靠栏回头看他/看城市
 			if _open_lines_tick(delta, 2.9) and kh11 >= 1.0 and kw11 >= 1.0:
-				_next_opening(12 if adult_version else 21)
-		12:  # 她走回椅边跨坐上来（裙摆堆腰、上衣敞开），他坐椅后仰
-			var k12 := clampf(t / 2.2, 0.0, 1.0)
-			var e12 := k12 * k12 * (3.0 - 2.0 * k12)
+				_next_opening(21)
+		14:  # 扫射突袭：冲 Hao 来，映月抱他时被扫中
 			hero_dir = 1
-			woman_flip = true
-			hero_custom = "hero-cowgirl-0"
-			hero_x = APT_X + P13_CHAIR_X
-			hero_custom_z = 1.82
-			woman_frame = "woman-walk-%d" % (int(t * 7.0) % 8) if k12 < 0.55 \
-				else "woman-cowgirl-0"
-			woman_x = APT_X + lerpf(P13_RAIL_W, P13_CHAIR_X + 0.10, e12)
-			woman_z = lerpf(2.55, 1.95, e12)
-			if t >= 2.3:
-				_next_opening(13)
-		13:  # 露台女上（10句，剖面小窗延续），最后一句察觉对面楼顶
-			hero_dir = 1
-			woman_flip = true
-			var spd13 := 3.6 + float(mini(open_line_idx, 9)) * 0.30
-			var fr13 := int(t * spd13) % 8
-			hero_custom = "hero-cowgirl-%d" % fr13
-			woman_frame = "woman-cowgirl-%d" % fr13
-			hero_x = APT_X + P13_CHAIR_X
-			woman_x = APT_X + P13_CHAIR_X + 0.10
-			hero_custom_z = 1.82
-			woman_z = 1.95
-			_sex_beat(t * spd13 / 8.0, 0.95)
-			if xsec_panel:
-				xsec_panel.visible = true
-				xsec_tex.texture = load_tex("xsec-cowgirl-%d" % fr13)
-			if _open_lines_tick(delta, 2.9):
-				_next_opening(14)
-		14:  # 扫射突袭：冲 Hao 来，映月被扫中（完整版女上位/健康版抱他时）
-			hero_dir = 1
-			if adult_version:
-				woman_flip = true
-				hero_x = APT_X + P13_CHAIR_X
-				woman_x = APT_X + P13_CHAIR_X + 0.10
-				hero_custom_z = 1.82
-				woman_z = 1.95
-			else:
-				woman_flip = false
-				hero_x = APT_X + 15.95
-				woman_x = APT_X + 15.60
-				hero_custom_z = 2.30
-				woman_z = 2.38
-			if xsec_panel:
-				xsec_panel.visible = false
+			woman_flip = false
+			hero_x = APT_X + 15.95
+			woman_x = APT_X + 15.60
+			hero_custom_z = 2.30
+			woman_z = 2.38
 			_update_tracers(t)
 			cam_shake = clampf(1.2 - t * 0.28, 0.0, 1.0) if t > 0.5 else 0.0
 			if t < 0.55:
 				var fr14 := int(t * 6.0) % 8
-				if adult_version:
-					hero_custom = "hero-cowgirl-%d" % fr14
-					woman_frame = "woman-cowgirl-%d" % fr14
-				else:
-					hero_custom = "hero-hug-%d" % (fr14 % 4)
-					woman_frame = "woman-hug-%d" % (fr14 % 4)
+				hero_custom = "hero-hug-%d" % (fr14 % 4)
+				woman_frame = "woman-hug-%d" % (fr14 % 4)
 			elif t < 1.7:
 				var frs := int(t * 11.0) % 8
-				if adult_version:
-					hero_custom = "hero-hold-%d" % (frs % 4)
-					woman_frame = "woman-shot-%d" % frs  # 中弹喷血、身体抽动
-				else:
-					hero_custom = "hero-hugshot-%d" % (frs % 4)
-					woman_frame = "woman-hugshot-%d" % (frs % 4)
+				hero_custom = "hero-hugshot-%d" % (frs % 4)
+				woman_frame = "woman-hugshot-%d" % (frs % 4)  # 中弹抽动
 				if t > 0.65:
 					_apply_damage()
 			else:
-				if adult_version:
-					hero_custom = "hero-hold-%d" % (int(t * 5.0) % 4)
-					woman_frame = "woman-slump-%d" % (int(t * 5.0) % 4)
-				else:
-					hero_custom = "hero-hugshot-%d" % (int(t * 5.0) % 4)
-					woman_frame = "woman-hugslump-%d" % (int(t * 5.0) % 4)
+				hero_custom = "hero-hugshot-%d" % (int(t * 5.0) % 4)
+				woman_frame = "woman-hugslump-%d" % (int(t * 5.0) % 4)
 			if t >= 2.65 and t < 2.88:
-				woman_frame = ("woman-shot-%d" if adult_version else "woman-hugshot-%d") \
-					% (int(t * 11.0) % (8 if adult_version else 4))  # 第三发命中抽动
+				woman_frame = "woman-hugshot-%d" % (int(t * 11.0) % 4)  # 第三发命中抽动
 			if t > 1.7 and not has_meta("p13_heart_played"):
 				set_meta("p13_heart_played", true)
 				if heart_player and (audio_unlocked or openingdemo):
@@ -6829,7 +6489,7 @@ func _update_opening(delta: float) -> void:
 			woman_flip = false
 			# 速度不匀：猛拖两步、踉跄停顿、再拖（旧版匀速太从容）
 			var surge := t * 0.72 + sin(t * 2.1) * 0.22 + sin(t * 5.3) * 0.05
-			var drag_from := P13_CHAIR_X if adult_version else 15.95
+			var drag_from := 15.95
 			var kd15 := clampf(surge / (drag_from - P13_KNEEL_H), 0.0, 1.0)
 			var fr15 := int(t * 7.5) % 8
 			hero_custom = "hero-drag-%d" % fr15
@@ -6837,8 +6497,8 @@ func _update_opening(delta: float) -> void:
 			hero_x = APT_X + _opening_walk(drag_from, P13_KNEEL_H, kd15) \
 				+ sin(t * 9.0) * 0.012  # 手抖/踉跄微晃
 			woman_x = hero_x + 0.98 + sin(t * 3.7) * 0.045  # 瘫软身体滞后摆动
-			hero_custom_z = lerpf(1.82 if adult_version else 2.30, 0.72, kd15)
-			woman_z = lerpf(1.95 if adult_version else 2.38, 0.72, kd15) + sin(t * 2.9) * 0.03
+			hero_custom_z = lerpf(2.30, 0.72, kd15)
+			woman_z = lerpf(2.38, 0.72, kd15) + sin(t * 2.9) * 0.03
 			hero_custom_y = absf(sin(t * 7.5)) * 0.018
 			cam_shake = 0.16 + 0.10 * absf(sin(t * 2.1))  # 呼吸急促的镜头微抖
 			var drag_stage := int(get_meta("p13_drag_stage", 0))
@@ -6867,7 +6527,7 @@ func _update_opening(delta: float) -> void:
 			woman_z = 0.72
 			if _open_lines_tick(delta, 3.2):
 				_next_opening(17)
-		20:  # 健康版: 餐桌对坐吃饭(12句)
+		20:  # 餐桌对坐吃饭(12句)
 			hero_dir = 1
 			woman_flip = false
 			hero_x = APT_X + 5.53
@@ -6880,7 +6540,7 @@ func _update_opening(delta: float) -> void:
 			woman_frame = "woman-eat-%d" % (eat_fr if open_lines[idx20][0] == "映月" else 0)
 			if _open_lines_tick(delta, 2.8):
 				_next_opening(11)
-		21:  # 健康版: 露台 Hao 抽烟, 她陪站聊天(8句)
+		21:  # 露台 Hao 抽烟, 她陪站聊天(8句)
 			hero_dir = 1
 			woman_flip = true
 			hero_x = APT_X + 15.90
@@ -6892,7 +6552,7 @@ func _update_opening(delta: float) -> void:
 				if open_lines[mini(open_line_idx, open_lines.size() - 1)][0] == "映月" else 0)
 			if _open_lines_tick(delta, 2.9):
 				_next_opening(22)
-		22:  # 健康版: 她从身后抱他聊天(9句), 最后一句察觉楼顶
+		22:  # 她从身后抱他聊天(9句), 最后一句察觉楼顶
 			hero_dir = 1
 			woman_flip = false
 			hero_x = APT_X + 15.95
@@ -6909,19 +6569,6 @@ func _update_opening(delta: float) -> void:
 func _next_opening(phase: int) -> void:
 	opening_phase = phase
 	opening_t = 0.0
-	sex_slap_idx = -999  # 每段重新对拍，穿衣后无触发自然停
-	sex_wet_idx = -999
-	if xsec_panel and phase not in [0, 3, 10, 13]:
-		xsec_panel.visible = false  # 穿衣后消失，女上段延续
-	if xsec_panel and phase != 10:
-		xsec_panel.position = Vector2(VIEW.x - 146, VIEW.y - 166)
-		xsec_panel.size = Vector2(136, 100)
-	if phase == 10:
-		_start_open_lines(OPEN_LINES_CLIMAX)
-	if phase == 3:
-		_start_open_lines(OPEN_LINES_TABLE)
-	if phase == 8:
-		_start_open_lines(OPEN_LINES_SOFA)
 	if phase == 20:
 		_start_open_lines(OPEN_LINES_EAT)
 	if phase == 21:
@@ -6930,11 +6577,9 @@ func _next_opening(phase: int) -> void:
 		_start_open_lines(OPEN_LINES_HUG)
 	if phase == 11:
 		hero_seated = false
-		open_from_h = (hero_x - APT_X) if hero_x > APT_X else OPEN_SOFA_H
-		open_from_w = (woman_x - APT_X) if woman_x > APT_X else OPEN_SOFA_W
-		_start_open_lines(OPEN_LINES_TERRACE if adult_version else OPEN_LINES_TERRACE_H)
-	if phase == 13:
-		_start_open_lines(OPEN_LINES_COWGIRL)
+		open_from_h = (hero_x - APT_X) if hero_x > APT_X else 5.53
+		open_from_w = (woman_x - APT_X) if woman_x > APT_X else 6.33
+		_start_open_lines(OPEN_LINES_TERRACE)
 	if phase == 14:
 		hero_wounded = true  # 肩部擦伤+肋骨挫伤
 		# v15 枪声逐发触发（见 _gunfire_at），不再整段播放旧混音；
@@ -6959,7 +6604,6 @@ func _next_opening(phase: int) -> void:
 		woman_frame = "woman-dead-0"
 		_say("Hao", "……他们是冲我来的。先看清楚留下了什么。", 4.2)
 		_apply_level_visibility()
-	_refresh_version_btn()
 	if phase == 9:
 		opening = false
 		hero_seated = true
@@ -7092,10 +6736,8 @@ func _run_openingdemo() -> void:
 			"res://capture/%sframe_%03d.png" % ["p13" if p13demo else "open", f / 6])
 	if v27demo and f == 3:
 		get_viewport().get_texture().get_image().save_png("res://v27-version-firstline.png")
-		print("V27DEMO phase=", opening_phase, " line=", open_line_idx, " version_btn=", version_btn.text if version_btn else "?")
+		print("V27DEMO phase=", opening_phase, " line=", open_line_idx)
 		get_tree().quit()
-	if f == 30:
-		get_viewport().get_texture().get_image().save_png("res://opening-sink-v12.png")
 	if healthydemo and opening_phase == 20 and open_line_idx >= 2 and not has_meta("eat_shot"):
 		set_meta("eat_shot", true)
 		get_viewport().get_texture().get_image().save_png("res://healthy-eat-ingame.png")
@@ -7111,18 +6753,6 @@ func _run_openingdemo() -> void:
 	if healthydemo and opening_phase == 15 and opening_t > 2.0 and not has_meta("drag_shot"):
 		set_meta("drag_shot", true)
 		get_viewport().get_texture().get_image().save_png("res://healthy-drag.png")
-	if opening_phase == 3 and open_line_idx >= 2 and not has_meta("table_shot"):
-		set_meta("table_shot", true)
-		get_viewport().get_texture().get_image().save_png("res://opening-table-v12.png")
-	if opening_phase == 10 and open_line_idx >= 2 and not has_meta("climax_shot"):
-		set_meta("climax_shot", true)
-		get_viewport().get_texture().get_image().save_png("res://opening-climax-v12.png")
-	if opening_phase == 8 and open_line_idx >= 2 and not has_meta("sofa_shot"):
-		set_meta("sofa_shot", true)
-		get_viewport().get_texture().get_image().save_png("res://opening-sofa-v12.png")
-	if p13demo and opening_phase == 13 and open_line_idx >= 3 and not has_meta("cowgirl_shot"):
-		set_meta("cowgirl_shot", true)
-		get_viewport().get_texture().get_image().save_png("res://opening-p13-cowgirl.png")
 	if p13demo and opening_phase == 14 and opening_t > 1.15 and not has_meta("shooting_shot"):
 		set_meta("shooting_shot", true)
 		get_viewport().get_texture().get_image().save_png("res://opening-p13-shooting.png")
@@ -7132,9 +6762,6 @@ func _run_openingdemo() -> void:
 	if p13demo and not opening and story_dead and f > 99999 and not has_meta("free_shot"):
 		set_meta("free_shot", true)
 		get_viewport().get_texture().get_image().save_png("res://opening-p13-free.png")
-	if climaxdemo and opening_phase == 4 and f > 30:
-		print("CLIMAXDEMO DONE frames=", f)
-		get_tree().quit()
 	if not opening and f > 30 and story_dead:
 		# P1-3 自由演示：带伤走近尸体白点，再点查看独白
 		if not has_meta("p13_step"):
@@ -7237,11 +6864,11 @@ func _run_audiotest() -> void:
 	for scene in ["apt-opening", "apt-sofa", "street", "underground", "apt-post"]:
 		match scene:
 			"apt-opening":
-				hero_level = 3; hero_x = APT_X + OPEN_SINK_H
-				hero_custom_z = -0.88; opening = true; opening_phase = 0
+				hero_level = 3; hero_x = APT_X + 5.53
+				hero_custom_z = -0.10; opening = true; opening_phase = 20
 			"apt-sofa":
 				hero_level = 3; hero_x = APT_X + OPEN_SOFA_H
-				hero_custom_z = -1.08; opening = true; opening_phase = 8
+				hero_custom_z = -1.08; opening = true; opening_phase = 20
 			"street":
 				hero_level = 0; hero_x = -13.6; hero_custom_z = -999.0
 				opening = false; opening_phase = 17
@@ -7265,40 +6892,19 @@ func _run_audiotest() -> void:
 			"apt-opening":
 				if not music_apt.playing or music_apt.volume_db < -17.0: fails += 1
 				if not tv.playing or tv.volume_db < -20.0: fails += 1
-				if sh.volume_db < -16.0: fails += 1
+				if sh.volume_db > -30.0: fails += 1  # 单一路线无淋浴段, 水声应静默
 			"street":
 				if not music_street.playing or music_street.volume_db < -11.0: fails += 1
 			"underground":
 				if not music_restricted.playing or music_restricted.volume_db < -16.0: fails += 1
 			"apt-post":
 				if not music_restricted.playing or music_restricted.volume_db < -19.0: fails += 1
-	# 做爱逐拍触发：模拟洗手池10秒（spd~5.5帧/秒→约6.9周期）
-	sex_slap_idx = -999; sex_wet_idx = -999
-	sex_slap_count = 0; sex_wet_count = 0
-	woman_x = APT_X + OPEN_SINK_W; woman_z = -1.02
-	for i in 600:
-		_sex_beat((i / 60.0) * 5.5 / 8.0, 1.0)
-	print("AUDIOTEST sex-beats slap=", sex_slap_count, " wet=", sex_wet_count,
-		" slap_db=", (slap_players[0] as AudioStreamPlayer3D).volume_db,
-		" rain_playing=", rain_player.playing,
-		" room_playing=", room_player.playing)
-	if sex_slap_count < 6 or sex_wet_count < 6: fails += 1
-	# v16：候选1已接入逐拍触发，撞击约-10/吸附约-13dB不盖对话；
-	# 程序沙沙层已删不播放。慢镜头一拍验放慢变轻。
-	if sex_last_db < -12.0 or sex_last_db > -8.0: fails += 1
-	var wet_db := (wet_players[sex_alt % wet_players.size()] as AudioStreamPlayer3D).volume_db
-	if wet_db < -15.0 or wet_db > -11.0: fails += 1
-	sex_slap_idx = -999; sex_wet_idx = -999
-	_sex_beat(0.31, 0.65)  # 内射慢镜头强度
-	print("AUDIOTEST sex-slowmo db=", sex_last_db, " pitch=", snappedf(sex_last_pitch, 0.01))
-	if sex_last_db > -12.5 or sex_last_pitch > 0.8: fails += 1
-	if rain_player.playing or room_player.playing: fails += 1
 	# v15 枪声逐发同步：模拟扫射阶段时间轴，22发曳光=22枪口/呼啸，
 	# 弹着19 + 中弹3；电视受损立即停。
 	gun_fired.clear(); gun_pending.clear()
 	gun_shot_count = 0; gun_whiz_count = 0
 	gun_impact_count = 0; gun_hit_count = 0
-	woman_x = APT_X + P13_CHAIR_X + 0.10; woman_z = 1.95
+	woman_x = APT_X + 15.60; woman_z = 2.38
 	var gt := 0.0
 	while gt < 3.4:
 		gt += 1.0 / 60.0
@@ -7318,11 +6924,8 @@ func _run_audiotest() -> void:
 
 func _run_openingtest() -> void:
 	var fails := 0
-	adult_version = true  # 即使误设, restart 应强制收敛单一路线
 	_restart_opening()
-	if adult_version: fails += 1; print("FAIL adult not forced off")
 	if opening_phase != 20: fails += 1; print("FAIL start phase=", opening_phase)
-	if version_btn and version_btn.visible: fails += 1; print("FAIL version btn visible")
 	var idx0 := open_line_idx
 	_handle_click(Vector2(100, 100)); _handle_click(Vector2(100, 100))
 	if open_line_idx != idx0 + 1:
@@ -7359,7 +6962,7 @@ func _run_openingtest() -> void:
 	_nav_to(APT_X + 14.0, 1)
 	for i in 30: _nav_step(1.0 / 30.0)
 	if absf(absf(hero_x - x0) - 1.55) > 0.25: fails += 1; print("FAIL wounded speed dx=", hero_x - x0)
-	print("OPENINGTEST ", "PASS single(eat12->terrace7->smoke8->hug9->shooting->drag->death8, no deleted phases, no version btn)" if fails == 0 else "FAIL %d" % fails)
+	print("OPENINGTEST ", "PASS single(eat12->terrace7->smoke8->hug9->shooting->drag->death8, no deleted phases)" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
 
 # ================= S1 环境音 + S2 音乐 =================
@@ -7372,7 +6975,7 @@ func _run_openingtest() -> void:
 # 露台 balcony_distant_bilingual 随露台位置渐强、室内弱、街道关。
 # 音乐：street_lights 进街延迟20s低音量-24dB、曲间沉默40s；
 # bar_noir_piano BAR 处3D声源；restricted_zone 仅地下低音量。
-# 对话/亲密戏：音乐再压-8dB、街声底-4dB。首次点击解锁。
+# 对话：音乐再压-8dB、街声底-4dB。首次点击解锁。
 func _ensure_bus(n: String) -> void:
 	if AudioServer.get_bus_index(n) < 0:
 		var i := AudioServer.bus_count
@@ -7427,8 +7030,7 @@ func _build_audio_s1s2() -> void:
 	_amb2d("roomtone", "apartment_roomtone_loop.ogg", -60.0)
 	_amb3d("fridge", "apartment_fridge_loop.ogg",
 		Vector3(APT_X + 4.1, 1.1, -1.1), -10.0, 2.2, 9.0)
-	# 淋浴水声：洗手池处空间声源（程序合成循环），开场 phase0 全音量
-	# 随顶动微起伏，phase1 关水衰减，穿衣期残滴渐弱后消失
+	# 淋浴水声：洗手池处空间声源（程序合成循环），生活淋浴动作时响
 	_amb3d("shower", "bathroom_shower_loop.ogg",
 		Vector3(APT_X + 3.30, 1.05, -1.05), -60.0, 2.4, 13.0)
 	# 电视滑稽摇滚闷声：程序合成原创曲低通（gen_tv_rock.py，无版权），电视处空间声源
@@ -7464,22 +7066,6 @@ func _build_audio_s1s2() -> void:
 	audio_listener = AudioListener3D.new()
 	add_child(audio_listener)
 	audio_listener.make_current()
-	# 做爱音效 v16：Hao选定候选1深闷肉感，gen_sex_v16.py 同参数拆
-	# 撞击/吸附两层各3变体逐拍触发（旧卡通拍打声已弃用）
-	for f in ["sex_deep_a.ogg", "sex_deep_b.ogg", "sex_deep_c.ogg"]:
-		var sp := AudioStreamPlayer3D.new()
-		sp.stream = _ogg("res://assets/audio/ambience/" + f, false)
-		sp.bus = "SFX"; sp.volume_db = -10.0
-		sp.unit_size = 2.5; sp.max_distance = 14.0
-		sp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		add_child(sp); slap_players.append(sp)
-	for f in ["sex_suck_a.ogg", "sex_suck_b.ogg", "sex_suck_c.ogg"]:
-		var wp := AudioStreamPlayer3D.new()
-		wp.stream = _ogg("res://assets/audio/ambience/" + f, false)
-		wp.bus = "SFX"; wp.volume_db = -13.0
-		wp.unit_size = 2.5; wp.max_distance = 14.0
-		wp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		add_child(wp); wet_players.append(wp)
 	# P1-3 合成音效（无版权）：碎玻璃/心跳耳鸣 + v15 逐发枪声池
 	# 枪口在对面楼顶（曳光起点），呼啸在弹道中段，弹着/中弹在落点，
 	# 全部3D空间声源随监听（主角）方位衰减；样本含楼宇回声尾。
@@ -7550,39 +7136,6 @@ func _fade_db(pl: Node, target: float, delta: float) -> void:
 	var cur: float = pl.get("volume_db")
 	pl.set("volume_db", lerpf(cur, target, clampf(delta * 1.6, 0.0, 1.0)))
 
-func _sex_beat(cycle: float, intensity: float) -> void:
-	# v16候选1深闷肉感逐拍同步：每周期0.3最深处撞击、0.8抽出吸附。
-	# cycle由各段帧速算出（洗手池/餐桌/露台女上节奏随对话加快），
-	# 慢镜头intensity0.65自动放慢(pitch0.72)变轻(-3.5dB)；穿衣后
-	# 不再调用即停。音量撞击-10/吸附-13dB不盖对话与氛围乐。
-	var vol_k := (intensity - 1.0) * 10.0
-	var pitch_k := 0.72 if intensity < 0.8 else 0.98 + intensity * 0.02
-	var si := int(floor(cycle - 0.3))
-	if si != sex_slap_idx:
-		sex_slap_idx = si
-		if si >= 0 and not slap_players.is_empty():
-			sex_alt += 1
-			var sp := slap_players[sex_alt % slap_players.size()] as AudioStreamPlayer3D
-			sp.position = Vector3(woman_x, 0.85, woman_z)
-			sp.volume_db = -10.0 + vol_k
-			sp.pitch_scale = pitch_k * (0.97 + float(sex_alt % 3) * 0.03)
-			sex_last_db = sp.volume_db
-			sex_last_pitch = sp.pitch_scale
-			if audio_unlocked or openingdemo:
-				sp.play()
-			sex_slap_count += 1
-	var wi := int(floor(cycle - 0.8))
-	if wi != sex_wet_idx:
-		sex_wet_idx = wi
-		if wi >= 0 and not wet_players.is_empty():
-			var wp := wet_players[sex_alt % wet_players.size()] as AudioStreamPlayer3D
-			wp.position = Vector3(woman_x, 0.85, woman_z)
-			wp.volume_db = -13.0 + vol_k
-			wp.pitch_scale = pitch_k * (0.97 + float(sex_alt % 3) * 0.03)
-			if audio_unlocked or openingdemo:
-				wp.play()
-			sex_wet_count += 1
-
 func _update_audio_mix(delta: float) -> void:
 	if audio_listener:
 		var hz := hero_custom_z if hero_custom_z > -100.0 else _hero_z()
@@ -7593,15 +7146,8 @@ func _update_audio_mix(delta: float) -> void:
 	var in_apt := hero_level == 3
 	var lx := hero_x - APT_X
 	var terrace_k := clampf((lx - 12.2) / 2.6, 0.0, 1.0) if in_apt else 0.0
-	# 淋浴水声空间感：卫生间内最响，离池越远越弱；关水后衰减消失
-	var shower_target := -60.0
-	if opening and opening_phase == 0:
-		var dist_sink := absf(hero_x - (APT_X + OPEN_SINK_H))
-		shower_target = -13.0 - dist_sink * 2.0  # v15 去周期起伏，防断续感
-	elif opening and opening_phase == 1:
-		shower_target = -34.0  # 已关水，只剩残滴
-	elif opening and opening_phase == 5:
-		shower_target = -46.0  # 穿衣期渐弱；餐桌段水声停
+	# 淋浴水声：只在生活淋浴动作时响，其余静默
+	var shower_target := -13.0 if act_kind == "shower" else -60.0
 	_fade_db(amb_players.get("shower"), shower_target, delta)
 	# 电视摇滚：源均值-10.6dB；监听跟主角后沙发近处可闻、卫生间远处
 	# 弱背景，对话压-4不消失；露台-30，外出/打坏关
@@ -7631,7 +7177,7 @@ func _update_audio_mix(delta: float) -> void:
 		(lerpf(-21.0, -27.0, terrace_k) if in_apt else -60.0), delta)
 	# 公寓氛围乐（bar钢琴，源均值-24dB）：开场首次点击后即低音量可闻，
 	# 对话压-5不消失；露台更弱；突袭后让位压迫曲
-	if in_apt and not story_dead and opening_phase < 14:
+	if in_apt and not story_dead and opening_phase in [20, 11, 21, 22]:  # 扫射前开场段
 		if not music_apt.playing:
 			music_apt.play(23.0)
 		_fade_db(music_apt, lerpf(-11.0, -17.0, terrace_k) - duck * 4.0, delta)
@@ -7651,7 +7197,7 @@ func _update_audio_mix(delta: float) -> void:
 		if hero_level != 0:
 			street_music_wait = 3.0
 	# 压迫音乐（源均值-22dB）：地下-13；P1-3突袭后公寓-16，对话压-5
-	if hero_level == 2 or (in_apt and (story_dead or opening_phase >= 14)):
+	if hero_level == 2 or (in_apt and (story_dead or opening_phase in [14, 15, 16])):
 		if not music_restricted.playing:
 			music_restricted.play()
 		_fade_db(music_restricted, (-11.0 if hero_level == 2 else -14.0)
@@ -8355,7 +7901,6 @@ func _p14_load() -> bool:
 	if bag_panel: bag_panel.visible = false
 	if shop_panel: shop_panel.visible = false
 	if choice_panel: choice_panel.visible = false
-	if xsec_panel: xsec_panel.visible = false
 	story_dead = true
 	hero_wounded = true
 	apt_damaged = true
@@ -8367,7 +7912,6 @@ func _p14_load() -> bool:
 	hero_custom_z = -999.0
 	shower_water.emitting = false
 	shower_steam.emitting = false
-	clothes_pile.visible = false
 	_apply_corpse_state()
 	_p14_say([["Hao", "……继续查。今晚的事还没完。"]])
 	_update_p14_hud()
@@ -8410,7 +7954,6 @@ func _p14_setup_free() -> void:
 	woman_z = 0.72
 	shower_water.emitting = false
 	shower_steam.emitting = false
-	clothes_pile.visible = false
 	_apply_corpse_state()
 	_update_p14_hud()
 
@@ -8950,6 +8493,7 @@ func _build_battle() -> void:
 	bt_enemy.visible = false
 	bt_enemy_blob = blob(self, Vector3(BT_ARENA_X + 1.15, 0.02, 0.06), 0.95)
 	bt_enemy_blob.visible = false
+	_register_char_lighting(bt_enemy, Color(1.80, 1.72, 1.62), 1.0, bt_enemy_blob)  # 战斗敌人同主角光影
 	bt_light = omni(self, Vector3(BT_ARENA_X, 3.2, 3.2), Color(0.85, 0.90, 1.0), 0.0, 9.0)
 	bt_arc = Sprite3D.new()
 	bt_arc.texture = load_tex("bt-arc-0")
@@ -9072,6 +8616,7 @@ func _build_battle() -> void:
 		Vector3(BT_ARENA_X + 1.15, 1.12, 0.0), 0.0145, Color(1.80, 1.72, 1.62))
 	bt_street_enemy.flip_h = true
 	bt_street_enemy.visible = false
+	_register_char_lighting(bt_street_enemy, Color(1.80, 1.72, 1.62), 1.0)  # 街道站桩敌人同主角光影
 	for i in 4:
 		var o := Sprite3D.new()
 		o.pixel_size = 0.0145
@@ -9345,7 +8890,6 @@ func _start_group_battle(sc: String, w := "rain", boss := false,
 	if skip_btn: skip_btn.visible = false
 	if bag_btn: bag_btn.visible = false
 	if load_btn: load_btn.visible = false
-	if version_btn: version_btn.visible = false
 	if dlg_hint: dlg_hint.visible = false
 	if zone_label: zone_label.visible = false
 	if battle_test_btn:
@@ -10021,7 +9565,6 @@ func _run_battledemo(delta: float) -> void:
 		hero_x = BT_ARENA_X - 1.4
 		if dlg_panel: dlg_panel.visible = false
 		if dlg_hint: dlg_hint.visible = false
-		if version_btn: version_btn.visible = false
 		if skip_btn: skip_btn.visible = false
 		if auto_btn: auto_btn.visible = false
 		_update_p14_hud()

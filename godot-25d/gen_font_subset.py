@@ -17,7 +17,7 @@ SRC = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 SRC_INDEX = 2  # Noto Sans CJK SC
 OUT = ROOT / "assets/fonts/noto_sc_subset.ttf"
 TEXT_SUFFIXES = {".gd", ".tscn", ".godot", ".cfg", ".json", ".txt", ".tres"}
-SKIP_DIRS = {"export", "capture", ".godot", "__pycache__", "pose-study", "sfx-candidates"}
+SKIP_DIRS = {"export", "capture", ".godot", "__pycache__"}
 SAFETY = (
     string.printable
     + "，。、；：？！·…—「」『』《》〈〉【】（）〔〕“”‘’"

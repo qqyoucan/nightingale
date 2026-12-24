@@ -459,8 +459,8 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
   穿衣 → 沙发面对面撩骚 36 句。对话合计做爱段 32 句、沙发 36 句，
   直白下流，节奏随对话推进加快。帧 gen_opening_v11.py
   （woman-table/hero-table/woman-table-sit）。
-- 剖面小窗：做爱两段右下对话上方显示含蓄剖面动画（gen_xsection_v11.py，
-  xsec-sink 斜角/xsec-table 近水平，阴茎进出摩擦肉壁与顶动同帧同步），
+- 剖面小窗：做爱两段右下对话上方显示含蓄剖面动画（gen_section-viewtion_v11.py，
+  section-view-sink 斜角/section-view-table 近水平，阴茎进出摩擦肉壁与顶动同帧同步），
   边框融入 UI，穿衣后消失。
 - 对话底部黑框条：全宽半透明黑底、名字+正文、框内「点击继续 ▸」/
   「AUTO 推进中」提示，不遮人物动作，与剖面小窗不重叠。
@@ -478,10 +478,10 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
   贴合（gen_opening_v12.py 重绘 woman-table/hero-table）；Hao 面朝
   西对她（脸/胸/髋同向，帧朝西游戏内不翻转，修 v11 flip_h 朝向
   反了背对她的问题），她在前层搭肩双腿可见。剖面角度改 20°
-  对应腿搭肩抬髋（xsec-table 重生成）。
+  对应腿搭肩抬髋（section-view-table 重生成）。
 - 餐桌段结尾新增内射慢镜头（phase 10，5句对话点击/AUTO推进）：
   主画面顶动渐缓定格、身体绷紧颤抖，剖面小窗放大至 204x150
-  慢放注入（gen_xsection_v12.py，xsec-climax 12帧精液注入积聚
+  慢放注入（gen_section-viewtion_v12.py，section-view-climax 12帧精液注入积聚
   回涌含蓄像素），随后恢复正常下桌穿衣沙发段不变。黑框对话、
   电视闪烁滑稽摇滚、水声保留。字体子集按新台词重做无缺字。
 - 验证 OPENINGTEST（sink16->table16->climax5->dress->sofa36）/
@@ -492,8 +492,8 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
 
 ## v13 P1-3 公寓突发事件（2026-12-24 凌晨，未托管）
 - 沙发36句后自然过渡：起身走通行带去露台、映月靠栏（9句）→
-  露台椅女上（10句，剖面小窗 xsec-cowgirl 延续，事件镜头缓推
-  近）→ 对面楼顶扫射突袭（冲 Hao 来，映月女上位中弹喷血、身体
+  露台椅阳台亲密段（10句，剖面小窗 section-view-terrace-intimate 延续，事件镜头缓推
+  近）→ 对面楼顶扫射突袭（冲 Hao 来，映月阳台亲密段位中弹喷血、身体
   抽动、瘫倒他身上；22发曳光/枪口火光/血雾/弹着火花/震屏）→
   公寓受损持久保留（8弹孔、推拉门+起居窗玻璃裂纹、地面碎玻璃、
   翻倒椅/盆栽、串灯打断半数熄灭垂线、电视打坏黑屏裂纹摇滚
@@ -508,7 +508,7 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
   docs/00_要求总结.md，旧五拍规格文档加覆盖标注。
 - 验证 OPENINGTEST PASS（全链+线索两段式+带伤移速）/APTTEST
   16/16/CLICKTEST/LOOPTEST PASS；--p13demo 录制 GIF
-  opening-p13-v13.gif，截图 opening-p13-cowgirl/shooting/death/
+  opening-p13-v13.gif，截图 opening-p13-terrace-intimate/shooting/death/
   free.png。包 export/hosting-nightingale-v13/（PCK 21496000 字节，
   SHA256 ac819d78381d2883d4a6b96fd99ce834a82afcb37cd1611d1121d3acc3e4388f）未托管；真机帧率/触屏/听感未测。
 
@@ -522,7 +522,7 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
   BAR钢琴3D-6、冰箱-10。首次点击解锁后开场即有氛围乐+电视摇滚
   +淋浴水声，不常驻满音量。
 - 做爱拍打水声+进出黏稠声（gen_sex_sfx.py程序合成无版权，各2
-  变体轮换，3D贴映月位置）：洗手池/餐桌/露台女上三段与顶动逐拍
+  变体轮换，3D贴映月位置）：洗手池/餐桌/露台阳台亲密段三段与顶动逐拍
   同步（每周期0.3拍打/0.8黏稠，节奏随对话加快），内射慢镜头
   同步放慢变轻，穿衣后停。拍打-11dB/黏稠-15dB不盖对话。
 - 验证 AUDIOTEST PASS（五场景playing/音量日志+做爱10秒拍打7/
@@ -554,7 +554,7 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
 ## v16 候选1做爱音效接入（2026-12-24 凌晨，未托管）
 - Hao 试听选定候选1深闷肉感。gen_sex_v16.py 同参数拆撞击
   sex_deep_{a,b,c}/吸附 sex_suck_{a,b,c} 两层各3变体，逐拍
-  触发：周期0.3最深撞击、0.8抽出吸附，洗手池/餐桌/露台女上
+  触发：周期0.3最深撞击、0.8抽出吸附，洗手池/餐桌/露台阳台亲密段
   与顶动同步节奏随对话，慢镜头pitch0.72放慢-3.5dB变轻，
   穿衣后停。撞击-10/吸附-13dB不盖对话，旧卡通拍打声弃用。
 - 验证 AUDIOTEST PASS（撞击7/吸附7、慢镜头-13.5dB pitch0.74）、
@@ -576,7 +576,7 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
 ## v18 映月定版B冷艳黑长直（2026-12-24 凌晨，未托管）
 - Hao 选定 woman-candidates v2 B。gen_woman_v18.py 全姿势重绘：
   站/走/裸走/淋浴/扶池/餐桌腿搭肩（大腿朝上、小腿搭肩略弯
-  不过度折叠）/穿衣/沙发/女上M腿（双腿抬起小腿朝下）/中弹/
+  不过度折叠）/穿衣/沙发/阳台亲密段M腿（双腿抬起小腿朝下）/中弹/
   瘫倒/拖行瘫软/尸体。长腿过半身、丰满大腿收细小腿、膝/小腿
   肚/脚踝体积明暗读形，无深色骨骼/关节/脊背/膝骨线（近景
   帧表 opening-v18-woman-sheet.png 逐帧自查）。
@@ -585,7 +585,7 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
 - 验证 OPENINGTEST/CLICKTEST/AUDIOTEST PASS；GIF
   opening-p13-v18.gif，截图 v18-table-missionary-closeup.png
   （传教士近景+与Hao相对位置）、v18-table-ingame.png、
-  v18-cowgirl/shooting/death-zoom.png。包
+  v18-terrace-intimate/shooting/death-zoom.png。包
   export/hosting-nightingale-v18/（PCK 21800320字节，SHA256
   b5d1faa0ed8df1c074d12b64797d6b6818f590fed18eec25426604100c8956cd）
   未托管；真机帧率/触屏/听感未测。
@@ -598,7 +598,7 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
   无蓝色围巾、脚尖朝她。gen_table_v19.py 全8帧顶动+慢镜头复用。
 - 男女双手完整可见：男双手扶大腿手指包裹（手画女人帧前层）、
   女近手扶髋远手抓桌沿；映月其余姿势手掌+四指补全
-  （gen_woman_v18.py arm），女上双手落大腿。无骨骼线。
+  （gen_woman_v18.py arm），阳台亲密段双手落大腿。无骨骼线。
 - 餐桌椅移桌后不遮挡，肤色防过曝。验证 OPENINGTEST/
   CLICKTEST/AUDIOTEST PASS；近景 v19-table-closeup.png、
   GIF v19-table.gif、实机 v19-table-ingame-zoom.png。包
@@ -794,3 +794,13 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
   缩放非绝对像素；局势牌照片仍剪影占位；P2-2 办公楼暂停；
   仓库快照只含文本（连接器限 UTF-8/16MiB），二进制资产
   （assets/音频/GLB/导出包）未入仓，需另行上传补齐才能 clone 运行。
+
+## 全角色统一光影 + 开场单一路线清理（2026-12-24，本地未托管）
+- 全角色（主角全部姿势/映月/阿May/路人/环境路人/店员/前景行人/街道与战斗敌人）
+  统一主角光影类型：单边环境轮廓光掩模（gen_char_rim.py 生成 758 张）+
+  环境明暗色温调制 + 接触阴影，按真实光源方位/距离/色温实时算，背光侧不亮、
+  非描边、不洗白；战斗单位与 char3d 同口径。截图 light-street2.png /
+  healthy-eat-ingame.png / battle-pixel-1v1-clash.png、GIF light-battle-1v1.gif。
+- 阳台亲密段、剖面小窗、完整版分支与版本开关已彻底删除（代码/资产/生成脚本/
+  音效触发），开场只剩餐桌→阳台拥抱被射杀单一路线。
+- 验证 OPENINGTEST/AUDIOTEST/GROUPTEST PASS；真机未测，未托管。

@@ -19,6 +19,11 @@ func _mat(c: Color, rough := 0.85, metal := 0.0, emis := 0.0) -> StandardMateria
 	m.albedo_color = c
 	m.roughness = rough
 	m.metallic = metal
+	# 全角色统一光影: Fresnel 单边轮廓光(受场景真实光源方位/色温驱动,
+	# 同精灵角色的边缘掩模轮廓光类型, 不是描边)
+	m.rim_enabled = true
+	m.rim = 0.45
+	m.rim_tint = 0.65
 	if emis > 0.0:
 		m.emission_enabled = true
 		m.emission = c

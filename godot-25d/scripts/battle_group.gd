@@ -1449,10 +1449,14 @@ func frame_name(u: Dictionary) -> String:
 	return "btp-%s-%s-%d" % [who, act, idx]
 
 func _rim_sample(pos: Vector3) -> Array:
-	# 按场景真实光源算侧面轮廓光（同探索 _update_hero_rim 口径）：
+	# 按场景真实光源算侧面轮廓光（同探索 _sample_char_light 口径）：
 	# 光在左亮左缘、光在右亮右缘，身后光成轮廓最强，颜色按光源色加权
 	# （高饱和霓虹权重更高不被暖光洗白），不同场景自动不同光色。
 	var col_acc := Color(0, 0, 0)
+	var col_l := Color(0, 0, 0)  # 左侧光源颜色(轮廓在左时取此, 不与右侧冷暖平均成粉灰)
+	var col_r := Color(0, 0, 0)
+	var wsum_l := 0.0
+	var wsum_r := 0.0
 	var w_l := 0.0
 	var w_r := 0.0
 	var w_sum := 0.0
@@ -1483,6 +1487,10 @@ func _rim_sample(pos: Vector3) -> Array:
 			var sat := maxf(lc.r, maxf(lc.g, lc.b)) - minf(lc.r, minf(lc.g, lc.b))
 			col_acc += lc * w * (1.0 + sat * 2.2)
 			w_sum += w * (1.0 + sat * 2.2)
+			if side < -0.05:
+				col_l += lc * w * (1.0 + sat * 2.2); wsum_l += w * (1.0 + sat * 2.2)
+			elif side > 0.05:
+				col_r += lc * w * (1.0 + sat * 2.2); wsum_r += w * (1.0 + sat * 2.2)
 	# 入战侧逆光同入取样: 它是轮廓的主光源, 位置在侧后方店铺侧
 	if battle_rim_light and battle_rim_light.light_energy > 0.01:
 		var lp2: Vector3 = battle_rim_light.global_position
@@ -1493,9 +1501,22 @@ func _rim_sample(pos: Vector3) -> Array:
 		w_r += att2 * maxf(side2, 0.0)
 		col_acc += battle_rim_light.light_color * att2 * 2.4
 		w_sum += att2 * 2.4
-	var col := Color(0.35, 0.45, 0.65)  # 无光处极弱冷边
+		if side2 < -0.05:
+			col_l += battle_rim_light.light_color * att2 * 2.4; wsum_l += att2 * 2.4
+		elif side2 > 0.05:
+			col_r += battle_rim_light.light_color * att2 * 2.4; wsum_r += att2 * 2.4
+	var wl0 := clampf(w_l * 0.42, 0.0, 0.62)
+	var wr0 := clampf(w_r * 0.42, 0.0, 0.62)
+	var env_col := Color(0.35, 0.45, 0.65)
 	if w_sum > 0.001:
-		col = col_acc / w_sum
+		env_col = col_acc / w_sum
+	# 轮廓色只取朝光侧光源(同探索), 不与另一侧冷暖平均成粉灰
+	var col := env_col
+	if wl0 >= wr0 and wsum_l > 0.001:
+		col = col_l / wsum_l
+	elif wr0 > wl0 and wsum_r > 0.001:
+		col = col_r / wsum_r
+	if w_sum > 0.001:
 		# 推饱和：多盏光混合易洗成白，轮廓光要读得出场景光色（暖/青/粉）
 		var mx := maxf(col.r, maxf(col.g, col.b))
 		var mn := minf(col.r, minf(col.g, col.b))
@@ -1510,7 +1531,7 @@ func _rim_sample(pos: Vector3) -> Array:
 		wr = 0.0
 	else:
 		wl = 0.0
-	return [col, wl, wr]
+	return [col, wl, wr, clampf(w_sum * 0.30, 0.0, 1.0), env_col]  # +环境权重/环境色
 
 
 func _blade_tip(u: Dictionary) -> Array:
@@ -1709,6 +1730,12 @@ func _sync_units(delta: float) -> void:
 			rs.modulate = Color(rc.r, rc.g, rc.b, 1.0) * float(pair[2])  # 背光侧 0, 不描边
 		u["hit_flash"] = maxf(0.0, u["hit_flash"] - delta)
 		var base := Color(1.58, 1.50, 1.42) if int(u["side"]) == 0 else Color(1.46, 1.42, 1.38)
+		# 环境明暗/色温调制(同探索全角色): 近光提亮染光色, 远光压暗, 不洗白
+		var env_w := float(sample[3])
+		var tint := Color.WHITE.lerp(sample[4], 0.30 * env_w)
+		var bright := 0.86 + 0.16 * env_w
+		base = Color(base.r * tint.r * bright, base.g * tint.g * bright,
+			base.b * tint.b * bright)
 		var f := clampf(u["hit_flash"] / 0.16, 0.0, 1.0)
 		spr.modulate = base.lerp(Color(2.2, 0.55, 0.45), f)
 		_update_trail(u, delta)
@@ -1719,6 +1746,11 @@ func _sync_units(delta: float) -> void:
 				_spawn_ghost(u)
 		var blob := u["blob"] as MeshInstance3D
 		blob.position = Vector3(arena_x + u["x"] + float(u["render_dx"]), arena_y + 0.02, u["z"] + 0.05)
+		# 接触阴影随环境光强弱(同探索)
+		var bpm2 := blob.mesh as PlaneMesh
+		if bpm2 and bpm2.material is StandardMaterial3D:
+			(bpm2.material as StandardMaterial3D).albedo_color.a = \
+				clampf(0.62 + 0.38 * env_w, 0.0, 1.0)
 		var marker: MeshInstance3D = u["marker"]
 		marker.visible = u["id"] == player_target and not u["down"]
 		# 红色向下三角形箭头慢速跳动（约2.9秒一周期），不旋转

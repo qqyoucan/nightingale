@@ -149,18 +149,9 @@ def pose_sink(c):
     head(d,c,74,44)
     return im
 
-def pose_cowgirl(c):
-    im=Image.new("RGBA",(W,H),(0,0,0,0)); d=ImageDraw.Draw(im)
-    # kneeling astride: hips low, knees down-out, calves folded back along ground
-    leg(d,c,(42,102),(24,138),(38,158),(28,162),far=True)
-    arm(d,c,(44,52),(36,78),(40,102),far=True,sleeve=False)
-    torso(d,c,(50,40),(48,78),(47,98),clothed=False)
-    leg(d,c,(53,104),(72,138),(58,158),(68,162))
-    arm(d,c,(54,52),(62,78),(58,104),sleeve=False)
-    head(d,c,52,26)
-    return im
 
-POSES=[("站姿",pose_stand),("行走",pose_walk),("扶池",pose_sink),("女上",pose_cowgirl)]
+POSES=[("站姿",pose_stand),("行走",pose_walk),("扶池",pose_sink)]
+
 
 if __name__=="__main__":
     font=ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",22)
@@ -175,7 +166,6 @@ if __name__=="__main__":
         sd.text((16,y0+6),c['name'],fill=(255,214,150,255),font=font)
         for j,(pname,fn) in enumerate(POSES):
             im=fn(c)
-            im.save(f"woman-cand-{chr(97+i)}-{['stand','walk','sink','cowgirl'][j]}.png")
             x0=j*cellw
             sd.rectangle([x0+8,y0+38,x0+cellw-8,y0+cellh-8],fill=(38,42,56,255))
             big=im.resize((W*2,H*2),Image.NEAREST)

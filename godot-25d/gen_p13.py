@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P1-3 露台女上/中弹瘫倒/拖行/跪地止血/尸体帧 + 血迹弹孔信物贴图。
+"""P1-3 中弹瘫倒/拖行/跪地止血/尸体帧 + 血迹弹孔信物贴图。
 46x84 与 hero2 同规格（拖行/尸体宽幅），硬 alpha，脚底 ground=81。"""
 import math, random
 from PIL import Image, ImageDraw
@@ -7,7 +7,6 @@ from gen_walk_v7 import C, limb, cleanup
 from gen_opening_v9 import (GROUND, HSKIN, HSKIN_D, HHAIR, COAT, COAT_D,
     COAT_L, SCARF, SCARF_D, TROU, TROU_F, WSKIN, WSKIN_D, WHAIR, WHAIR_L,
     TOP, TOP_D, TOP_L, SKIRT, SKIRT_D, BOOT, head)
-from gen_xsection_v11 import frame as xsec_frame
 
 BLOOD = C(150, 18, 22)
 BLOOD_D = C(96, 8, 14)
@@ -28,106 +27,6 @@ def blood_blob(d, cx, cy, r, seed=1):
         a = rnd.uniform(0, math.tau); rr = r * rnd.uniform(1.1, 1.9)
         x, y = cx + math.cos(a) * rr, cy + math.sin(a) * rr * .75
         d.rectangle([x, y, x + 1.4, y + 1.4], fill=BLOOD_L)
-
-
-def hero_cowgirl(f):
-    """Hao 坐露台椅面朝东（右）后仰，裤子褪到膝、双手扶她髋。"""
-    img = Image.new("RGBA", (46, 84), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    ph = f / 8.0; bounce = -abs(math.sin(math.pi * ph)) * 1.2
-    hip = (22.0, 58.0); sh = (17.0, 34.0 + bounce)
-    # 远腿：大腿向东、膝弯、脚踩地；裤子堆膝下
-    limb(d, (hip[0] - 1, hip[1]), (31, 59), HSKIN_D, 6)
-    limb(d, (31, 59), (28, GROUND - 4), TROU_F, 6)
-    d.polygon([(24, GROUND - 2), (34, GROUND - 2), (34, GROUND + 1),
-               (24, GROUND + 1)], fill=BOOT)
-    # 远臂扶她远髋
-    limb(d, (sh[0] + 1, sh[1] + 2), (30, 47 + bounce), COAT_D, 5)
-    d.ellipse([28, 45 + bounce, 32, 49 + bounce], fill=HSKIN_D)
-    # 躯干：外套敞开、胸腹裸露后仰
-    d.polygon([(sh[0] - 5, sh[1] - 2), (sh[0] + 5, sh[1] - 1),
-               (hip[0] + 5, hip[1] + 2), (hip[0] - 5, hip[1] + 2),
-               (sh[0] - 6, sh[1] + 8)], fill=HSKIN)
-    d.polygon([(sh[0] - 5, sh[1] - 2), (sh[0] - 1, sh[1] - 2),
-               (hip[0] - 1, hip[1] + 2), (hip[0] - 5, hip[1] + 2),
-               (sh[0] - 6, sh[1] + 8)], fill=COAT)
-    d.polygon([(sh[0] + 3, sh[1] - 1), (sh[0] + 6, sh[1] + 2),
-               (hip[0] + 5, hip[1] + 2), (hip[0] + 2, hip[1] + 2)],
-              fill=COAT_L)
-    # 近腿
-    limb(d, hip, (35, 58), HSKIN, 7)
-    limb(d, (35, 58), (34, GROUND - 4), TROU, 6)
-    d.polygon([(30, GROUND - 2), (41, GROUND - 2), (41, GROUND + 1),
-               (30, GROUND + 1)], fill=BOOT)
-    head(d, 15, 23 + bounce, HSKIN, HHAIR, False)
-    d.polygon([(11, 30 + bounce), (21, 29 + bounce), (22, 35 + bounce),
-               (11, 36 + bounce)], fill=SCARF)
-    d.polygon([(12, 35 + bounce), (17, 35 + bounce), (16, 46 + bounce),
-               (11, 44 + bounce)], fill=SCARF_D)
-    # 近臂扶她近髋/大腿根
-    limb(d, sh, (32, 50 + bounce), COAT_L, 5)
-    d.ellipse([30, 48 + bounce, 34.5, 52 + bounce], fill=HSKIN)
-    return cleanup(img)
-
-
-def woman_cowgirl(f, shot=0):
-    """映月面朝西（左）跨坐，裙摆堆腰、上衣敞开，双手撑他胸口起伏。
-    shot>0 中弹：身体抽动、背/侧喷血（血在东侧出口）。"""
-    img = Image.new("RGBA", (46, 84), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    ph = f / 8.0
-    bounce = -abs(math.sin(math.pi * ph)) * 4.2
-    jerk = (2.2 if f % 2 else -1.2) * shot
-    hip = (24.0 + jerk * .4, 51.0 + bounce)
-    sh = (27.0 + jerk, 28.0 + bounce * .62)
-    # 远腿（东侧膝）脚踩椅边
-    limb(d, (hip[0] + 2, hip[1]), (36, 60 + bounce * .3), WSKIN_D, 6)
-    limb(d, (36, 60 + bounce * .3), (37, GROUND - 3), WSKIN_D, 5)
-    d.polygon([(34, GROUND - 3), (43, GROUND - 3), (43, GROUND),
-               (34, GROUND)], fill=BOOT)
-    # 远臂撑他肩
-    limb(d, (sh[0] - 1, sh[1] + 2), (15, 38 + bounce * .4), TOP_D, 5)
-    d.ellipse([13, 36 + bounce * .4, 17, 40 + bounce * .4], fill=WSKIN_D)
-    # 躯干：上衣敞开挂肩、胸腹裸露，面朝西胸向西
-    d.polygon([(sh[0] - 4, sh[1] - 2), (sh[0] + 5, sh[1] - 2),
-               (hip[0] + 5, hip[1] + 2), (hip[0] - 5, hip[1] + 2),
-               (sh[0] - 5, sh[1] + 8)], fill=WSKIN)
-    d.polygon([(sh[0] + 2, sh[1] - 2), (sh[0] + 6, sh[1] - 1),
-               (hip[0] + 5, hip[1] + 2), (hip[0] + 1, hip[1] + 2)],
-              fill=TOP)  # 背后衣片
-    d.ellipse([sh[0] - 7, sh[1] + 4, sh[0] - 1.5, sh[1] + 10], fill=WSKIN)
-    d.ellipse([sh[0] - 6.4, sh[1] + 7.4, sh[0] - 5.2, sh[1] + 8.6],
-              fill=WSKIN_D)
-    # 裙摆堆在腰胯
-    d.polygon([(hip[0] - 7, hip[1] - 4), (hip[0] + 7, hip[1] - 4),
-               (hip[0] + 9, hip[1] + 5), (hip[0] - 9, hip[1] + 5)],
-              fill=SKIRT)
-    d.polygon([(hip[0] - 7, hip[1] - 4), (hip[0], hip[1] - 4),
-               (hip[0] - 2, hip[1] + 5), (hip[0] - 9, hip[1] + 5)],
-              fill=SKIRT_D)
-    # 近腿（西侧膝）跨在他腿外侧，脚踩地
-    limb(d, hip, (13, 59 + bounce * .3), WSKIN, 7)
-    limb(d, (13, 59 + bounce * .3), (14, GROUND - 3), WSKIN, 5)
-    d.polygon([(9, GROUND - 3), (19, GROUND - 3), (19, GROUND),
-               (9, GROUND)], fill=BOOT)
-    # 头朝西：脸西、长发垂东背
-    hx, hy = 25.0 + jerk, 17.0 + bounce * .62
-    d.polygon([(hx + 4, hy - 5), (hx - 3, hy - 6), (hx - 5, hy - 2),
-               (hx - 7, hy + 2), (hx - 5.5, hy + 3.5), (hx - 6, hy + 5.5),
-               (hx - 3, hy + 8.5), (hx + 2, hy + 8), (hx + 4.5, hy + 3)],
-              fill=WSKIN)
-    d.polygon([(hx + 5, hy - 1), (hx + 4.5, hy - 6), (hx - 1, hy - 7.5),
-               (hx - 5, hy - 5), (hx - 4, hy - 1), (hx - 1, hy - 2.5),
-               (hx + 1, hy + 1), (hx + 3, hy + 18), (hx + 6, hy + 20),
-               (hx + 6, hy + 3)], fill=WHAIR)
-    limb(d, (hx + 3, hy - 5), (hx + 5, hy + 16), WHAIR_L, 1)
-    d.rectangle([hx - 5, hy + .5, hx - 4, hy + 1.2], fill=C(40, 26, 22))
-    # 近臂撑他胸口
-    limb(d, sh, (13, 42 + bounce * .4), TOP_L, 5)
-    d.ellipse([11, 40 + bounce * .4, 15.5, 44.5 + bounce * .4], fill=WSKIN)
-    if shot:
-        blood_blob(d, sh[0] + 5, sh[1] + 7, 3.6, 3 + f)
-        blood_blob(d, hip[0] + 6, hip[1] - 3, 3.4, 8 + f)
-        limb(d, (sh[0] + 6, sh[1] + 9), (sh[0] + 8, hip[1] + 6), BLOOD, 2)
-    return cleanup(img)
 
 
 def woman_slump(f):
@@ -167,21 +66,6 @@ def woman_slump(f):
     blood_blob(d, sh[0] + 7, sh[1] + 6, 3.9, 21 + f)
     blood_blob(d, hip[0] + 6, hip[1] - 4, 3.8, 31 + f)
     limb(d, (sh[0] + 8, sh[1] + 10), (sh[0] + 10, hip[1] + 8), BLOOD, 2)
-    return cleanup(img)
-
-
-def hero_hold(f):
-    """Hao 抱住瘫倒的她、扭头看向东侧枪火方向，肩部擦伤流血。"""
-    img = hero_cowgirl(2); d = ImageDraw.Draw(img)
-    trem = math.sin(f * 3.1) * .6
-    # 双臂环抱向东托住她背
-    limb(d, (17, 36), (33 + trem, 44), COAT_L, 5)
-    d.ellipse([31 + trem, 42, 35.5 + trem, 46.5], fill=HSKIN)
-    limb(d, (18, 38), (31, 54 + trem), COAT_D, 5)
-    d.ellipse([29, 52 + trem, 33.5, 56.5 + trem], fill=HSKIN_D)
-    # 肩擦伤+血顺外套流
-    blood_blob(d, 20, 33, 3.2, 41 + f)
-    limb(d, (21, 36), (23, 52), BLOOD_D, 2)
     return cleanup(img)
 
 
@@ -330,14 +214,8 @@ def decal(name, size, draw_fn):
 
 if __name__ == "__main__":
     for f in range(8):
-        hero_cowgirl(f).save(f"assets/hero-cowgirl-{f}.png")
-        woman_cowgirl(f).save(f"assets/woman-cowgirl-{f}.png")
-        woman_cowgirl(f, shot=1).save(f"assets/woman-shot-{f}.png")
         hero_drag(f).save(f"assets/hero-drag-{f}.png")
-        xsec_frame(f, 58).save(f"assets/xsec-cowgirl-{f}.png")
     for f in range(4):
-        woman_slump(f).save(f"assets/woman-slump-{f}.png")
-        hero_hold(f).save(f"assets/hero-hold-{f}.png")
         woman_drag(f).save(f"assets/woman-drag-{f}.png")
         hero_kneel(f).save(f"assets/hero-kneel-{f}.png")
     woman_dead().save("assets/woman-dead-0.png")
@@ -395,11 +273,8 @@ if __name__ == "__main__":
     cells = []
     for f in (0, 2):
         c = Image.new("RGBA", (110, 100), (0, 0, 0, 0))
-        c.alpha_composite(hero_cowgirl(f), (32, 8))
-        c.alpha_composite(woman_cowgirl(f), (32, 8))
         cells.append(c)
     c = Image.new("RGBA", (110, 100), (0, 0, 0, 0))
-    c.alpha_composite(hero_hold(0), (32, 8)); c.alpha_composite(woman_slump(0), (32, 8))
     cells.append(c)
     c = Image.new("RGBA", (140, 100), (0, 0, 0, 0))
     c.alpha_composite(woman_drag(0), (52, 8)); c.alpha_composite(hero_drag(0), (8, 8))
