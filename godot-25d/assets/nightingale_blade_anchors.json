@@ -1,0 +1,1213 @@
+{
+  "canvas_px": [
+    160,
+    112
+  ],
+  "origin_px": [
+    80,
+    56
+  ],
+  "anchors": {
+    "btp-hero-slash-0": {
+      "base_px": [
+        79,
+        79
+      ],
+      "tip_px": [
+        96,
+        86
+      ],
+      "source_key": "A:2:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-1": {
+      "base_px": [
+        79,
+        79
+      ],
+      "tip_px": [
+        96,
+        86
+      ],
+      "source_key": "A:2:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-2": {
+      "base_px": [
+        79,
+        79
+      ],
+      "tip_px": [
+        96,
+        86
+      ],
+      "source_key": "A:2:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-3": {
+      "base_px": [
+        96,
+        65
+      ],
+      "tip_px": [
+        119,
+        55
+      ],
+      "source_key": "A:2:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-4": {
+      "base_px": [
+        96,
+        65
+      ],
+      "tip_px": [
+        119,
+        55
+      ],
+      "source_key": "A:2:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-5": {
+      "base_px": [
+        96,
+        65
+      ],
+      "tip_px": [
+        119,
+        55
+      ],
+      "source_key": "A:2:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-6": {
+      "base_px": [
+        118,
+        58
+      ],
+      "tip_px": [
+        139,
+        55
+      ],
+      "source_key": "A:2:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-7": {
+      "base_px": [
+        118,
+        58
+      ],
+      "tip_px": [
+        139,
+        55
+      ],
+      "source_key": "A:2:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-8": {
+      "base_px": [
+        118,
+        58
+      ],
+      "tip_px": [
+        139,
+        55
+      ],
+      "source_key": "A:2:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-9": {
+      "base_px": [
+        81,
+        73
+      ],
+      "tip_px": [
+        99,
+        69
+      ],
+      "source_key": "A:2:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-10": {
+      "base_px": [
+        81,
+        73
+      ],
+      "tip_px": [
+        99,
+        69
+      ],
+      "source_key": "A:2:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-slash-11": {
+      "base_px": [
+        81,
+        73
+      ],
+      "tip_px": [
+        99,
+        69
+      ],
+      "source_key": "A:2:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-0": {
+      "base_px": [
+        76,
+        83
+      ],
+      "tip_px": [
+        102,
+        86
+      ],
+      "source_key": "A:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-1": {
+      "base_px": [
+        76,
+        83
+      ],
+      "tip_px": [
+        102,
+        86
+      ],
+      "source_key": "A:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-2": {
+      "base_px": [
+        76,
+        83
+      ],
+      "tip_px": [
+        102,
+        86
+      ],
+      "source_key": "A:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-3": {
+      "base_px": [
+        77,
+        31
+      ],
+      "tip_px": [
+        96,
+        28
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-4": {
+      "base_px": [
+        77,
+        31
+      ],
+      "tip_px": [
+        96,
+        28
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-5": {
+      "base_px": [
+        77,
+        31
+      ],
+      "tip_px": [
+        96,
+        28
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-6": {
+      "base_px": [
+        77,
+        31
+      ],
+      "tip_px": [
+        96,
+        28
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-7": {
+      "base_px": [
+        77,
+        31
+      ],
+      "tip_px": [
+        96,
+        28
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-8": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-9": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-10": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavy-11": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavyhit-0": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavyhit-1": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavyhit-2": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavyhit-3": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavyhit-4": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavyhit-5": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavymiss-0": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavymiss-1": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavymiss-2": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavyparried-0": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavyparried-1": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-heavyparried-2": {
+      "base_px": [
+        95,
+        77
+      ],
+      "tip_px": [
+        115,
+        92
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-thrust-0": {
+      "base_px": [
+        79,
+        73
+      ],
+      "tip_px": [
+        99,
+        72
+      ],
+      "source_key": "B:0:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-thrust-1": {
+      "base_px": [
+        97,
+        63
+      ],
+      "tip_px": [
+        119,
+        58
+      ],
+      "source_key": "B:0:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-thrust-2": {
+      "base_px": [
+        97,
+        63
+      ],
+      "tip_px": [
+        119,
+        58
+      ],
+      "source_key": "B:0:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-thrust-3": {
+      "base_px": [
+        121,
+        55
+      ],
+      "tip_px": [
+        144,
+        53
+      ],
+      "source_key": "B:0:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-thrust-4": {
+      "base_px": [
+        121,
+        55
+      ],
+      "tip_px": [
+        144,
+        53
+      ],
+      "source_key": "B:0:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-thrust-5": {
+      "base_px": [
+        83,
+        70
+      ],
+      "tip_px": [
+        104,
+        65
+      ],
+      "source_key": "B:0:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-counter-0": {
+      "base_px": [
+        79,
+        81
+      ],
+      "tip_px": [
+        101,
+        84
+      ],
+      "source_key": "B:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-counter-1": {
+      "base_px": [
+        79,
+        81
+      ],
+      "tip_px": [
+        101,
+        84
+      ],
+      "source_key": "B:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-counter-2": {
+      "base_px": [
+        70,
+        61
+      ],
+      "tip_px": [
+        88,
+        67
+      ],
+      "source_key": "B:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-counter-3": {
+      "base_px": [
+        116,
+        54
+      ],
+      "tip_px": [
+        136,
+        44
+      ],
+      "source_key": "B:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-counter-4": {
+      "base_px": [
+        116,
+        54
+      ],
+      "tip_px": [
+        136,
+        44
+      ],
+      "source_key": "B:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-counter-5": {
+      "base_px": [
+        80,
+        73
+      ],
+      "tip_px": [
+        103,
+        73
+      ],
+      "source_key": "B:3:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-counter-6": {
+      "base_px": [
+        80,
+        73
+      ],
+      "tip_px": [
+        103,
+        73
+      ],
+      "source_key": "B:3:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-hero-counter-7": {
+      "base_px": [
+        80,
+        73
+      ],
+      "tip_px": [
+        103,
+        73
+      ],
+      "source_key": "B:3:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-0": {
+      "base_px": [
+        70,
+        74
+      ],
+      "tip_px": [
+        80,
+        78
+      ],
+      "source_key": "A:2:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-1": {
+      "base_px": [
+        70,
+        74
+      ],
+      "tip_px": [
+        80,
+        78
+      ],
+      "source_key": "A:2:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-2": {
+      "base_px": [
+        70,
+        74
+      ],
+      "tip_px": [
+        80,
+        78
+      ],
+      "source_key": "A:2:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-3": {
+      "base_px": [
+        89,
+        54
+      ],
+      "tip_px": [
+        105,
+        53
+      ],
+      "source_key": "A:2:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-4": {
+      "base_px": [
+        89,
+        54
+      ],
+      "tip_px": [
+        105,
+        53
+      ],
+      "source_key": "A:2:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-5": {
+      "base_px": [
+        89,
+        54
+      ],
+      "tip_px": [
+        105,
+        53
+      ],
+      "source_key": "A:2:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-6": {
+      "base_px": [
+        110,
+        52
+      ],
+      "tip_px": [
+        119,
+        49
+      ],
+      "source_key": "A:2:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-7": {
+      "base_px": [
+        110,
+        52
+      ],
+      "tip_px": [
+        119,
+        49
+      ],
+      "source_key": "A:2:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-8": {
+      "base_px": [
+        110,
+        52
+      ],
+      "tip_px": [
+        119,
+        49
+      ],
+      "source_key": "A:2:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-9": {
+      "base_px": [
+        78,
+        76
+      ],
+      "tip_px": [
+        89,
+        77
+      ],
+      "source_key": "A:2:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-10": {
+      "base_px": [
+        78,
+        76
+      ],
+      "tip_px": [
+        89,
+        77
+      ],
+      "source_key": "A:2:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-slash-11": {
+      "base_px": [
+        78,
+        76
+      ],
+      "tip_px": [
+        89,
+        77
+      ],
+      "source_key": "A:2:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-0": {
+      "base_px": [
+        70,
+        80
+      ],
+      "tip_px": [
+        78,
+        86
+      ],
+      "source_key": "A:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-1": {
+      "base_px": [
+        70,
+        80
+      ],
+      "tip_px": [
+        78,
+        86
+      ],
+      "source_key": "A:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-2": {
+      "base_px": [
+        70,
+        80
+      ],
+      "tip_px": [
+        78,
+        86
+      ],
+      "source_key": "A:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-3": {
+      "base_px": [
+        65,
+        28
+      ],
+      "tip_px": [
+        50,
+        34
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-4": {
+      "base_px": [
+        65,
+        28
+      ],
+      "tip_px": [
+        50,
+        34
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-5": {
+      "base_px": [
+        65,
+        28
+      ],
+      "tip_px": [
+        50,
+        34
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-6": {
+      "base_px": [
+        65,
+        28
+      ],
+      "tip_px": [
+        50,
+        34
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-7": {
+      "base_px": [
+        65,
+        28
+      ],
+      "tip_px": [
+        50,
+        34
+      ],
+      "source_key": "A:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-8": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-9": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-10": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavy-11": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavyhit-0": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavyhit-1": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavyhit-2": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavyhit-3": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavyhit-4": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavyhit-5": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavymiss-0": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavymiss-1": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavymiss-2": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavyparried-0": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavyparried-1": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-heavyparried-2": {
+      "base_px": [
+        93,
+        77
+      ],
+      "tip_px": [
+        109,
+        87
+      ],
+      "source_key": "A:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-thrust-0": {
+      "base_px": [
+        72,
+        75
+      ],
+      "tip_px": [
+        84,
+        78
+      ],
+      "source_key": "B:0:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-thrust-1": {
+      "base_px": [
+        73,
+        65
+      ],
+      "tip_px": [
+        84,
+        67
+      ],
+      "source_key": "B:0:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-thrust-2": {
+      "base_px": [
+        73,
+        65
+      ],
+      "tip_px": [
+        84,
+        67
+      ],
+      "source_key": "B:0:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-thrust-3": {
+      "base_px": [
+        114,
+        54
+      ],
+      "tip_px": [
+        126,
+        52
+      ],
+      "source_key": "B:0:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-thrust-4": {
+      "base_px": [
+        114,
+        54
+      ],
+      "tip_px": [
+        126,
+        52
+      ],
+      "source_key": "B:0:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-thrust-5": {
+      "base_px": [
+        74,
+        72
+      ],
+      "tip_px": [
+        85,
+        75
+      ],
+      "source_key": "B:0:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-counter-0": {
+      "base_px": [
+        71,
+        77
+      ],
+      "tip_px": [
+        83,
+        80
+      ],
+      "source_key": "B:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-counter-1": {
+      "base_px": [
+        71,
+        77
+      ],
+      "tip_px": [
+        83,
+        80
+      ],
+      "source_key": "B:3:0",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-counter-2": {
+      "base_px": [
+        64,
+        68
+      ],
+      "tip_px": [
+        74,
+        73
+      ],
+      "source_key": "B:3:1",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-counter-3": {
+      "base_px": [
+        103,
+        68
+      ],
+      "tip_px": [
+        120,
+        74
+      ],
+      "source_key": "B:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-counter-4": {
+      "base_px": [
+        103,
+        68
+      ],
+      "tip_px": [
+        120,
+        74
+      ],
+      "source_key": "B:3:2",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-counter-5": {
+      "base_px": [
+        72,
+        75
+      ],
+      "tip_px": [
+        84,
+        78
+      ],
+      "source_key": "B:3:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-counter-6": {
+      "base_px": [
+        72,
+        75
+      ],
+      "tip_px": [
+        84,
+        78
+      ],
+      "source_key": "B:3:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    },
+    "btp-enemy-counter-7": {
+      "base_px": [
+        72,
+        75
+      ],
+      "tip_px": [
+        84,
+        78
+      ],
+      "source_key": "B:3:3",
+      "method": "visually placed then nearest visible pixel snapped"
+    }
+  },
+  "missing_recovery_policy": "no new ribbon points"
+}

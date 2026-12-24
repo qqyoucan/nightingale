@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# [护栏 Hao 2026-12-24] 人物帧大包已接入, 禁止旧生成器覆盖新素材。
+# 确需回滚旧帧时用 assets-characters-v1/backup-old-assets/ 备份, 不要重跑本脚本;
+# 实在要跑须显式 NIGHTINGALE_ALLOW_OLD_CHAR_GEN=1 并先备份 assets/。
+import os as _os
+if _os.environ.get("NIGHTINGALE_ALLOW_OLD_CHAR_GEN") != "1":
+    raise SystemExit("已拦截: 旧人物生成器禁止覆盖人物帧大包素材 (见 docs/10_人物帧接入.md)")
 """P1-3 中弹瘫倒/拖行/跪地止血/尸体帧 + 血迹弹孔信物贴图。
 46x84 与 hero2 同规格（拖行/尸体宽幅），硬 alpha，脚底 ground=81。"""
 import math, random

@@ -7,6 +7,7 @@
 运行时 main.gd _apply_char_lighting 按 light_registry 真实光源的
 方位/距离/色温染色；battle_group.gd 的 btp-* 掩模由 gen_battle_rim.py 生成。
 覆盖：主角全部姿势帧、映月、阿May、路人/环境路人、店员、街道/战斗敌人。
+注意：本脚本只写 *-riml/-rimr 掩模，不写人物主图；战斗 btp-* 掩模由人物帧大包自带，勿用 gen_battle_rim.py 覆盖（已加护栏）。
 """
 import glob
 import os
@@ -18,9 +19,10 @@ PREFIXES = [
     "hero2", "hero-run", "hero-eat2", "hero-hug", "hero-hugshot",
     "hero-drag", "hero-kneel", "hero-smoke", "hero-sitface",
     "hero-bandage", "hero-cook", "hero-phone", "hero-search", "hero-sleep",
+    "hero-idle", "hero-lamp", "hero-shower", "hero-sofa", "hero-tv", "hero-toilet",
     "woman-sitface", "woman-walk", "woman-eat", "woman-hug",
     "woman-hugshot", "woman-hugslump", "woman-drag", "woman-dead",
-    "woman-idle", "woman-sit",
+    "woman-idle", "woman-sit", "woman-standtalk",
     "may-idle", "may-walk", "may-sitface", "may-trade",
     "may-talk", "may-phone", "may-drink", "may-getup",
     "amb_man", "amb_woman", "amb_old", "amb_teen", "amb_child",

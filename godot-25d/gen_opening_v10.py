@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# [护栏 Hao 2026-12-24] 人物帧大包已接入, 禁止旧生成器覆盖新素材。
+# 确需回滚旧帧时用 assets-characters-v1/backup-old-assets/ 备份, 不要重跑本脚本;
+# 实在要跑须显式 NIGHTINGALE_ALLOW_OLD_CHAR_GEN=1 并先备份 assets/。
+import os as _os
+if _os.environ.get("NIGHTINGALE_ALLOW_OLD_CHAR_GEN") != "1":
+    raise SystemExit("已拦截: 旧人物生成器禁止覆盖人物帧大包素材 (见 docs/10_人物帧接入.md)")
 """《夜莺》v10 开场修订帧（46x84，与 hero2 同规格，硬 alpha）。
 - woman-sink-0..7：映月扶洗手池弯腰后入位（朝右，手掌压台面 y=47px
   = 世界 0.88m 池台高，髋部随节奏被顶动，长发垂向池面）。

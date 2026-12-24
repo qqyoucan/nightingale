@@ -327,7 +327,9 @@ var nav_tz := -1.0  # 室内导航目标图纸深度
 var bar_lights: Array = []  # [light, base, kind] kind=warm/window/neon
 var bar_emissives: Array = []  # [mat, base, kind] kind=warm/neon/glass
 var bar_fan: Node3D
+var bar_guests: Node3D  # 公共室内客人通用系统(interior_guests.gd), BAR先行
 var bartest := false
+var lifedemo := false
 var bardemo := false
 var bardemo_t := 0.0
 var bardemo_stage := 0
@@ -635,6 +637,7 @@ func _ready() -> void:
 	officedemo = "--officedemo" in args
 	officetest = "--officetest" in args
 	bartest = "--bartest" in args
+	lifedemo = "--lifedemo" in args
 	bardemo = "--bardemo" in args
 	battlevisualdemo = "--battlevisualdemo" in args
 	p3demo = "--p3demo" in args
@@ -1597,7 +1600,7 @@ func _build_characters() -> void:
 	# 映月（开场）：独立帧，默认坐沙发
 	woman = sprite(self, _frames("woman-sitface"), Vector3(woman_x, 1.00, woman_z),
 		0.012, Color(0.80, 0.68, 0.60))  # 室内暖压收高光(Hao 2026-12-24), 肤色层次靠帧内三阶
-	woman.offset = Vector2(-4, 0)
+	woman.offset = Vector2(0, 0)  # 人物帧大包: 锚点已居中, 旧-4补偿取消
 	woman.shaded = false  # 同主角: 暖压调制+轮廓光
 	woman_blob = blob(self, Vector3(woman_x, 0.02, woman_z + 0.06), 0.85)
 	_register_char_lighting(woman, Color(0.80, 0.68, 0.60), 1.0, woman_blob)  # 映月同主角光影(室内暖压基底)
@@ -2558,6 +2561,11 @@ func _set_state(t: float) -> void:
 			zone_label.text = _zone_name()
 		if not _shot_vis_applied:
 			_shot_vis_applied = true
+			if hero_level == 5:  # BAR截图: 阿May在柜台后+客人按时段就座
+				story_dead = true
+				p14_met_may = true
+				if bar_guests:
+					bar_guests.populate_instant()
 			_apply_level_visibility()
 	# 主角横向行走（固定活动带 z=0）
 	if demo:
@@ -2595,6 +2603,9 @@ func _set_state(t: float) -> void:
 	_anim_smooth(hero, hphase)
 	if hero_custom != "":
 		hero.texture = load_tex(hero_custom)
+	elif not hero_running and _dx <= 0.0001 and not demo and not camdemo:
+		# 真正站立待机(人物帧大包 hero-idle), 不冻结在走路跨步帧
+		hero.texture = load_tex("hero-idle-%d" % (int(t_now * 1.4) % 2))
 	elif hero_running and _dx > 0.0001:
 		# 跑动帧: 步频由实际距离驱动(帧距0.24m, 一步两帧0.48m)防滑步;
 		# 双脚交替/双臂反相/身体前倾烘进帧(gen_run.py)
@@ -2604,19 +2615,23 @@ func _set_state(t: float) -> void:
 			or hero_custom.begins_with("hero-drag"):
 		hero.pixel_size = 0.012
 		hero.offset = Vector2(0, 0)
-		hero.modulate = Color(1.30, 1.25, 1.20)
+		hero.modulate = Color(1.28, 1.24, 1.20)  # 新帧不无故抬亮
+	elif hero_custom.begins_with("btp-"):
+		hero.pixel_size = 0.024  # 人物帧大包战斗帧 160x112
+		hero.offset = Vector2(0, 0)
+		hero.modulate = Color(1.28, 1.24, 1.20)
 	elif hero_custom.begins_with("bt-hero"):
-		hero.pixel_size = 0.0145
+		hero.pixel_size = 0.024
 		hero.offset = Vector2(0, 0)
 		hero.modulate = Color(1.85, 1.76, 1.66)
 	elif hero_running and hero_custom == "":
 		hero.pixel_size = 0.024
 		hero.offset = Vector2(-11, 0)
-		hero.modulate = Color(1.75, 1.65, 1.55)  # 无轮廓光掩模时提亮读形
+		hero.modulate = Color(1.28, 1.24, 1.20)
 	elif hero_custom.begins_with("hero-sleep"):
 		hero.pixel_size = 0.021  # v25 躺长对齐床长 1.74m
 		hero.offset = Vector2(-2, 0)
-		hero.modulate = Color(1.55, 1.50, 1.45)  # 被子暗蓝，提亮可辨
+		hero.modulate = Color(1.28, 1.24, 1.20)
 	else:
 		hero.pixel_size = 0.024
 		hero.offset = Vector2(-2, 0)
@@ -2638,7 +2653,7 @@ func _set_state(t: float) -> void:
 		hero_eye_spr.texture = load_tex("hero2-eye-%d" % hfr)
 		hero_eye_spr.position = hero.position + Vector3(0, 0, 0.03)
 		hero_eye_spr.flip_h = hero.flip_h
-		hero_eye_spr.visible = hero.visible and hero_custom == "" and not hero_running
+		hero_eye_spr.visible = false  # 新帧眼罩有意透明, 脸由主图/真实光源表现
 		hero_eye_spr.modulate = Color(1, 1, 1, 0.82 + 0.18 * sin(t * 2.3))
 	hero_blob.position = Vector3(hero_x, hero_floor + 0.02, hz + 0.06)
 	if chimney_smoke:
@@ -2695,6 +2710,9 @@ func _set_state(t: float) -> void:
 	_update_life_agents(dt_state)
 	_update_citylife(t, dt_state)
 	_update_may_anim(dt_state)
+	if bar_guests and hero_level == 5:
+		bar_guests.update_guests(dt_state, t,
+			Vector2(hero_x - BAR_X, hero_bar_z), true)
 	if battle_active:
 		for a in ambient:
 			if absf(float(a["x"]) - BT_ARENA_X) < 9.5:
@@ -3021,6 +3039,8 @@ func _process(delta: float) -> void:
 			get_tree().quit()
 	elif apttest:
 		_run_apttest()
+	elif lifedemo:
+		_run_lifedemo()
 	elif aptdemo:
 		_run_aptdemo()
 	elif safedemo or alleydemo:
@@ -7410,7 +7430,7 @@ func _update_opening(delta: float) -> void:
 				hero_custom_z = lerpf(0.9, 1.82, clampf((t - 0.8) / 4.5, 0.0, 1.0))
 				woman_z = lerpf(0.9, 2.55, clampf((t - 0.8) / 4.5, 0.0, 1.0))
 			woman_frame = "woman-walk-%d" % (int(t * 7.0) % 8) if kw11 < 1.0 \
-				else "woman-sitface-0"
+				else "woman-standtalk-0"  # 靠栏站姿(旧误用坐姿)
 			if kw11 >= 1.0:
 				woman_flip = true  # 靠栏回头看他/看城市
 			if _open_lines_tick(delta, 2.9) and kh11 >= 1.0 and kw11 >= 1.0:
@@ -7514,7 +7534,7 @@ func _update_opening(delta: float) -> void:
 			hero_custom_z = 2.30
 			woman_z = 2.45
 			hero_custom = "hero-smoke-%d" % (int(t * 1.4) % 4)
-			woman_frame = "woman-sitface-%d" % (1 + int(t * 2.4) % 2 \
+			woman_frame = "woman-standtalk-%d" % (1 + int(t * 2.4) % 2 \
 				if open_lines[mini(open_line_idx, open_lines.size() - 1)][0] == "映月" else 0)
 			if _open_lines_tick(delta, 2.9):
 				_next_opening(22)
@@ -8498,19 +8518,19 @@ func _update_action(delta: float) -> void:
 			hero_x = APT_X + 9.05; hero_dir = 1; hero_custom_z = -0.35
 		"search": hero_custom = "hero-search-%d" % fr
 		"shower":
-			hero_custom = "hero-search-%d" % fr
+			hero_custom = "hero-shower-%d" % fr  # 专用淋浴帧(磨砂遮挡后)
 			hero_x = APT_X + 2.59; hero_dir = 1; hero_custom_z = -0.67
 			shower_water.position = Vector3(APT_X + 2.59, 2.05, -0.67)
 			shower_water.emitting = true
 		"toilet":
-			hero_custom = "hero-sitface-%d" % (fr % 2)
+			hero_custom = "hero-toilet-%d" % fr
 			hero_x = APT_X + 2.72; hero_dir = 1; hero_custom_z = -1.28
 			hero_custom_y = -0.10
 		"tv":
-			hero_custom = "hero-sitface-%d" % (fr % 2)
+			hero_custom = "hero-tv-%d" % fr  # 坐沙发拿遥控器
 			hero_x = APT_X + 7.50; hero_dir = 1; hero_custom_z = -1.02
 		"lamp":
-			hero_custom = "hero-search-%d" % fr
+			hero_custom = "hero-lamp-%d" % fr  # 抬手开关灯
 			hero_x = APT_X + 11.95; hero_dir = 1; hero_custom_z = -0.55
 		"sleep":
 			# v25 躺床可见：旧 y=-0.42 把睡帧沉到床下看不见。
@@ -8523,7 +8543,7 @@ func _update_action(delta: float) -> void:
 			hero_custom_y = 0.13
 		"sofa":
 			# 坐沙发座面朝东看电视(旧版站位7.45朝西坐在扶手上)
-			hero_custom = "hero-sitface-%d" % (fr % 2)
+			hero_custom = "hero-sofa-%d" % fr
 			hero_x = APT_X + 7.50; hero_dir = 1; hero_custom_z = -1.02
 		"corpse_self":
 			hero_custom = "hero-drag-%d" % fr
@@ -9492,13 +9512,13 @@ func _bt_weapon_stats() -> Dictionary:
 
 func _build_battle() -> void:
 	# 敌人精灵(战斗时才显示) + 刀光/火花/血粒子 + 伤害数字
-	bt_enemy = sprite(self, ["bt-enemy-idle-0"], Vector3(BT_ARENA_X + 1.15, 1.12, 0.0),
-		0.0145, Color(1.80, 1.72, 1.62))
+	bt_enemy = sprite(self, ["btp-enemy-idle-0"], Vector3(BT_ARENA_X + 1.15, 1.152, 0.0),
+		0.024, Color(1.46, 1.42, 1.38))  # 人物帧大包清道夫, 同战斗尺度
 	bt_enemy.flip_h = true
 	bt_enemy.visible = false
 	bt_enemy_blob = blob(self, Vector3(BT_ARENA_X + 1.15, 0.02, 0.06), 0.95)
 	bt_enemy_blob.visible = false
-	_register_char_lighting(bt_enemy, Color(1.80, 1.72, 1.62), 1.0, bt_enemy_blob)  # 战斗敌人同主角光影
+	_register_char_lighting(bt_enemy, Color(1.46, 1.42, 1.38), 1.0, bt_enemy_blob)  # 战斗敌人同主角光影
 	bt_light = omni(self, Vector3(BT_ARENA_X, 3.2, 3.2), Color(0.85, 0.90, 1.0), 0.0, 9.0)
 	bt_arc = Sprite3D.new()
 	bt_arc.texture = load_tex("bt-arc-0")
@@ -9617,11 +9637,11 @@ func _build_battle() -> void:
 		bt_pools.append(mi2)
 		bt_pool_mats.append(gm)
 	# v28 街道站桩敌人 + 红色描边(四向偏移红剪影, 街道与战斗都保留)
-	bt_street_enemy = sprite(self, ["bt-enemy-idle-0"],
-		Vector3(BT_ARENA_X + 1.15, 1.12, 0.0), 0.0145, Color(1.80, 1.72, 1.62))
+	bt_street_enemy = sprite(self, ["btp-enemy-idle-0"],
+		Vector3(BT_ARENA_X + 1.15, 1.152, 0.0), 0.024, Color(1.46, 1.42, 1.38))
 	bt_street_enemy.flip_h = true
 	bt_street_enemy.visible = false
-	_register_char_lighting(bt_street_enemy, Color(1.80, 1.72, 1.62), 1.0)  # 街道站桩敌人同主角光影
+	_register_char_lighting(bt_street_enemy, Color(1.46, 1.42, 1.38), 1.0)  # 街道站桩敌人同主角光影
 	for i in 4:
 		var o := Sprite3D.new()
 		o.pixel_size = 0.0145
@@ -9889,9 +9909,9 @@ func _start_group_battle(sc: String, w := "", boss := false,
 	if objective_label: objective_label.visible = false
 	hero_x = arena_x
 	hero_dir = 1
-	hero_custom = "bt2-hero-idle-0"
+	hero_custom = "btp-hero-idle-0"
 	hero_custom_z = 0.0
-	hero_custom_y = 0.12
+	hero_custom_y = 0.152  # btp脚底锚点
 	if hero: hero.visible = false
 	bt_enemy.visible = false
 	bt_enemy_blob.visible = false
@@ -10402,8 +10422,8 @@ func _bt_street_update() -> void:
 		bt_street_enemy.visible = show
 		if show:
 			bt_street_enemy.texture = load_tex(
-				"bt2-enemy-idle-%d" % (int(t_now * 2.2) % 2))
-			bt_street_enemy.position = Vector3(BT_ARENA_X + 1.15, 1.12, 0.0)
+				"btp-enemy-idle-%d" % (int(t_now * 2.2) % 2))
+			bt_street_enemy.position = Vector3(BT_ARENA_X + 1.15, 1.152, 0.0)
 	_bt_sync_enemy_outline()
 
 func _update_battle(delta: float) -> void:
@@ -10484,12 +10504,12 @@ func _bt_round_end() -> void:
 	if not bt_stagger_e:
 		bt_post_e = clampf(bt_post_e + 7.0, 0, 100)
 	if bt_hp_e <= 0.0:
-		bt_enemy.texture = load_tex("bt-enemy-down-0")
-		hero_custom = "bt-hero-win-0"
+		bt_enemy.texture = load_tex("btp-enemy-down-3")
+		hero_custom = "btp-hero-idle-0"
 		_end_battle(true)
 		return
 	if p14_hp <= 0.0:
-		hero_custom = "bt-hero-down-0"
+		hero_custom = "btp-hero-down-3"
 		_end_battle(false)
 		return
 	bt_round += 1
@@ -11914,6 +11934,9 @@ func _bar_nav_step(delta: float) -> void:
 		hero_bar_z = nz
 	hero_floor = 0.0
 
+func _bar_meeting_active() -> bool:
+	return p14_called and not p14_met_may
+
 func _enter_bar() -> void:
 	_cancel_nav()
 	hero_level = 5
@@ -11923,6 +11946,8 @@ func _enter_bar() -> void:
 	hero_floor = 0.0
 	hero_dir = 1
 	_apply_level_visibility()
+	if bar_guests:
+		bar_guests.populate_instant()  # 按时段已有客人就座
 	_update_p14_hud()
 	print("ENTER BAR interior")
 
@@ -12218,6 +12243,28 @@ func _build_bar() -> void:
 		bar_fan.add_child(holder)
 		blade.reparent(holder)
 		blade.rotation.y = 0.0
+	# 公共室内客人(Hao 2026-12-24): BAR曲线清晨少/午间中/傍晚夜晚高峰/深夜渐少;
+	# 雨天躲雨略增(+25%); 见面时段避让B01; 座位避白点x与员工区
+	bar_guests = preload("res://scripts/interior_guests.gd").new()
+	bar_root.add_child(bar_guests)
+	bar_guests.setup(self, {
+		"origin_x": BAR_X, "door": Vector2(0.8, 0.55),
+		"corridor_z": 0.95, "lane_x": 3.25, "max_guests": 8,
+		"rain_factor": 0.25, "meeting_method": "_bar_meeting_active",
+		"curve": [[0, 3], [2, 1], [4, 0], [6, 0], [8, 1], [11, 4],
+			[14, 3], [17, 5], [19, 7], [21, 8], [23, 6], [24, 3]],
+		"seats": [
+			{"pos": Vector2(0.95, 3.83), "kind": "sit", "face": 1},
+			{"pos": Vector2(2.05, 3.83), "kind": "sit", "face": -1},
+			{"pos": Vector2(0.95, 2.03), "kind": "sit", "face": 1,
+				"avoid_meeting": true},
+			{"pos": Vector2(4.45, 1.52), "kind": "stool", "face": 1},
+			{"pos": Vector2(5.55, 1.52), "kind": "stool", "face": -1},
+			{"pos": Vector2(6.45, 1.52), "kind": "stool", "face": 1},
+			{"pos": Vector2(7.65, 1.52), "kind": "stool", "face": -1},
+			{"pos": Vector2(8.95, 1.52), "kind": "stool", "face": 1},
+			{"pos": Vector2(3.30, 0.72), "kind": "stand", "face": -1},
+			{"pos": Vector2(9.35, 1.10), "kind": "stand", "face": -1}]})
 	bar_root.visible = false
 
 func _bar_glass_mat() -> StandardMaterial3D:
@@ -12231,6 +12278,33 @@ func _bar_glass_mat() -> StandardMaterial3D:
 	m.emission_energy_multiplier = 0.10
 	bar_emissives.append([m, 0.10, "glass"])
 	return m
+
+func _run_lifedemo() -> void:
+	# 人物帧大包生活动作对位验收: 安全屋逐项定格截图(家具旁真实站位)
+	demo_frame += 1
+	var acts := [["idle", "", 5.5], ["bandage", "hero-bandage-1", 5.5],
+		["cook", "hero-cook-1", 6.6], ["eat", "hero-eat2-1", 5.8],
+		["phone", "hero-phone-1", 8.6], ["search", "hero-search-1", 8.6],
+		["sit", "hero-sitface-0", 9.2], ["sofa", "hero-sofa-0", 9.2],
+		["tv", "hero-tv-0", 9.2], ["lamp", "hero-lamp-0", 7.6],
+		["sleep", "hero-sleep-0", 11.6], ["shower", "hero-shower-0", 2.6],
+		["toilet", "hero-toilet-0", 3.4], ["smoke", "hero-smoke-1", 13.6]]
+	var idx := (demo_frame - 1) / 14
+	if idx >= acts.size():
+		print("LIFEDEMO DONE")
+		get_tree().quit()
+		return
+	hero_level = 3
+	hero_x = APT_X + float(acts[idx][2])
+	hero_custom = String(acts[idx][1])
+	hero_dir = 1
+	if demo_frame == 1:
+		_apply_level_visibility()
+	_set_state(7.5)
+	if demo_frame % 14 == 12:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/life-%s.png" % acts[idx][0])
 
 func _run_bartest() -> void:
 	var fails := 0
@@ -12342,8 +12416,36 @@ func _run_bartest() -> void:
 			" zoff=", hero_zoff)
 	if may_spr.visible:
 		fails += 1; print("FAIL may visible on street (duplicate)")
+	# 客人系统: 时段曲线/雨天/见面避让B01/不进员工区
+	var clock_keep := p14_clock
+	var rain_keep := wx_rain_f
+	wx_rain_f = 0.0
+	p14_clock = 7 * 60
+	var guests_morning: int = bar_guests.target_count()
+	p14_clock = 12 * 60
+	var guests_noon: int = bar_guests.target_count()
+	p14_clock = 21 * 60
+	var guests_night: int = bar_guests.target_count()
+	wx_rain_f = 1.0
+	var guests_rain: int = bar_guests.target_count()
+	if not (guests_morning < guests_noon and guests_noon < guests_night
+			and guests_rain >= guests_night):
+		fails += 1; print("FAIL guests curve ", guests_morning, "/",
+			guests_noon, "/", guests_night, "/rain", guests_rain)
+	p14_called = true; p14_met_may = false
+	if 2 in bar_guests._free_seats():
+		fails += 1; print("FAIL guests meeting B01 not avoided")
+	p14_met_may = true
+	bar_guests.populate_instant()
+	if bar_guests.active_count() < 5:
+		fails += 1; print("FAIL guests populate ", bar_guests.active_count())
+	for gg in bar_guests.guests:
+		var gl := Vector2(gg["spr"].position.x - BAR_X, -gg["spr"].position.z)
+		if gl.y > 2.62 and gl.x > 3.85:
+			fails += 1; print("FAIL guest in staff zone ", gl)
+	p14_clock = clock_keep; wx_rain_f = rain_keep
 	DirAccess.remove_absolute("user://nightingale_p14.cfg")
-	print("BARTEST ", "PASS enter-meet-booth-collision-coffee-trade-save-exit"
+	print("BARTEST ", "PASS enter-meet-booth-collision-coffee-trade-save-exit-guests"
 		if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
 

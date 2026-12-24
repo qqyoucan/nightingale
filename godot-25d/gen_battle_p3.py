@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# [护栏 Hao 2026-12-24] 人物帧大包已接入, 禁止旧生成器覆盖新素材。
+# 确需回滚旧帧时用 assets-characters-v1/backup-old-assets/ 备份, 不要重跑本脚本;
+# 实在要跑须显式 NIGHTINGALE_ALLOW_OLD_CHAR_GEN=1 并先备份 assets/。
+import os as _os
+if _os.environ.get("NIGHTINGALE_ALLOW_OLD_CHAR_GEN") != "1":
+    raise SystemExit("已拦截: 旧人物生成器禁止覆盖人物帧大包素材 (见 docs/10_人物帧接入.md)")
 """P3 四动作全身骨骼动画: 横斩/重劈(命中·落空·被招架)/招架(双人同步)/侧闪。
 骨骼: 骨盆-胸腔(倾斜+扭转)-头, 双手锁在太刀握柄上(武器跟手), 肘/膝两骨IK,
 脚底落点在关键姿态间固定(迈步段才离地画弧), 外套/围巾带滞后摆动。

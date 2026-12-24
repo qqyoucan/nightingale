@@ -19,10 +19,26 @@ class Poster:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		for n in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(n, StyleBoxEmpty.new())
+	# 战斗显示字体(Hao 2026-12-24): 粗黑斜体大字报感, 学P5排版不复制界面/字体;
+	# 中文大字=得意黑 Smiley Sans Oblique(OFL), 西文/数字=Anton(OFL),
+	# 小字保留现行易读字体; 授权见 assets/fonts/LICENSE-*.txt, 子集零缺字
+	static var _display_font: Font
+	static var _latin_font: Font
 	func _font() -> Font:
 		return ThemeDB.fallback_font
+	func _disp() -> Font:
+		if _display_font == null:
+			_display_font = load("res://assets/fonts/smiley_display_subset.ttf")
+		return _display_font if _display_font else _font()
+	func _latin() -> Font:
+		if _latin_font == null:
+			_latin_font = load("res://assets/fonts/anton_display_subset.ttf")
+		return _latin_font if _latin_font else _font()
 	func _txt(t: String, pos: Vector2, sz: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
-		draw_string(_font(), pos, t, align, w, sz, col)
+		# 大字(>=12)走粗黑显示体, 小字走易读体, 不全糊成海报
+		draw_string(_disp() if sz >= 12 else _font(), pos, t, align, w, sz, col)
+	func _txt_latin(t: String, pos: Vector2, sz: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
+		draw_string(_latin(), pos, t, align, w, sz, col)
 	func _poly(pts: PackedVector2Array, col: Color) -> void:
 		draw_colored_polygon(pts, col)
 	func _slant(inset := 10.0) -> PackedVector2Array:
@@ -52,7 +68,7 @@ class Poster:
 				# 时间槽刻度（左上小格：重斩2格，其余1格）
 				for i in int(phase):
 					draw_rect(Rect2(5 + i * 11, 4, 8, 4), Color(0.42, 0.98, 0.72, a))
-				var gs := 19 if title.length() > 1 else 22
+				var gs := 21 if title.length() > 1 else 24
 				_txt(title, Vector2(2, size.y - 17), gs, Color(bone.r, bone.g, bone.b, a),
 					HORIZONTAL_ALIGNMENT_CENTER, size.x - 4)
 				if sub != "":
@@ -65,7 +81,7 @@ class Poster:
 				_poly(_slant(6.0), Color(0.02, 0.02, 0.025, 0.90 * a))
 				var pts2 := _slant(6.0); pts2.append(pts2[0])
 				draw_polyline(pts2, Color(accent.r, accent.g, accent.b, 0.8 * a), 1.4)
-				_txt(title, Vector2(0, size.y * 0.72), 12, Color(bone.r, bone.g, bone.b, a),
+				_txt(title, Vector2(0, size.y * 0.74), 14, Color(bone.r, bone.g, bone.b, a),
 					HORIZONTAL_ALIGNMENT_CENTER, size.x)
 			"execute":
 				_poly(_slant(16.0), Color(0.30, 0.045, 0.04, 0.96 * a))
@@ -73,9 +89,9 @@ class Poster:
 					Vector2(size.x - 8, size.y), Vector2(8, size.y)]), Color(0, 0, 0, 0.55 * a))
 				var pts3 := _slant(16.0); pts3.append(pts3[0])
 				draw_polyline(pts3, Color(bone.r, bone.g, bone.b, 0.9 * a), 2.2)
-				_txt("交锋", Vector2(4, 44), 34, Color(bone.r, bone.g, bone.b, a),
+				_txt("交锋", Vector2(4, 46), 38, Color(bone.r, bone.g, bone.b, a),
 					HORIZONTAL_ALIGNMENT_CENTER, size.x - 8)
-				_txt("EXECUTE >>", Vector2(4, 64), 11, Color(acid.r, acid.g, acid.b, a),
+				_txt_latin("EXECUTE", Vector2(4, 66), 13, Color(acid.r, acid.g, acid.b, a),
 					HORIZONTAL_ALIGNMENT_CENTER, size.x - 8)
 				var es := 9
 				while es > 7 and _font().get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, es).x > size.x - 14:
@@ -99,7 +115,7 @@ class Poster:
 					var wdt := cw * span - 5.0
 					draw_rect(Rect2(cx, 22, wdt, size.y - 34), Color(0.12, 0.12, 0.13, 0.97))
 					draw_rect(Rect2(cx, 22, wdt, 2), c["accent"])
-					_txt(String(c["glyph"]), Vector2(cx + 2, size.y - 15), 15, bone,
+					_txt(String(c["glyph"]), Vector2(cx + 2, size.y - 15), 17, bone,
 						HORIZONTAL_ALIGNMENT_CENTER, wdt - 4)
 					if span > 1:
 						_txt("2槽", Vector2(cx + 2, 33), 8, acid, HORIZONTAL_ALIGNMENT_CENTER, wdt - 4)
@@ -128,12 +144,12 @@ class Poster:
 					var hp_col := Color(0.85, 0.24, 0.17) if foe_blk else Color(0.42, 0.98, 0.72)
 					# 名字靠外侧, 生命数值靠内侧(朝中间)
 					if foe_blk:
-						_txt(String(u["name"]), Vector2(bx, 13), 12, Color(0.98, 0.62, 0.54),
+						_txt(String(u["name"]), Vector2(bx, 14), 14, Color(0.98, 0.62, 0.54),
 							HORIZONTAL_ALIGNMENT_RIGHT, bw)
 						_txt("生命 %d/%d" % [int(round(float(u["hp"]))), int(round(float(u["maxhp"])))],
 							Vector2(bx, 13), 10, bone)
 					else:
-						_txt(String(u["name"]), Vector2(bx, 13), 12, bone)
+						_txt(String(u["name"]), Vector2(bx, 14), 14, bone)
 						_txt("生命 %d/%d" % [int(round(float(u["hp"]))), int(round(float(u["maxhp"])))],
 							Vector2(bx, 13), 10, bone, HORIZONTAL_ALIGNMENT_RIGHT, bw)
 					# 生命主条: 斜切端朝中间, 扣减从中间端缩
@@ -173,7 +189,7 @@ class Poster:
 						Color(0.85, 0.86, 0.86, 0.5), 2.0)
 				_txt(sub, Vector2(12, 24), 10, Color(0.92, 0.92, 0.90))
 				draw_rect(Rect2(0, 64, size.x, 7), accent)  # 黄/暗红警示条
-				_txt(title, Vector2(12, 98), 25, bone)
+				_txt(title, Vector2(12, 100), 29, bone)
 				var words := phase  # body 复用 phase 字段
 				var line := ""; var ly := 116.0
 				for ch in words:
@@ -191,7 +207,8 @@ class Poster:
 ## 空槽应急防御或回合末回体力（Hao 2026-12-24 定版，覆盖七牌/架势/平衡/调息）。
 ## 去蓄势：重击靠更长前后摇付代价。2-3 条深度带，选目标/站位/包夹。
 ## 人物为探索同款像素人物（Hao 2026-12-24 否决 3D 分节模型，定保持像素风格
-## 与探索一致）：btp-* 帧由 gen_battle_pixel.py 按四动作全身关键姿态绘制，
+## 与探索一致）：btp-* 帧来自 Hao 人物帧大包 I-ACT-01（17类动作/290帧位+580掩模，
+## 旧 gen_battle_pixel.py 已加护栏禁止覆盖，见 docs/10_人物帧接入.md），
 ## 主角蓝围巾长外套、清道夫灰甲面罩，pixel_size 与探索同为 0.024，
 ## 脚踝接小腿末端、鞋底接地。
 ## P2-1D 正式界面：地下拳场海报风（黑底/骨白/暗红/酸性青绿、斜切牌、
@@ -201,6 +218,13 @@ const FRAME_N := {"idle": 2, "stance": 12, "slash": 12, "heavy": 12, "heavyhit":
 	"heavyparried": 12, "parry": 12, "sidestep": 12, "thrust": 6, "counter": 8,
 	"guard": 5, "break": 8, "walk": 8, "hit": 4, "down": 4, "getup": 4}
 var tex_cache := {}
+var asset_blade_anchors: Dictionary = {}  # 人物帧大包逐帧刀根/刀尖(像素坐标)
+func _load_asset_blade_anchors() -> void:
+	if not asset_blade_anchors.is_empty():
+		return
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(
+		"res://assets/nightingale_blade_anchors.json"))
+	asset_blade_anchors = raw.get("anchors", {}) if raw is Dictionary else {}
 const ARENA_X := 18.6  # 街道默认竞技场
 var arena_x := ARENA_X  # P2-2: 办公楼内原地开打, 由 main 设置
 var arena_y := 0.0
@@ -474,6 +498,7 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	if wet >= 0.0:
 		wetness = clampf(wet, 0.0, 1.0)
 	no_escape = boss
+	_load_asset_blade_anchors()
 	stop()
 	scenario = sc
 	active = true
@@ -1732,48 +1757,47 @@ func _rim_sample(pos: Vector3) -> Array:
 	return [col, wl, wr, clampf(w_sum * 0.30, 0.0, 1.0), env_col]  # +环境权重/环境色
 
 
+func _pixel_blade_sample(u: Dictionary, width: float, life: float) -> Array:
+	# 人物帧大包刀影定位: 逐帧人工标记刀根/刀尖, 无标记的收招帧停加新轨迹点
+	_load_asset_blade_anchors()
+	var mark: Dictionary = asset_blade_anchors.get(frame_name(u), {})
+	if mark.is_empty():
+		return []
+	var ch := u["char"] as Sprite3D
+	var sz := ch.pixel_size  # 0.024 m/px, 画布160x112原点(80,56)
+	var facing := -1.0 if ch.flip_h else 1.0
+	var tip_px: Array = mark["tip_px"]
+	var base_px: Array = mark["base_px"]
+	var tip := ch.position + Vector3((float(tip_px[0]) - 80.0) * sz * facing,
+		(56.0 - float(tip_px[1])) * sz, -0.04)
+	var base := ch.position + Vector3((float(base_px[0]) - 80.0) * sz * facing,
+		(56.0 - float(base_px[1])) * sz, -0.04)
+	return [tip, base, width, life]
+
 func _blade_tip(u: Dictionary) -> Array:
-	# 刀尖/刀根真实行程估计（与帧姿态同相位）：横斩横扫弧、重劈过顶下劈弧、
-	# 突刺线性前送；返回 [tip, base, width, life]，非挥砍段返回空
+	# 刀影只在原攻击时间窗内按逐帧锚点采样(宽度/寿命沿用旧口径),
+	# 不改任何判定/伤害/时间; 无锚点帧不补假轨迹
 	if u["state"] != "act" or not fx_enabled:
 		return []
 	var act: String = u["act"]
 	if act not in ["quick", "heavy", "counter"]:
 		return []
 	if act == "quick":
-		act = String(u.get("anim", "slash"))  # 变体轨迹: 横斩弧/突刺线性
+		act = String(u.get("anim", "slash"))  # 变体: 横斩/突刺
 	var prog := clampf((float(u["act_t"]) - float(u.get("approach_t", 0.0))) / maxf(float(u.get("base_dur", u["act_dur"])), 0.01), 0.0, 1.0)
-	var f := float(u["facing"])
-	var hand := Vector3(arena_x + u["x"] + f * 0.34, arena_y + 1.28, u["z"] - 0.04)
-	var reach := 1.05 if int(u["side"]) == 0 else 0.82
-	# 太刀反(sori): 刀身向刃口侧单调上弯、刀尖上翘, 剑气刀尖点同步偏向刃口侧法线
-	# (帧内弯幅主角13/清道夫10.5单位 *0.52px*0.024m ≈ 0.16/0.13m)
-	var sori := 0.16 if int(u["side"]) == 0 else 0.13
 	match act:
 		"slash", "counter":
 			if prog < 0.30 or prog > 0.90:  # 跟随收招余势, 慢镜后不脱刀
 				return []
-			var t := clampf((prog - 0.30) / 0.48, 0.0, 1.0)
-			var ang := lerpf(2.25, -0.85, t * t * (3.0 - 2.0 * t))
-			var dir := Vector3(cos(ang) * f, sin(ang), 0)
-			var nrm := Vector3(-sin(ang) * f, cos(ang), 0)  # 刃口侧法线(朝向镜像)
-			return [hand + dir * reach + nrm * sori,
-				hand + dir * reach * 0.18 + nrm * sori * 0.06, 0.15, 0.24]
+			return _pixel_blade_sample(u, 0.15, 0.24)
 		"heavy":
-			if prog < 0.38 or prog > 0.92:  # 重斩剑气跟随到收招, 见血慢镜不脱节
+			if prog < 0.38 or prog > 0.92:  # 重斩剑气跟随到收招
 				return []
-			var t2 := clampf((prog - 0.38) / 0.34, 0.0, 1.0)
-			var ang2 := lerpf(2.65, -1.35, pow(t2, 1.65))  # 加速下劈但末端不硬停, 轨迹顺滑
-			var dir2 := Vector3(cos(ang2) * f, sin(ang2), 0)
-			var nrm2 := Vector3(-sin(ang2) * f, cos(ang2), 0)
-			return [hand + dir2 * reach + nrm2 * sori,
-				hand + dir2 * reach * 0.12 + nrm2 * sori * 0.03, 0.30, 0.44]
+			return _pixel_blade_sample(u, 0.30, 0.44)
 		"thrust":
 			if prog < 0.35 or prog > 0.80:
 				return []
-			var t3 := (prog - 0.35) / 0.45
-			var tip := hand + Vector3(f * reach * (0.35 + 0.75 * t3), 0.06 - 0.10 * t3 + sori, 0)
-			return [tip, hand + Vector3(0, sori * 0.06, 0), 0.06, 0.24]
+			return _pixel_blade_sample(u, 0.06, 0.24)
 	return []
 
 func _catmull(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:

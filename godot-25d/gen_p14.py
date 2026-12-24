@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# [护栏 Hao 2026-12-24] 人物帧大包已接入, 禁止旧生成器覆盖新素材。
+# 确需回滚旧帧时用 assets-characters-v1/backup-old-assets/ 备份, 不要重跑本脚本;
+# 实在要跑须显式 NIGHTINGALE_ALLOW_OLD_CHAR_GEN=1 并先备份 assets/。
+import os as _os
+if _os.environ.get("NIGHTINGALE_ALLOW_OLD_CHAR_GEN") != "1":
+    raise SystemExit("已拦截: 旧人物生成器禁止覆盖人物帧大包素材 (见 docs/10_人物帧接入.md)")
 """P1-4 动作帧：基于现行主角/映月帧改绘（同规格同比例，无骨骼线）。
 hero-bandage/cook/eat/smoke/phone/search 各4帧 46x84；
 hero-sleep 4帧 92x84（躺卧宽画布）；may-idle 4帧 92x168（BAR老板娘阿May，

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "note": "外观换装接口预留(Hao 人物帧大包 I-ACT-01)。当前只有 default 套装为真实可玩外观;新套装须按同一动作名/帧数/锚点/朝向/节奏/刀影接口提供整套帧,未制作动作回落 default 并在界面明示未完成,不按场景混用。武器已画进战斗主图,换武器须无武器身体层+单独武器精灵+逐帧手部/刀根/刀尖重标。",
+  "actors": {
+    "hero": {
+      "default": {
+        "battle": "assets/btp-hero-{action}-{frame}.png (+ -riml/-rimr 掩模)",
+        "life": "assets/hero2-{frame}.png / hero-{action}-{frame}.png",
+        "blade_anchors": "assets/nightingale_blade_anchors.json"
+      }
+    },
+    "enemy": {
+      "default": {
+        "battle": "assets/btp-enemy-{action}-{frame}.png (+ -riml/-rimr 掩模)",
+        "blade_anchors": "assets/nightingale_blade_anchors.json"
+      }
+    },
+    "yingyue": {
+      "default": { "story": "assets/woman-{action}-{frame}.png" }
+    },
+    "may": {
+      "default": { "life": "assets/may-{action}-{frame}.png" }
+    }
+  },
+  "key_format": "actor_id + appearance_id + action + frame_index",
+  "fallback": "default"
+}

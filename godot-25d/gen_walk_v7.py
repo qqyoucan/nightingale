@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# [护栏 Hao 2026-12-24] 人物帧大包已接入, 禁止旧生成器覆盖新素材。
+# 确需回滚旧帧时用 assets-characters-v1/backup-old-assets/ 备份, 不要重跑本脚本;
+# 实在要跑须显式 NIGHTINGALE_ALLOW_OLD_CHAR_GEN=1 并先备份 assets/。
+import os as _os
+if _os.environ.get("NIGHTINGALE_ALLOW_OLD_CHAR_GEN") != "1":
+    raise SystemExit("已拦截: 旧人物生成器禁止覆盖人物帧大包素材 (见 docs/10_人物帧接入.md)")
 """《夜莺》v7 走路重做：关节步态帧（主角 + 路人）。
 
 根因（Hao 22:34 判周边瑕疵/贴图感/双脚不交替）：
