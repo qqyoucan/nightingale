@@ -190,7 +190,7 @@ class Poster:
 			"handcard":
 				_card_face(Vector2.ZERO, size.x, sub, int(phase), hot, a)
 			"info":
-				# 清爽化(Hao 2026-12-24 22:55): 只留距离档+倍率小标记, 说明收进感叹号
+				# 清爽化(Hao 2026-12-24 22:55): 只留倍率小标记, 说明收进感叹号
 				_poly(_slant(6.0), Color(0.01, 0.01, 0.015, 0.72 * a))
 				_txt_mag(title, size * 0.5, size.x - 12, size.y * 0.92,
 					Color(0.42, 0.98, 0.72, a))
@@ -199,7 +199,7 @@ class Poster:
 				var pts2 := _slant(6.0); pts2.append(pts2[0])
 				draw_polyline(pts2, Color(accent.r, accent.g, accent.b, 0.8 * a), 1.4)
 				if title != "":
-					_txt_mag(title, size * 0.5, size.x - 10, size.y * 1.02,
+					_txt_mag(title, size * 0.5, size.x - 10, size.y * 0.88,
 						Color(bone.r, bone.g, bone.b, a))
 			"execute":
 				_poly(_slant(16.0), Color(0.30, 0.045, 0.04, 0.96 * a))
@@ -389,14 +389,14 @@ const ACT := {
 }
 const CARD_ACTS := ["quick", "heavy", "defend", "dodge"]
 # V1.1(Hao 2026-12-24 21:31-21:47): 体力=攻击力(命中瞬间体力%为伤害倍率),
-# 击中/招架/闪避成功回气, 无回合末自动恢复; 应急防御取消; 距离远/中/近三档;
-# 敌人意图不显示; 环境卡只作用于牌局(抽牌/手牌/牌型/体力/距离)。
+# 击中/招架/闪避成功回气, 无回合末自动恢复; 应急防御取消;
+# 近中远距离系统取消(Hao 2026-12-24 23:05): 克制环只看牌, 动画接近拉开纯演出;
+# 敌人意图不显示; 环境卡只作用于牌局(抽牌/手牌/牌型/体力)。
 const HIT_REGEN := {"quick": 6.0, "heavy": 10.0, "counter": 6.0}
 const PARRY_REGEN := 8.0
 const DODGE_REGEN := 6.0
 const GUARD_REGEN := 4.0  # 格挡成功回气(旧伤复发双倍)
-const DIST_NAMES := ["近", "中", "远"]
-const DIST_SPACING := [1.35, 1.90, 3.20]
+const STAND_SPACING := 1.90  # 对峙间距(纯演出, 无距离档规则)
 # 武器数据(只太刀+清道夫单手刀两套, 留结构扩展): 快攻动画变体轮换,
 # 玩家只下"快攻"指令, 具体挥斩由武器/熟练度决定, 不逐招点牌
 const WEAPONS := {
@@ -417,9 +417,9 @@ const WEAPONS := {
 	"shieldbaton": {"name": "盾+警棍", "quick_variants": ["slash", "slash", "thrust"],
 		"cost_mult": 1.10, "dmg_mult": 0.90, "dur_mult": 1.18, "wear_mult": 0.8, "guard_mult": 0.42},
 	"pulsegun": {"name": "脉冲步枪", "quick_variants": ["slash", "slash", "slash"],
-		"cost_mult": 0.85, "dmg_mult": 0.72, "dur_mult": 0.92, "wear_mult": 0.6, "ranged": true},
+		"cost_mult": 0.85, "dmg_mult": 0.72, "dur_mult": 0.92, "wear_mult": 0.6, "ranged": true, "trait": "pulse"},  # 脉冲牌面特性: 快攻命中额外回气
 	"arcspear": {"name": "电弧长枪", "quick_variants": ["thrust", "slash", "thrust"],
-		"cost_mult": 0.95, "dmg_mult": 1.05, "dur_mult": 0.95, "wear_mult": 0.9, "reach_bonus": 0.60},
+		"cost_mult": 0.95, "dmg_mult": 1.05, "dur_mult": 0.95, "wear_mult": 0.9, "reach_bonus": 0.60, "trait": "arc"},  # 电弧牌面特性: 快攻命中附加麻痹硬直
 }
 const MAX_SLOTS := 3  # 生死牌局: 3行动槽
 var main: Node3D
@@ -515,13 +515,11 @@ var swap_used := false      # 每轮免费换牌一次
 var swap_armed := false
 var swap_marks: Array = []
 var round_no := 0
-var dist_band := 1            # 距离档 0近/1中/2远(双方共享, 真实结算)
 var situation := {}         # 本轮环境卡 {id,name,desc}
-var info_ui: Poster         # 距离档+攻击倍率+环境卡(无敌人意图)
+var info_ui: Poster         # 攻击倍率小标记(无敌人意图/无距离档)
 var swap_btn: Poster
 var hand_flash_t := 0.0     # 牌型成立短暂视觉提示
-var chain_active := false   # 顺子真衔接: 敌人攻击不能插入/距离档锁定
-var chain_band := 1
+var chain_active := false   # 顺子真衔接: 敌人攻击不能插入/不被击退
 var hand_flash_name := ""
 var flash_rect: ColorRect
 
@@ -760,7 +758,6 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 			units.append(_mk_unit(3, "清道夫丙", 1, false, 11.0, 0.0, 110.0, 110.0, Color(2.50, 2.42, 2.30)))
 	gauntlet_current = 1
 	gauntlet_entering = false
-	dist_band = 2 if sc == "scavpulse" else 1  # 脉冲手开局远距, 其余中距
 	chain_active = false
 	round_no = 0
 	battle_log.clear(); log_expanded = false; log_scroll = 0
@@ -848,7 +845,7 @@ func set_weather(w: String, announce := false, wet := -1.0) -> void:
 		main.battle_weather = weather
 	if announce and active:
 		if weather == "rain":
-			show_card("雨天", "雨夜牌局：环境卡可能出现「雨夜」「积水反光」，作用于手牌与距离。", "环境 · 决策提示", Color(0.95, 0.72, 0.12))
+			show_card("雨天", "雨夜牌局：环境卡可能出现「雨夜」「积水反光」，作用于手牌与体力。", "环境 · 决策提示", Color(0.95, 0.72, 0.12))
 		elif weather == "cloudy":
 			show_card("陰天", "漫射灰光。环境卡每3轮一张，提前明示一强一弱。", "环境 · 决策提示", Color(0.62, 0.68, 0.78))
 		else:
@@ -1009,7 +1006,7 @@ func selected_cards() -> Array:
 			out.append(hand[int(i)])
 	return out
 
-# ---------- V1.1 体力=攻击力 / 距离三档 / 环境卡 ----------
+# ---------- V1.1 体力=攻击力 / 环境卡(距离系统已取消) ----------
 func atk_mult(u: Dictionary) -> float:
 	# 命中瞬间体力百分比即伤害倍率: 100体力=1.00倍, 60=0.60倍(红牛抬上限可超1)
 	return clampf(float(u.get("stam", 0.0)) / 100.0, 0.0, 1.25)
@@ -1036,28 +1033,6 @@ func _gain_stam(u: Dictionary, amt: float) -> float:
 	if before < cap:
 		u["stam"] = minf(cap, before + amt)
 	return float(u["stam"]) - before
-
-func dist_band_name() -> String:
-	return DIST_NAMES[clampi(dist_band, 0, 2)]
-
-func band_mult(u: Dictionary, act: String) -> float:
-	# 距离档真实伤害倍率[近,中,远]: 剑盾近强/锤中最佳贴身打折/
-	# 脉冲远最强贴身废/电弧中最佳; 积水反光远强近弱(环境卡)
-	var wpn := String(u.get("weapon", "katana"))
-	var table := [1.0, 1.0, 1.0]
-	match wpn:
-		"pulsegun": table = [0.45, 0.85, 1.25]
-		"arcspear": table = [0.85, 1.20, 0.70]
-		"shieldbaton": table = [1.10, 0.95, 0.60]
-		"sixblades": table = [1.10, 1.05, 0.80]
-		"tanto": table = [1.10, 1.00, 0.70]
-		_: table = [1.15, 1.00, 0.75] if act != "heavy" else [0.70, 1.15, 0.80]
-	if act == "heavy" and wpn not in ["pulsegun", "arcspear"]:
-		table = [0.70, 1.15, 0.80] if wpn == "katana" else table
-	var m := float(table[clampi(dist_band, 0, 2)])
-	if String(situation.get("id", "")) == "puddle":
-		m *= [0.80, 1.0, 1.25][clampi(dist_band, 0, 2)]
-	return m
 
 func swap_limit() -> int:
 	return 3 if String(situation.get("id", "")) == "neon" else 2
@@ -1117,7 +1092,7 @@ func hand_type(cards_sel: Array) -> Dictionary:
 		res["name"] = "同类 · %s连段" % ACT_META[a0]["icon"]
 		res["kind"] = "same"; res["same_act"] = a0
 		match a0:
-			"quick": res["desc"] = "三剑连段: 每剑进一档距离"
+			"quick": res["desc"] = "三剑连段: 每剑伤害递增+20%"
 			"heavy": res["desc"] = "三锤连段: 每锤破防加深"
 			"defend": res["desc"] = "三盾连段: 格挡回体力翻倍"
 			"dodge": res["desc"] = "三人形连段: 闪避后自动反击"
@@ -1127,7 +1102,7 @@ func hand_type(cards_sel: Array) -> Dictionary:
 		var sn := nums.duplicate(); sn.sort()
 		if int(sn[1]) == int(sn[0]) + 1 and int(sn[2]) == int(sn[1]) + 1:
 			res["name"] = "顺子 · 真衔接"
-			res["desc"] = "三动作连贯 敌人不能插入 距离锁定 消耗-25%"
+			res["desc"] = "三动作连贯 敌人不能插入 不被击退 消耗-25%"
 			res["kind"] = "straight"
 			res["cost_mult"] = 0.75; res["dur_mult"] = 0.85
 			return res
@@ -1211,12 +1186,12 @@ const ENV_CARDS := {
 	"rain": {"name": "雨夜", "desc": "盾牌数字+2更容易凑牌型；人形牌消耗翻倍"},
 	"lights": {"name": "灯光熄灭", "desc": "顺子额外回10体力；锤牌35%打空"},
 	"wound": {"name": "旧伤复发", "desc": "锤牌消耗翻倍；盾格挡回气双倍"},
-	"imbalance": {"name": "敌人失衡", "desc": "剑击中直接进至近身；敌人首行动延迟0.5秒"},
+	"imbalance": {"name": "敌人失衡", "desc": "剑击中额外回6体力；敌人首行动延迟0.5秒"},
 	"neon": {"name": "霓虹闪烁", "desc": "本轮可换3张牌；对子失效"},
-	"puddle": {"name": "积水反光", "desc": "远距离伤害+25%；近身伤害-20%"},
+	"puddle": {"name": "积水反光", "desc": "剑/锤伤害+25%；盾格挡耗体力翻倍"},
 }
 func _roll_situation() -> void:
-	# 环境卡(V1.1): 每3轮一张, 只作用于抽牌/手牌/牌型/体力/距离, 一强一弱提前明示
+	# 环境卡(V1.1): 每3轮一张, 只作用于抽牌/手牌/牌型/体力, 一强一弱提前明示
 	situation = {}
 	if round_no % 3 != 0:
 		return
@@ -1287,7 +1262,7 @@ func _tick_weather(delta: float, dt: float) -> void:
 			next_gust = rng.randf_range(8.0, 13.0)
 			gust_t = 2.6
 			stats["gusts"] = int(stats.get("gusts", 0)) + 1
-			show_card("陣風", "雨幕横卷，街灯摇晃。牌局规则不变，看距离与体力。", "环境 · 交锋", Color(0.72, 0.16, 0.12))
+			show_card("陣風", "雨幕横卷，街灯摇晃。牌局规则不变，看牌型与体力。", "环境 · 交锋", Color(0.72, 0.16, 0.12))
 		if next_lightning <= 0.0:
 			next_lightning = rng.randf_range(10.0, 16.0)
 			lightning_t = 0.9
@@ -1420,7 +1395,7 @@ func execute_window() -> void:
 		p["queue"].append({"act": String(cards_sel[i]["act"]), "target": player_target,
 			"num": int(cards_sel[i]["num"]), "cost_mult": cm,
 			"dur_mult": float(ht["dur_mult"]), "ht_kind": String(ht["kind"]),
-			"ht_seq": i, "dmg_mult": 1.0})
+			"ht_seq": i, "dmg_mult": (1.0 + 0.20 * i) if String(ht["kind"]) == "same" and String(cards_sel[i]["act"]) == "quick" else 1.0})  # 同类三剑伤害递增
 	while p["queue"].size() < 3:  # 只选2张/无好牌: 剩余槽基础防御, 不参与牌型, 仍耗体力
 		p["queue"].append({"act": "defend", "target": player_target, "basic": true,
 			"cost_mult": 1.0, "dur_mult": 1.0, "dmg_mult": 1.0})
@@ -1435,11 +1410,10 @@ func execute_window() -> void:
 		if int(u["id"]) == gauntlet_current and env_id() == "imbalance":
 			u["delay"] = 0.5
 	if String(ht["kind"]) == "straight":
-		chain_active = true; chain_band = dist_band  # 真衔接: 锁距离档
+		chain_active = true  # 真衔接: 敌人不能插入/不被击退
 	if env_id() == "lights" and String(ht["name"]).begins_with("顺子"):
 		_gain_stam(p, 10.0)  # 环境卡灯光熄灭: 顺子额外回10体力
-	log_line = "交锋! 你【%s】%s · 距离%s · 攻击x%.2f" % [ht["name"], ht["desc"],
-		dist_band_name(), atk_mult(p)]
+	log_line = "交锋! 你【%s】%s · 攻击x%.2f" % [ht["name"], ht["desc"], atk_mult(p)]
 	if ht["name"] != "散牌":
 		hand_flash_name = String(ht["name"]); hand_flash_t = 1.2
 	_refresh_ui()
@@ -1492,16 +1466,13 @@ func dist_to(u: Dictionary, tgt: Dictionary) -> float:
 	return absf(float(tgt["x"]) - float(u["x"])) if not tgt.is_empty() else 99.0
 
 func approach_time(u: Dictionary, tgt: Dictionary) -> float:
-	# 远距选攻击: 自动接近到交锋距离, 接近占用真实时间(雨夜/积水更慢)
+	# 动画接近: 选攻击自动走近到交锋距离, 接近占用真实时间(纯演出)
 	var wpn2: Dictionary = WEAPONS[String(u.get("weapon", "katana"))]
 	var engage := ENGAGE_DIST + float(wpn2.get("reach_bonus", 0.0))
 	if wpn2.get("ranged", false):
 		engage = 5.5  # 远程保持距离射击, 不自动贴身
 	var excess := maxf(0.0, dist_to(u, tgt) - engage)
 	return minf(0.85, excess / (4.0 * move_speed_mult(u))) if excess > 0.02 else 0.0
-
-func dist_label(u: Dictionary, tgt: Dictionary) -> String:
-	return "距离·%s %.1fm" % [dist_band_name(), dist_to(u, tgt)]
 
 func try_escape() -> void:
 	# 主动脱离: 结束战斗(非每轮后退); BOSS战无法撤离
@@ -1540,7 +1511,7 @@ func undo_queue() -> void:
 
 func _reaction(_u: Dictionary, _act: String) -> void:
 	# 应急防御已取消(Hao 2026-12-24): 无弃牌应急/空槽应急, 只选2张空槽基础防御保留
-	log_line = "应急防御已取消——靠排牌与距离博弈"
+	log_line = "应急防御已取消——靠排牌博弈"
 	_refresh_ui()
 
 func cycle_target() -> void:
@@ -1559,7 +1530,7 @@ func _target_name(id: int) -> String:
 
 # ---------- AI ----------
 func _ai_decide(u: Dictionary) -> void:
-	# 敌人四指令决策: 按距离/体力/玩家已排意图选快攻/重攻/防御/闪避/留空槽;
+	# 敌人四指令决策: 按体力/玩家已排意图选快攻/重攻/防御/闪避/留空槽(只看牌);
 	# 体力低留空回体力或防御, 不无脑连重攻; 同受4槽+体力预估约束
 	if u["down"] or result != "" or u["side"] == 0 or u.get("waiting", false) \
 			or u.get("entering", false) or int(u["id"]) != gauntlet_current:
@@ -1581,12 +1552,12 @@ func _ai_decide(u: Dictionary) -> void:
 		elif String(pq["act"]) == "quick":
 			p_quick += 1
 	var wpn_ai := String(u.get("weapon", ""))
-	if wpn_ai == "pulsegun" and dist < 2.3 and r < 0.75:
-		q = [{"act": "dodge", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]  # 被近身后撤点射
+	if wpn_ai == "pulsegun" and r < 0.35:
+		q = [{"act": "dodge", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]  # 脉冲手闪避点射(牌面特性)
 	elif wpn_ai == "shieldbaton" and r < 0.45:
 		q = [{"act": "defend", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]  # 盾墙推进
 	elif wpn_ai == "arcspear" and r < 0.40:
-		q = [{"act": "quick", "target": tgt["id"]}, {"act": "dodge", "target": tgt["id"]}]  # 长枪突刺拉开
+		q = [{"act": "quick", "target": tgt["id"]}, {"act": "dodge", "target": tgt["id"]}]  # 电弧突刺后闪避
 	elif stam < 30.0:
 		# 保体力: 低体力不贪攻, 防御/闪避回气为主, 偶尔一刀试探
 		q = [{"act": "defend" if r < 0.55 else "dodge", "target": tgt["id"]}]
@@ -1602,9 +1573,6 @@ func _ai_decide(u: Dictionary) -> void:
 		q = [{"act": "dodge", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]
 	elif p_quick >= 2 and r < 0.7:
 		q = [{"act": "defend", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]
-	elif dist > ENGAGE_DIST + 0.9:
-		q = [{"act": "quick", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}] \
-			if r < 0.6 else [{"act": "heavy", "target": tgt["id"]}]
 	elif r < 0.42:
 		q.append({"act": "quick", "target": tgt["id"]})
 		if rng.randf() < 0.55:
@@ -1712,7 +1680,7 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 	if not tgt.is_empty():
 		u["facing"] = 1 if tgt["x"] >= u["x"] else -1
 	if act in ["quick", "heavy", "counter"] and not tgt.is_empty():
-		# 自动走位: 远距先接近到交锋距离(占时, 走路帧), 再出招; 交锋距直接出招
+		# 自动走位: 先接近到交锋距离(占时, 走路帧, 纯演出), 再出招
 		u["approach_t"] = approach_time(u, tgt)
 		u["act_dur"] = float(u["base_dur"]) + float(u["approach_t"])
 		u["strike_at"] = float(u["approach_t"]) + float(def["strike"]) * (float(u["base_dur"]) / float(def["dur"]))
@@ -1722,7 +1690,6 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 			u["defend_emerg"] = false  # 应急已取消
 		"dodge":
 			stats["rolls"] += 1
-			if not chain_active: dist_band = mini(2, dist_band + 1)  # 人形闪避退一档(顺子锁档)
 			u["dodge_regen_done"] = false
 			u["dodge_until"] = time + u["act_dur"] * 0.88
 			u["dodge_lat"] = 1.0
@@ -1790,7 +1757,7 @@ func _strike(u: Dictionary) -> void:
 			if String((u.get("cur_entry", {}) as Dictionary).get("ht_kind", "")) == "triple":
 				chip_mult = clampf(float(u.get("maxstam", 100.0)) / 100.0, 0.0, 1.25)
 			var chip := float(def["dmg"]) * float(wpn3["dmg_mult"]) * chip_mult \
-				* band_mult(u, act) * dur_mult(u) * 0.25 * float(tgt.get("armor_mult", 1.0))
+				* dur_mult(u) * 0.25 * float(tgt.get("armor_mult", 1.0))
 			tgt["hp"] = maxf(0.0, float(tgt["hp"]) - chip)
 			tgt["hit_flash"] = 0.16
 			_wear(u, act, 0.5)
@@ -1856,12 +1823,14 @@ func _strike(u: Dictionary) -> void:
 		log_line = "%s 精准招架 %s，反击！" % [tgt["name"], u["name"]]
 		return
 	var wpn: Dictionary = WEAPONS[String(u.get("weapon", "katana"))]
-	# 体力=攻击力: 命中瞬间体力%倍率 × 距离档倍率(真实结算)
+	# 体力=攻击力: 命中瞬间体力%倍率(真实结算, 无距离倍率)
 	var eff_mult := atk_mult(u)
 	if String((u.get("cur_entry", {}) as Dictionary).get("ht_kind", "")) == "triple":
 		eff_mult = clampf(float(u.get("maxstam", 100.0)) / 100.0, 0.0, 1.25)  # 三条满体力倍率
-	var dmg := float(def["dmg"]) * float(wpn["dmg_mult"]) * eff_mult * band_mult(u, act) * dur_mult(u) \
+	var dmg := float(def["dmg"]) * float(wpn["dmg_mult"]) * eff_mult * dur_mult(u) \
 		* float(tgt.get("armor_mult", 1.0))  # 防具减伤
+	if u.get("is_player", false) and env_id() == "puddle" and act in ["quick", "heavy"]:
+		dmg *= 1.25  # 环境卡积水反光: 剑/锤伤害+25%
 	var uhand: Dictionary = u.get("poker", {})
 	dmg *= float((u.get("cur_entry", {}) as Dictionary).get("dmg_mult", 1.0))
 	if act == "counter" and float(u["stam"]) < 1.0:
@@ -1874,7 +1843,8 @@ func _strike(u: Dictionary) -> void:
 		stats["contacts"] += 1
 		stats["guards"] += 1
 		var guard_cost := (12.0 if act == "heavy" else 6.0) \
-			* (1.25 if wetness > 0.55 and _in_puddle(tgt) else 1.0)
+			* (1.25 if wetness > 0.55 and _in_puddle(tgt) else 1.0) \
+			* (2.0 if tgt.get("is_player", false) and env_id() == "puddle" else 1.0)  # 积水反光: 格挡耗体力翻倍
 		tgt["stam"] = maxf(0.0, tgt["stam"] - guard_cost)
 		var guard_regen := GUARD_REGEN
 		if tgt.get("is_player", false) and env_id() == "wound":
@@ -1920,18 +1890,17 @@ func _strike(u: Dictionary) -> void:
 	tgt["hp"] -= dmg
 	if not defending and act in HIT_REGEN:
 		_gain_stam(u, float(HIT_REGEN[act]))  # 击中回气: 剑+6/锤+10, 打空不回
-	var entry_kind := String((u.get("cur_entry", {}) as Dictionary).get("ht_kind", ""))
-	if act == "quick" and (not defending or entry_kind == "same"):
-		# 剑进攻进一档; 同类三剑每剑进一档(格挡也进); 失衡直接近身; 顺子锁档
-		if not chain_active:
-			if u.get("is_player", false) and env_id() == "imbalance":
-				dist_band = 0
-			else:
-				dist_band = maxi(0, dist_band - 1)
+		if act == "quick" and String(wpn.get("trait", "")) == "pulse":
+			_gain_stam(u, 6.0)  # 脉冲牌面特性: 点射命中额外回气
+		if act == "quick" and u.get("is_player", false) and env_id() == "imbalance":
+			_gain_stam(u, 6.0)  # 环境卡敌人失衡: 剑击中额外回6体力
 	tgt["hit_kind"] = "heavy" if act == "heavy" else "light"
 	tgt["hit_flash"] = 0.16
 	if not chain_active:  # 顺子衔接中不被击退
 		tgt["x"] = clampf(tgt["x"] + u["facing"] * (0.42 if act == "heavy" else 0.18), -3.4, 3.4)
+	if act == "quick" and not defending and String(wpn.get("trait", "")) == "arc" \
+			and float(tgt["hp"]) > 0.0 and String(tgt["state"]) == "act":
+		_interrupt(tgt, 0.30, "arc")  # 电弧牌面特性: 命中附加麻痹硬直
 	if tgt["hp"] <= 0.0:
 		tgt["hp"] = 0.0
 		tgt["dead"] = true
@@ -2070,7 +2039,7 @@ func tick(delta: float) -> void:
 		intro_t -= delta
 		if intro_t < 0.0:
 			_open_window()
-			log_line = "决策 · %s · 排牌或直接交锋" % dist_label(player(), unit(player_target))
+			log_line = "决策 · 排牌或直接交锋"
 			_refresh_ui()
 	elif gauntlet_entering and result == "":
 		var cur := unit(gauntlet_current)
@@ -2083,7 +2052,7 @@ func tick(delta: float) -> void:
 				cur["entering"] = false
 				gauntlet_entering = false
 				_open_window()  # 到对峙位才开始新一轮决策
-				log_line = "决策 · %s · 排牌或直接交锋" % dist_label(player(), unit(player_target))
+				log_line = "决策 · 排牌或直接交锋"
 				_refresh_ui()
 	elif not window_open and result == "":
 		exec_t += delta
@@ -2102,7 +2071,7 @@ func tick(delta: float) -> void:
 				u["last_regen"] = 0.0
 				u["reserve"] = 0
 			_open_window()
-			log_line = "决策 · %s · 排牌或直接交锋" % dist_label(player(), unit(player_target))
+			log_line = "决策 · 排牌或直接交锋"
 			_refresh_ui()
 	_tick_weather(delta, dt)
 	if intro_t < 0.0:  # 变身开场: 只播序列帧, 单位不行动
@@ -2143,9 +2112,7 @@ func _chain_check() -> void:
 		return
 	var p := player()
 	if p.is_empty() or (p["queue"].is_empty() and String(p["state"]) != "act"):
-		chain_active = false  # 衔接结束, 距离档解锁
-	else:
-		dist_band = chain_band
+		chain_active = false  # 衔接结束
 
 func _tick_unit(u: Dictionary, dt: float) -> void:
 	if u.get("waiting", false):
@@ -2274,7 +2241,7 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 			_slip(u, "重攻落空")
 
 func _separation(dt: float) -> void:
-	# 距离档决定对峙间距: 近1.35/中1.90/远3.20; 出招突进允许贴近到刃及体
+	# 对峙间距固定(纯演出); 出招突进允许贴近到刃及体, 闪避自然拉开
 	for i in units.size():
 		for j in range(i + 1, units.size()):
 			var a: Dictionary = units[i]
@@ -2294,9 +2261,9 @@ func _separation(dt: float) -> void:
 					b["x"] = clampf(b["x"] + s * push, -3.4, 3.4)
 			elif a["state"] == "clash" or b["state"] == "clash" \
 					or a["state"] == "act" or b["state"] == "act":
-				pass  # 动作中不拉扯间距(防距离跳变/滑步), 只对峙期校准档位
+				pass  # 动作中不拉扯间距(防跳变/滑步), 只对峙期校准间距
 			else:
-				var want_dx := float(DIST_SPACING[clampi(dist_band, 0, 2)])
+				var want_dx := STAND_SPACING
 				var err := want_dx - absf(dx)
 				if absf(err) > 0.03:
 					var push2 := err * 0.5 * clampf(dt * 3.0, 0.0, 0.20)
@@ -2953,7 +2920,7 @@ func _build_ui() -> void:
 	# 三行动槽 + 牌型提示(一处)
 	timeline_ui = _mk_poster("timeline", Vector2(404, 246), Vector2(238, 72), menu_root)
 	timeline_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# 距离档+攻击倍率+环境卡(左上血条下; 敌人意图不显示)
+	# 攻击倍率小标记(左上血条下; 敌人意图不显示/无距离档)
 	info_ui = _mk_poster("info", Vector2(44, 58), Vector2(104, 26), ui)
 	info_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 战斗日志小框(Hao 2026-12-24): ui层常驻, 决策/交锋都可见不随菜单退场;
@@ -3122,8 +3089,7 @@ func _refresh_ui() -> void:
 		swap_btn.queue_redraw()
 	if info_ui:
 		var pp := player()
-		info_ui.title = "%s · x%.2f" % [dist_band_name(),
-			atk_mult(pp) if not pp.is_empty() else 0.0]
+		info_ui.title = "x%.2f" % (atk_mult(pp) if not pp.is_empty() else 0.0)
 		info_ui.sub = ""  # 环境卡说明收进感叹号
 		info_ui.visible = true
 		info_ui.queue_redraw()
@@ -3155,7 +3121,7 @@ func _refresh_ui() -> void:
 				var parts: Array = [str(int(round(float(player().get("stam", 0.0)))))]
 				for e in pv:
 					parts.append(str(int(round(float(e["stam_after"])))))
-				timeline_ui.sub = "-".join(parts)
+				timeline_ui.sub = "  ".join(parts)
 		else:
 			timeline_ui.title = "CLASH"
 			timeline_ui.accent = Color(0.55, 0.10, 0.10)

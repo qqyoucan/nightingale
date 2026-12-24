@@ -131,8 +131,13 @@ var dlg_panel: PanelContainer
 var dlg_hint: Label
 var dlg_label: RichTextLabel
 var dlg_t := 0.0
-var dlg_auto := false  # 对话自动推进（右上角 AUTO 按钮）
-var auto_btn: Button
+var dlg_auto := false  # 仅演示钩子内部用, 无AUTO按钮(Hao 2026-12-24删)
+var user_btn: Button  # 左上实心用户图标小按钮: 打开角色卡片
+var char_panel: PanelContainer
+var char_box: VBoxContainer
+var char_page := 0  # 0状态 1装备 2任务 3增益
+var chardemo := false
+var chartest := false
 var skip_btn: Button  # v17 开发阶段跳过剧情到下个动作点
 var last_click_msec := -10000  # v17 点击防抖：一次点击只推进一句
 var last_click_pos := Vector2(-999, -999)
@@ -691,6 +696,8 @@ func _ready() -> void:
 	battlecamdemo = "--battlecamdemo" in args
 	geardemo = "--geardemo" in args
 	cardtest = "--cardtest" in args
+	chardemo = "--chardemo" in args
+	chartest = "--chartest" in args
 	p21ddemo = "--p21ddemo" in args
 	officedemo = "--officedemo" in args
 	officetest = "--officetest" in args
@@ -2169,28 +2176,12 @@ func _build_cameras_and_viewports() -> void:
 		Color(0.80, 0.86, 0.96, 0.85))
 	dlg_hint.visible = false
 	layer.add_child(dlg_hint)
-	# 右上角小 AUTO 按钮：对话自动推进开关（状态可见）
-	auto_btn = Button.new()
-	auto_btn.text = "AUTO 关"
-	auto_btn.position = Vector2(VIEW.x - 84, 10)
-	auto_btn.size = Vector2(74, 26)
-	auto_btn.z_index = 120
-	auto_btn.add_theme_font_size_override("font_size", 12)
-	auto_btn.add_theme_color_override("font_color", Color(0.72, 0.78, 0.88))
+	# AUTO按钮已删(Hao 2026-12-24): 对话只点击推进, 画面更简单
 	var ab_style := StyleBoxFlat.new()
 	ab_style.bg_color = Color(0.03, 0.04, 0.07, 0.62)
-	ab_style.corner_radius_top_left = 5
-	ab_style.corner_radius_top_right = 5
-	ab_style.corner_radius_bottom_left = 5
-	ab_style.corner_radius_bottom_right = 5
+	ab_style.set_corner_radius_all(5)
 	ab_style.border_color = Color(0.45, 0.55, 0.72, 0.55)
 	ab_style.set_border_width_all(1)
-	auto_btn.add_theme_stylebox_override("normal", ab_style)
-	auto_btn.add_theme_stylebox_override("hover", ab_style)
-	auto_btn.add_theme_stylebox_override("pressed", ab_style)
-	auto_btn.visible = not pano
-	auto_btn.pressed.connect(_toggle_auto)
-	layer.add_child(auto_btn)
 	skip_btn = Button.new()
 	skip_btn.text = "跳过 >>"
 	skip_btn.position = Vector2(VIEW.x - 164, 10)
@@ -2251,6 +2242,7 @@ func _build_cameras_and_viewports() -> void:
 	load_btn.visible = false
 	load_btn.pressed.connect(_load_from_button)
 	layer.add_child(load_btn)
+	_build_char_card(layer, ab_style)
 	# 测试用战斗入口：左上常驻醒目按钮，一键进战斗测效果（含61音效），
 	# 战斗中变退出钮；测试不改存档/金钱/生命（退出恢复）。
 	var test_layer := CanvasLayer.new()
@@ -3084,6 +3076,16 @@ func _process(delta: float) -> void:
 	elif shot_name != "":
 		shot_frame += 1
 		_set_state(fixed_t)
+		if shot_name.begins_with("char-") and shot_frame == 8:
+			story_dead = true; p14_stage = 5; p14_money = 86
+			p14_weapon_tier = 1; p14_armor_tier = 1; p14_weapon_dur = 38.0
+			p14_stam_boost = 20.0; p14_bandaged = true
+			p14_inv["bandage"] = 2; p14_inv["redbull"] = 1; p14_inv["meal"] = 1
+			p14_jobs_done["job_bar_wash@0"] = true
+			_update_p14_hud()
+			if shot_name != "char-street":
+				char_page = int(shot_name.trim_prefix("char-p"))
+				char_panel.visible = true; _refresh_char_card()
 		if shot_name == "bag-durability" and shot_frame == 8:
 			story_dead = true; p14_weapon_dur = 38.0; p14_money = 86
 			_update_p14_hud(); bag_panel.visible = true; _refresh_bag()
@@ -3228,6 +3230,8 @@ func _process(delta: float) -> void:
 		_run_officedemo(delta)
 	elif statusdemo:
 		_run_statusdemo(delta)
+	elif chartest:
+		_run_chartest()
 	elif cardtest:
 		_run_cardtest()
 	elif geardemo:
@@ -7639,10 +7643,6 @@ func _toggle_auto() -> void:
 	open_line_t = 0.0
 	if skip_btn:
 		skip_btn.visible = opening or exam_active
-	if auto_btn:
-		auto_btn.text = "AUTO 开" if dlg_auto else "AUTO 关"
-		auto_btn.add_theme_color_override("font_color",
-			Color(0.45, 1.0, 0.72) if dlg_auto else Color(0.72, 0.78, 0.88))
 
 func _restart_opening() -> void:
 	opening = true
@@ -8639,12 +8639,205 @@ func _p14_refresh_stage() -> void:
 		p14_stage = 4
 	_update_p14_hud()
 
+
+# ===== 角色卡片(Hao 2026-12-24): 左上用户图标 -> 多页卡片, 图标为主 =====
+func _user_icon_tex() -> ImageTexture:
+	var img := Image.create(36, 36, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var col := Color(0.92, 0.95, 1.0)
+	for y in 36:
+		for x in 36:
+			var dx := x - 17.5
+			var head := dx * dx + (y - 12.0) * (y - 12.0) <= 36.0
+			var sh := (dx * dx) / 130.0 + pow(y - 31.0, 2.0) / 64.0 <= 1.0 and y >= 21
+			if head or sh:
+				img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+func _build_char_card(layer: CanvasLayer, ab_style: StyleBoxFlat) -> void:
+	user_btn = Button.new()
+	user_btn.icon = _user_icon_tex()
+	user_btn.expand_icon = true
+	user_btn.position = Vector2(10, 48)
+	user_btn.size = Vector2(34, 34)
+	user_btn.z_index = 120
+	var ub := StyleBoxFlat.new()
+	ub.bg_color = Color(0.03, 0.05, 0.09, 0.78)
+	ub.set_corner_radius_all(17)
+	ub.border_color = Color(0.35, 0.85, 0.90, 0.75)
+	ub.set_border_width_all(1)
+	user_btn.add_theme_stylebox_override("normal", ub)
+	user_btn.add_theme_stylebox_override("hover", ub)
+	user_btn.add_theme_stylebox_override("pressed", ub)
+	user_btn.visible = false
+	user_btn.pressed.connect(func() -> void:
+		char_panel.visible = not char_panel.visible
+		if char_panel.visible: _refresh_char_card())
+	layer.add_child(user_btn)
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.02, 0.03, 0.06, 0.94)
+	ps.set_corner_radius_all(3)
+	ps.border_color = Color(0.35, 0.85, 0.90, 0.55)
+	ps.set_border_width_all(1)
+	ps.content_margin_left = 14; ps.content_margin_right = 14
+	ps.content_margin_top = 10; ps.content_margin_bottom = 10
+	char_panel = PanelContainer.new()
+	char_panel.position = Vector2(214, 30)
+	char_panel.size = Vector2(340, 268)
+	char_panel.z_index = 135
+	char_panel.add_theme_stylebox_override("panel", ps)
+	char_box = VBoxContainer.new()
+	char_box.add_theme_constant_override("separation", 6)
+	char_panel.add_child(char_box)
+	char_panel.visible = false
+	layer.add_child(char_panel)
+
+func _char_label(text: String, size := 13, col := Color(0.90, 0.94, 1.0)) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+func _char_bar(icon: String, val: float, col: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var ic := _char_label(icon, 15, col)
+	ic.custom_minimum_size = Vector2(22, 20)
+	row.add_child(ic)
+	var bg := ColorRect.new()
+	bg.color = Color(0.10, 0.13, 0.20)
+	bg.custom_minimum_size = Vector2(200, 12)
+	var fg := ColorRect.new()
+	fg.color = col
+	fg.size = Vector2(200.0 * clampf(val, 0.0, 100.0) / 100.0, 12)
+	bg.add_child(fg)
+	row.add_child(bg)
+	row.add_child(_char_label(str(int(round(val))), 13, col))
+	return row
+
+func _refresh_char_card() -> void:
+	for c in char_box.get_children():
+		c.queue_free()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	var tabs := ["人", "装", "任", "增"]
+	for i in 4:
+		var tb := Button.new()
+		tb.text = tabs[i]
+		tb.custom_minimum_size = Vector2(40, 28)
+		tb.add_theme_font_size_override("font_size", 15)
+		var ts := StyleBoxFlat.new()
+		ts.bg_color = Color(0.05, 0.35, 0.42, 0.95) if i == char_page else Color(0.06, 0.08, 0.13, 0.9)
+		ts.set_corner_radius_all(2)
+		ts.border_color = Color(0.35, 0.85, 0.90, 0.8 if i == char_page else 0.35)
+		ts.set_border_width_all(1)
+		tb.add_theme_stylebox_override("normal", ts)
+		tb.add_theme_stylebox_override("hover", ts)
+		tb.add_theme_stylebox_override("pressed", ts)
+		var pi := i
+		tb.pressed.connect(func() -> void: char_page = pi; _refresh_char_card())
+		head.add_child(tb)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sp)
+	head.add_child(_char_label(_p14_clock_text(), 13, Color(0.65, 0.85, 0.92)))
+	var xb := Button.new()
+	xb.text = "×"
+	xb.custom_minimum_size = Vector2(30, 28)
+	xb.add_theme_font_size_override("font_size", 16)
+	xb.pressed.connect(func() -> void: char_panel.visible = false)
+	head.add_child(xb)
+	char_box.add_child(head)
+	match char_page:
+		0:
+			char_box.add_child(_char_label("Hao", 20, Color(0.95, 0.97, 1.0)))
+			char_box.add_child(_char_bar("♥", p14_hp, Color(0.95, 0.30, 0.35)))
+			char_box.add_child(_char_bar("饱", p14_hunger, Color(0.98, 0.72, 0.28)))
+			char_box.add_child(_char_bar("疲", 100.0 - p14_fatigue, Color(0.45, 0.80, 0.95)))
+			char_box.add_child(_char_bar("力", _explore_stam_cap() / 1.25, Color(0.40, 0.95, 0.65)))
+			var debt_txt := ("   欠 €%d" % may_debt) if may_debt > 0 else ""
+			char_box.add_child(_char_label("€ %d%s" % [p14_money, debt_txt], 18, Color(1.0, 0.85, 0.40)))
+		1:
+			char_box.add_child(_char_label("刀 " + GEAR_NAMES[0][p14_weapon_tier], 17))
+			char_box.add_child(_char_bar("耐", p14_weapon_dur,
+				Color(0.95, 0.35, 0.30) if p14_weapon_dur < 20 else (Color(0.98, 0.72, 0.28) if p14_weapon_dur < 50 else Color(0.40, 0.95, 0.65))))
+			char_box.add_child(_char_label("甲 " + GEAR_NAMES[1][p14_armor_tier], 17))
+			var names := {"bandage": "绷带", "painkiller": "止痛药", "raw_food": "生食材",
+				"meal": "热饭", "drink": "饮料", "snack": "零食", "knife": "短刀",
+				"tool": "工具", "token": "信物", "shells": "弹壳", "redbull": "红牛"}
+			var inv_line := ""
+			for k in names:
+				var n := int(p14_inv.get(k, 0))
+				if n > 0:
+					inv_line += "%s×%d  " % [names[k], n]
+			char_box.add_child(_char_label(inv_line if inv_line != "" else "—", 13, Color(0.75, 0.84, 0.95)))
+		2:
+			var cur := _char_label("◆ " + _p14_objective(), 13, Color(1.0, 0.80, 0.45))
+			cur.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cur.custom_minimum_size = Vector2(306, 0)
+			char_box.add_child(cur)
+			var stages := ["搜查公寓", "包扎进食联系阿May", "BAR见阿May", "准备物资", "回家休息"]
+			for i in stages.size():
+				var mark := "✓" if i < p14_stage else ("◆" if i == p14_stage else "○")
+				var col := Color(0.45, 0.85, 0.60) if i < p14_stage else (Color(1.0, 0.80, 0.45) if i == p14_stage else Color(0.55, 0.62, 0.75))
+				char_box.add_child(_char_label("%s %s" % [mark, stages[i]], 13, col))
+			var day := int(p14_clock / 1440)
+			var jobs := ""
+			for shop in JOB_DEFS:
+				for job in JOB_DEFS[shop]:
+					if p14_jobs_done.has("%s@%d" % [String(job[0]), day]):
+						jobs += "✓%s  " % String(job[1]).split(" ")[1]
+			if jobs != "":
+				char_box.add_child(_char_label(jobs, 12, Color(0.65, 0.85, 0.92)))
+		_:
+			if p14_stam_boost > 0.0:
+				char_box.add_child(_char_label("力 体力上限 +%d" % int(p14_stam_boost), 16, Color(0.40, 0.95, 0.65)))
+			if p14_pain_until > p14_clock:
+				char_box.add_child(_char_label("✚ 止痛 %d分" % (p14_pain_until - p14_clock), 16, Color(0.65, 0.85, 0.92)))
+			if p14_bandaged:
+				char_box.add_child(_char_label("✚ 肩伤已包扎", 16, Color(0.65, 0.85, 0.92)))
+			elif hero_wounded:
+				char_box.add_child(_char_label("♥ 肩伤流血", 16, Color(0.95, 0.35, 0.30)))
+			if hero_wounded:
+				char_box.add_child(_char_label("♥ 肋骨挫伤", 16, Color(0.98, 0.72, 0.28)))
+			if p14_hunger < 30.0:
+				char_box.add_child(_char_label("饱 饿", 16, Color(0.98, 0.72, 0.28)))
+			if p14_fatigue > 70.0:
+				char_box.add_child(_char_label("疲 困", 16, Color(0.98, 0.72, 0.28)))
+			if char_box.get_child_count() <= 1:
+				char_box.add_child(_char_label("—", 16, Color(0.55, 0.62, 0.75)))
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 10)
+	for i in 4:
+		foot.add_child(_char_label("●" if i == char_page else "○", 11,
+			Color(0.35, 0.85, 0.90) if i == char_page else Color(0.40, 0.48, 0.62)))
+	char_box.add_child(foot)
+
+func _run_chartest() -> void:
+	var fails := 0
+	if user_btn == null or char_panel == null: fails += 1; print("FAIL char-ui-missing")
+	story_dead = true
+	_update_p14_hud()
+	if not user_btn.visible: fails += 1; print("FAIL user-btn-hidden")
+	if status_label.visible or objective_label.visible: fails += 1; print("FAIL hud-text-visible")
+	for i in 4:
+		char_page = i
+		char_panel.visible = true
+		_refresh_char_card()
+		if char_box.get_child_count() < 3: fails += 1; print("FAIL char-page-", i)
+	print("CHARTEST ", "PASS" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
 func _update_p14_hud() -> void:
 	if not status_label:
 		return
 	var show := story_dead and not pano and not battle_active
-	status_label.visible = show
-	objective_label.visible = show
+	status_label.visible = false  # 状态/目标收进角色卡片, 左上不挡画面
+	objective_label.visible = false
+	if user_btn: user_btn.visible = show
+	if char_panel and not show: char_panel.visible = false
 	bag_btn.visible = show
 	_refresh_load_btn()
 	if not show:
@@ -10430,7 +10623,6 @@ func _start_group_battle(sc: String, w := "", boss := false,
 	if dlg_panel: dlg_panel.visible = false
 	if bag_panel: bag_panel.visible = false
 	if shop_panel: shop_panel.visible = false
-	if auto_btn: auto_btn.visible = false
 	if skip_btn: skip_btn.visible = false
 	if bag_btn: bag_btn.visible = false
 	if load_btn: load_btn.visible = false
@@ -10568,7 +10760,6 @@ func _leave_battle() -> void:
 		(pc as Node3D).visible = true
 	if caption_label: caption_label.visible = true
 	if zone_label: zone_label.visible = true
-	if auto_btn: auto_btn.visible = true
 	if battle_test_mode and not battle_test_saved.is_empty():
 		p14_hp = float(battle_test_saved["hp"])
 		p14_money = int(battle_test_saved["money"])
@@ -11138,7 +11329,6 @@ func _run_battledemo(delta: float) -> void:
 		if dlg_panel: dlg_panel.visible = false
 		if dlg_hint: dlg_hint.visible = false
 		if skip_btn: skip_btn.visible = false
-		if auto_btn: auto_btn.visible = false
 		_update_p14_hud()
 		hero_dir = 1
 		_apply_level_visibility()
@@ -12069,38 +12259,31 @@ func _run_cardtest() -> void:
 	gb._interrupt(gb.player(), 0.5, "light")
 	gb.player()["queue"].clear()
 	if gb.units[1]["hp"] != ehp: fails += 1; print("FAIL interrupt-no-free-dmg")
-	# ---- V1.1: 体力=攻击力/回气/距离三档/克制环/环境卡/探索上限 ----
+	# ---- V1.1: 体力=攻击力/回气/克制环只看牌/环境卡/探索上限(距离系统已取消) ----
 	_start_group_battle("1v1", "clear", true)
 	var pl: Dictionary = gb.player(); var en: Dictionary = gb.units[1]
 	pl["stam"] = 60.0; pl["maxstam"] = 100.0
 	if absf(gb.atk_mult(pl) - 0.6) > 0.001: fails += 1; print("FAIL atk-mult")
-	# 距离三档: 剑近>中>远, 锤中>近, 脉冲远>近, 电弧中最佳
-	gb.dist_band = 0; var sw_near: float = gb.band_mult(pl, "quick")
-	gb.dist_band = 1; var sw_mid: float = gb.band_mult(pl, "quick")
-	gb.dist_band = 2; var sw_far: float = gb.band_mult(pl, "quick")
-	if not (sw_near > sw_mid and sw_mid > sw_far): fails += 1; print("FAIL band-sword")
-	gb.dist_band = 0; var hm_near: float = gb.band_mult(pl, "heavy")
-	gb.dist_band = 1; var hm_mid: float = gb.band_mult(pl, "heavy")
-	if not (hm_mid > hm_near): fails += 1; print("FAIL band-hammer")
-	en["weapon"] = "pulsegun"
-	gb.dist_band = 0; var pu_near: float = gb.band_mult(en, "quick")
-	gb.dist_band = 2; var pu_far: float = gb.band_mult(en, "quick")
-	if not (pu_far > pu_near * 2.0): fails += 1; print("FAIL band-pulse")
-	en["weapon"] = "arcspear"
-	gb.dist_band = 1; var arc_mid: float = gb.band_mult(en, "quick")
-	gb.dist_band = 2; var arc_far: float = gb.band_mult(en, "quick")
-	if not (arc_mid > arc_far): fails += 1; print("FAIL band-arc")
+	# 无距离系统: 脉冲/电弧改牌面特性(脉冲命中额外回气/电弧命中麻痹硬直)
+	en["weapon"] = "pulsegun"; en["x"] = 0.7; pl["x"] = -0.7; pl["facing"] = 1
+	en["act"] = "quick"; en["target"] = pl["id"]; en["state"] = "act"; en["stam"] = 50.0; en["maxstam"] = 100.0
+	pl["state"] = "stance"; pl["act"] = ""; pl["dodge_until"] = -1.0; pl["hp"] = 500.0; pl["maxhp"] = 500.0
+	gb._strike(en)
+	if absf(float(en["stam"]) - 62.0) > 0.01: fails += 1; print("FAIL pulse-trait-regen ", en["stam"])
+	en["weapon"] = "arcspear"; en["x"] = 0.7; pl["x"] = -0.7
+	pl["state"] = "act"; pl["act"] = "heavy"; pl["immune_until"] = -1.0; pl["hp"] = 500.0
+	en["act"] = "quick"; en["target"] = pl["id"]; en["state"] = "act"; en["stam"] = 90.0
+	gb._strike(en)
+	if String(pl["state"]) != "hit": fails += 1; print("FAIL arc-trait-stun ", pl["state"])
 	en["weapon"] = "tanto"
-	# 击中回气+剑进一档+体力倍率伤害
+	# 击中回气+体力倍率伤害(无距离倍率)
 	gb.debug_set_env("")
-	gb.dist_band = 1
 	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1; en["facing"] = -1
 	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
 	en["state"] = "stance"; en["act"] = ""; en["dodge_until"] = -1.0; en["hp"] = 500.0; en["maxhp"] = 500.0
 	var stam0: float = pl["stam"]
 	gb._strike(pl)
 	if absf(float(pl["stam"]) - (stam0 + 6.0)) > 0.01: fails += 1; print("FAIL hit-regen ", pl["stam"])
-	if gb.dist_band != 0: fails += 1; print("FAIL sword-advance")
 	var dmg60 := 500.0 - float(en["hp"])
 	if dmg60 <= 0.0 or dmg60 > 13.0: fails += 1; print("FAIL stam-dmg ", dmg60)
 	# 剑克人形: 躲剑蹭伤+闪避回气; 锤躲开零伤
@@ -12122,7 +12305,7 @@ func _run_cardtest() -> void:
 	pl["act"] = "heavy"; pl["stam"] = 100.0
 	gb._strike(pl)
 	if String(en["state"]) != "guardbreak": fails += 1; print("FAIL hammer-breaks-shield ", en["state"])
-	# 环境卡: 雨夜盾+2凑对子/人形翻倍; 霓虹对子失效可换3; 旧伤锤翻倍; 积水远强近弱
+	# 环境卡: 雨夜盾+2凑对子/人形翻倍; 霓虹对子失效可换3; 旧伤锤翻倍; 积水攻强盾耗气; 失衡剑回气
 	gb.debug_set_env("rain")
 	var ht_rain: Dictionary = gb.hand_type([{"act": "defend", "num": 5}, {"act": "quick", "num": 7}])
 	if not String(ht_rain["name"]).begins_with("对子"): fails += 1; print("FAIL env-rain-pair ", ht_rain["name"])
@@ -12134,10 +12317,20 @@ func _run_cardtest() -> void:
 	gb.debug_set_env("wound")
 	if gb.act_cost(pl, "heavy") < 33.0: fails += 1; print("FAIL env-wound-hammer")
 	gb.debug_set_env("puddle")
-	gb.dist_band = 2; var pd_far: float = gb.band_mult(pl, "quick")
+	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1; pl["stam"] = 100.0; pl["maxstam"] = 100.0
+	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"; pl["cur_entry"] = {"ht_kind": "none"}
+	en["state"] = "stance"; en["act"] = ""; en["dodge_until"] = -1.0; en["hp"] = 500.0; en["maxhp"] = 500.0
+	gb._strike(pl)
+	var pd_dmg := 500.0 - float(en["hp"])
 	gb.debug_set_env("")
-	var pd_far0: float = gb.band_mult(pl, "quick")
-	if not (pd_far > pd_far0): fails += 1; print("FAIL env-puddle")
+	en["hp"] = 500.0; en["state"] = "stance"; pl["x"] = -0.7; en["x"] = 0.7; pl["stam"] = 100.0; pl["state"] = "act"
+	gb._strike(pl)
+	var pd_dmg0 := 500.0 - float(en["hp"])
+	if not (pd_dmg > pd_dmg0 * 1.2): fails += 1; print("FAIL env-puddle ", pd_dmg, " vs ", pd_dmg0)
+	gb.debug_set_env("imbalance")
+	en["hp"] = 500.0; en["state"] = "stance"; pl["x"] = -0.7; en["x"] = 0.7; pl["stam"] = 50.0; pl["state"] = "act"
+	gb._strike(pl)
+	if absf(float(pl["stam"]) - 62.0) > 0.01: fails += 1; print("FAIL env-imbalance-regen ", pl["stam"])
 	gb.debug_set_env("")
 	# 探索上限: 睡饱100/疲倦低上限/红牛抬上限
 	p14_fatigue = 8.0; p14_stam_boost = 0.0
@@ -12158,37 +12351,30 @@ func _run_cardtest() -> void:
 	_start_group_battle("1v1", "clear", true)
 	pl = gb.player(); en = gb.units[1]
 	gb.debug_set_hand([["quick", 7], ["heavy", 8], ["defend", 9], ["dodge", 4], ["quick", 2]])
-	gb.dist_band = 2
 	gb.toggle_card(0); gb.toggle_card(1); gb.toggle_card(2)  # 7-8-9 顺子
 	gb.execute_window()
-	if not gb.chain_active or gb.chain_band != 2: fails += 1; print("FAIL straight-chain-lock")
+	if not gb.chain_active: fails += 1; print("FAIL straight-chain-lock")
 	en["state"] = "idle"; en["queue"] = [{"act": "quick", "target": 0}]
 	gb._tick_unit(en, 0.05)
 	if String(en["state"]) == "act" or en["queue"].size() != 1:
 		fails += 1; print("FAIL straight-no-insert ", en["state"])
-	gb.dist_band = 0; gb._chain_check()
-	if gb.dist_band != 2: fails += 1; print("FAIL straight-band-held")
 	pl["queue"].clear(); pl["state"] = "idle"; gb._chain_check()
 	if gb.chain_active: fails += 1; print("FAIL straight-chain-end")
-	# 同类三剑: 格挡也每剑进一档
+	# 同类三剑: 每剑伤害递增+20%(queue dmg_mult 1.0/1.2/1.4)
 	_start_group_battle("1v1", "clear", true)
 	pl = gb.player(); en = gb.units[1]
-	gb.dist_band = 2
-	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
-	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
-	pl["cur_entry"] = {"ht_kind": "same", "ht_seq": 0}
-	en["state"] = "act"; en["act"] = "defend"; en["defend_start"] = gb.time; en["act_dur"] = 0.82
-	en["dodge_until"] = -1.0; en["hp"] = 500.0; en["maxhp"] = 500.0
-	gb._strike(pl)  # 被招架? 防御挡剑=招架, 不进档路径在precise前返回
-	# 招架不算剑进档; 改敌人非防御命中进档已验, 同类格挡进档用重盾场景:
-	gb.dist_band = 2
-	en["state"] = "stance"; en["act"] = ""
-	pl["act"] = "quick"; pl["state"] = "act"; pl["target"] = en["id"]
-	gb._strike(pl)
-	if gb.dist_band != 1: fails += 1; print("FAIL same-sword-advance ", gb.dist_band)
+	gb.debug_set_hand([["quick", 3], ["quick", 6], ["quick", 9], ["defend", 4], ["dodge", 5]])
+	gb.toggle_card(0); gb.toggle_card(1); gb.toggle_card(2)
+	gb.execute_window()
+	var sq: Array = pl["queue"]
+	if sq.size() != 3 or absf(float(sq[0]["dmg_mult"]) - 1.0) > 0.01 \
+			or absf(float(sq[1]["dmg_mult"]) - 1.2) > 0.01 \
+			or absf(float(sq[2]["dmg_mult"]) - 1.4) > 0.01:
+		fails += 1; print("FAIL same-sword-ramp ", sq)
 	# 同类三锤破防加深(seq2: 1.15+1.2=2.35)
 	en["state"] = "act"; en["act"] = "defend"; en["defend_start"] = gb.time; en["act_dur"] = 0.82
-	pl["act"] = "heavy"; pl["cur_entry"] = {"ht_kind": "same", "ht_seq": 2}; pl["stam"] = 100.0
+	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1; en["dodge_until"] = -1.0; en["hp"] = 500.0; en["down"] = false
+	pl["act"] = "heavy"; pl["target"] = en["id"]; pl["state"] = "act"; pl["cur_entry"] = {"ht_kind": "same", "ht_seq": 2}; pl["stam"] = 100.0
 	gb._strike(pl)
 	if String(en["state"]) != "guardbreak" or float(en["act_dur"]) < 2.3:
 		fails += 1; print("FAIL same-hammer-break ", en["state"], " ", en["act_dur"])
@@ -12220,8 +12406,7 @@ func _run_cardtest() -> void:
 	# 三条满体力倍率: 体力20仍按100%结算
 	_start_group_battle("1v1", "clear", true)
 	pl = gb.player(); en = gb.units[1]
-	gb.dist_band = 1
-	pl["stam"] = 20.0; pl["maxstam"] = 100.0
+	pl["stam"] = 20.0; pl["maxstam"] = 100.0; pl["weapon_dur"] = 100.0
 	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
 	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
 	pl["cur_entry"] = {"ht_kind": "triple", "ht_seq": 0}
@@ -12237,7 +12422,6 @@ func _run_cardtest() -> void:
 	pl["stam"] = 0.0; pl["hp"] = 100.0; pl["maxhp"] = 100.0
 	en["stam"] = 90.0; en["hp"] = 500.0; en["maxhp"] = 500.0
 	pl["x"] = -0.85; en["x"] = 0.85; pl["facing"] = 1; en["facing"] = -1
-	gb.dist_band = 1
 	gb.selected.clear()  # 0体力0选牌直接交锋
 	var ea0: int = int(gb.stats.get("enemy_actions", 0))
 	var guards0: int = int(gb.stats.get("guards", 0)) + int(gb.stats.get("parries", 0))
@@ -12308,8 +12492,8 @@ func _run_cardtest() -> void:
 		fails += 1; print("FAIL hard-enemy-stats hp=", en["hp"], " prof=", en["prof"])
 	if String(pl["weapon"]) != "cheapblade":
 		fails += 1; print("FAIL start-cheapblade ", pl["weapon"])
-	# 开局弱装一刀 vs 换装后一刀(同体力同距离)
-	gb.debug_set_env(""); gb.dist_band = 0
+	# 开局弱装一刀 vs 换装后一刀(同体力)
+	gb.debug_set_env("")
 	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
 	pl["stam"] = 100.0; pl["maxstam"] = 100.0
 	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
@@ -12321,7 +12505,7 @@ func _run_cardtest() -> void:
 	p14_weapon_tier = 2; p14_armor_tier = 2
 	_start_group_battle("1v1", "clear", true)
 	pl = gb.player(); en = gb.units[1]
-	gb.debug_set_env(""); gb.dist_band = 0
+	gb.debug_set_env("")
 	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
 	pl["stam"] = 100.0; pl["maxstam"] = 100.0
 	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
@@ -12337,7 +12521,6 @@ func _run_cardtest() -> void:
 	pl["x"] = -0.6; en["x"] = 0.6  # 敌人重攻射程内
 	en["act"] = "heavy"; en["target"] = pl["id"]; en["state"] = "act"; en["facing"] = -1
 	en["stam"] = 100.0; en["maxstam"] = 115.0; en["cur_entry"] = {"ht_kind": "none"}
-	gb.dist_band = 1
 	gb._strike(en)
 	var taken_armored := 100.0 - float(pl["hp"])
 	pl["armor_mult"] = 1.0; pl["hp"] = 100.0; pl["state"] = "stance"; pl["down"] = false; pl["act"] = ""; pl["dodge_until"] = -1.0; pl["immune_until"] = -1.0; en["stam"] = 100.0; pl["x"] = -0.6; en["x"] = 0.6  # 击退后复位
@@ -12348,6 +12531,7 @@ func _run_cardtest() -> void:
 	# 打工闭环: 挣钱/耗时间/每日一次; 买太刀换档
 	p14_weapon_tier = 0; p14_armor_tier = 0
 	p14_clock = 1440 * 3 + 600  # 上午, 避免打工跨天误判每日一次
+	p14_jobs_done.clear()
 	var money0 := p14_money; var clock0 := p14_clock
 	cur_shop = "-13.6"
 	_do_job(JOB_DEFS["-13.6"][0])
@@ -12365,7 +12549,7 @@ func _run_cardtest() -> void:
 	p14_weapon_dur = 100.0
 	_start_group_battle("1v1", "clear", true)
 	pl = gb.player(); en = gb.units[1]
-	gb.debug_set_env(""); gb.dist_band = 0
+	gb.debug_set_env("")
 	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1
 	pl["stam"] = 100.0; pl["maxstam"] = 100.0
 	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"
@@ -12406,13 +12590,13 @@ func _run_cardtest() -> void:
 	p14_weapon_tier = 0; p14_armor_tier = 0; p14_weapon_dur = 100.0
 	print("CARDTEST ", "PASS" if fails == 0 else "FAIL %d" % fails,
 		" deck/hand/no-intent/4types/swap/discard/reshuffle/stam/interrupt/example",
-		" +V1.1 atk-mult/regen/bands/counter-ring/env-cards/explore-cap/preview",
+		" +V1.1 atk-mult/regen/no-bands/counter-ring/env-cards/explore-cap/preview",
 		" +hands pair/straight-chain/same/triple +log/empty-clash/flow")
 	get_tree().quit()
 
 func _run_carddemo(delta: float) -> void:
 	# 生死牌局V1.1演示: 对子/顺子真衔接/同类三剑/三条 各打一遍, 截帧拼视频;
-	# 决策图含攻击倍率+距离档+环境卡+cel牌面(标杆V2)
+	# 决策图含攻击倍率+环境卡+cel牌面(标杆V2, 无距离档)
 	if carddemo_stage == 0:
 		story_dead = true; p14_stage = 5; p14_hp = 100.0
 		DirAccess.make_dir_recursive_absolute("res://capture")
@@ -12438,7 +12622,6 @@ func _run_carddemo(delta: float) -> void:
 		group_battle.window_open = true
 		group_battle.exec_t = 0.0
 		group_battle.chain_active = false
-		group_battle.dist_band = 1
 		for u in group_battle.units:
 			u["hp"] = 900.0; u["maxhp"] = 900.0
 			u["stam"] = float(cfg["stam"]) if u["is_player"] else 90.0
@@ -12540,7 +12723,6 @@ func _run_flowdemo(delta: float) -> void:
 		group_battle.window_open = true
 		group_battle.exec_t = 0.0
 		group_battle.chain_active = false
-		group_battle.dist_band = 1
 		for u in group_battle.units:
 			u["hp"] = 900.0; u["maxhp"] = 900.0; u["maxstam"] = 100.0
 			u["queue"] = []; u["state"] = "idle"; u["act"] = ""; u["down"] = false
@@ -12603,7 +12785,6 @@ func _run_geardemo(delta: float) -> void:
 		p14_hp = 100.0
 		_start_group_battle("1v1", "rain", true)
 		group_battle.set_weather("rain", false, 0.50)
-		group_battle.dist_band = 1
 		group_battle.player()["stam"] = 90.0; group_battle.player()["maxstam"] = 100.0
 		group_battle.units[1]["stam"] = 90.0
 		group_battle.units[1]["queue"] = [{"act": "quick", "target": 0},
@@ -12915,7 +13096,7 @@ func _run_p21ddemo(delta: float) -> void:
 		group_battle.units[0]["x"] = -2.8  # 远距开局
 		group_battle.units[1]["x"] = 1.8
 		group_battle.units[1]["queue"] = []
-		group_battle.log_line = "决策 · %s · 四指令排入4时间槽" % group_battle.dist_label(group_battle.units[0], group_battle.units[1])
+		group_battle.log_line = "决策 · 排牌或直接交锋"
 		group_battle._refresh_ui()
 		p21ddemo_stage = 1
 		p21ddemo_t = 0.0
