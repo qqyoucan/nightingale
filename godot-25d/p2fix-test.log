@@ -1,0 +1,26 @@
+=== p2fixtest ===
+P2FIX 01-zero-stamina PASS queue=1 stam=20 log=体力不足：「斩击」需11，预估已排11/剩余20——撤牌或调息
+P2FIX 02-reserve-slots PASS full=0 reserved=3 after=2 stam=96
+P2FIX 03-stun-no-override PASS reserve=3
+P2FIX 04-down-vs-dead PASS temp_win_blocked=true dead_win=true player_temp_result=''
+P2FIX 05-end-no-damage PASS result=win player_hp=80
+P2FIX 06-low-hp-entry PASS entry_hp=12 maxhp=100
+P2FIX 07a-escape-wounded PASS hp=7 money=100 clock=1010
+P2FIX 07b-escape-consistency PASS boss_blocked=true exec_blocked=true formal_left=true dev=true
+P2FIX 08-lose-settlement PASS hp=12 money=80 clock=2025
+P2FIX 09-clock-after-done PASS clock=1060 hunger=40 fatigue=57 hp=44
+P2FIX 10-save-load PASS hp=12 money=80 clock=2025 done=true
+P2FIXTEST PASS 10/10
+=== grouptest ===
+BATTLE-DOTS hidden=true
+BATTLE-DOTS restored=2
+GROUP 1v1 { "result": "win", "t": 18.0500000000001, "dmg": 95.0, "units": 2, "guard": true, "player_hp": 45.36 }
+GROUP 1v2 { "result": "lose", "t": 13.2500000000001, "dmg": 30.0, "units": 3, "guard": true, "player_hp": 0.0 }
+GROUP 1v3 { "result": "lose", "t": 15.7000000000001, "dmg": 45.0, "units": 4, "guard": true, "player_hp": 0.0 } stats={ "hits": 19, "parries": 0, "rolls": 4, "downs": 3, "getups": 2, "contacts": 3, "guards": 3, "breaks": 0, "slips": 2, "gusts": 1, "lightning": 1, "cards": 8, "sparks": 470 }
+SIMPLIFY approach_t=0.85 saw=true dist=1.27668919711209
+WEATHER clear_move=1.0 rain_move=0.84 puddle_move=0.6552 sight=1.0->0.9 parry=0.58
+GROUPTEST PASS 1v1-1v2-1v3-pixel4actions-7cards-4slots-approach-escape-weather
+=== clicktest ===
+CLICKTEST PASS click-move + two-stage dots + proximity/zoom/clue
+=== openingtest ===
+OPENINGTEST PASS single(eat12->terrace7->smoke8->hug9->shooting->drag->death8, no deleted phases)

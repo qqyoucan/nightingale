@@ -10,7 +10,11 @@ import math, os
 from PIL import Image, ImageDraw
 from gen_battle import limb, HERO, OUT
 
-SKIN=(222,178,148); SKIN_D=(186,140,108); HAIR=(22,20,26)
+# 肤色三阶(Hao 2026-12-24: 室内高光收住/脸手明暗层次, 不整体调亮度):
+# 受光面 SKIN_H / 中间 SKIN / 背光 SKIN_D / 深阴影 SKIN_S
+SKIN=(204,158,124); SKIN_D=(166,122,92); SKIN_H=(226,184,150); SKIN_S=(136,98,72)
+HERO_SKIN=(188,146,116); HERO_SKIN_H=(210,170,138); HERO_SKIN_D=(144,106,80)
+HAIR=(22,20,26)
 TOP=(38,110,104); TOP_D=(26,78,74); SKIRT=(52,44,58)
 COAT=(35,42,54); COAT_D=(22,27,36); COAT_L=(52,63,80)
 PANTS=(24,28,36); SCARF=(46,111,216); SCARF_D=(30,74,150)
@@ -19,7 +23,16 @@ BLOOD=(168,26,30)
 def hero_head(d, hx, hy, flip=False):
     s = -1 if flip else 1
     d.polygon([(hx-8*s,hy-11),(hx+7*s,hy-12),(hx+10*s,hy-2),(hx+8*s,hy+8),
-               (hx+2*s,hy+13),(hx-5*s,hy+11),(hx-9*s,hy+2)], fill=(201,161,134))
+               (hx+2*s,hy+13),(hx-5*s,hy+11),(hx-9*s,hy+2)], fill=HERO_SKIN)
+    # 背光侧(后脑/耳后)阴影 + 下颌阴影, 受光侧额头颧骨小高光
+    d.polygon([(hx-8*s,hy-9),(hx-3*s,hy-8),(hx-3*s,hy+6),(hx-5*s,hy+11),
+               (hx-9*s,hy+2)], fill=HERO_SKIN_D)
+    d.polygon([(hx-3*s,hy+7),(hx+6*s,hy+6),(hx+2*s,hy+13),(hx-5*s,hy+11)],
+              fill=HERO_SKIN_D)
+    d.polygon([(hx+2*s,hy-9),(hx+7*s,hy-10),(hx+9*s,hy-3),(hx+5*s,hy-1),
+               (hx+2*s,hy-4)], fill=HERO_SKIN_H)
+    d.line([(hx+8*s,hy+1),(hx+6*s,hy+5)], fill=HERO_SKIN_D, width=2)  # 鼻侧影
+    d.line([(hx+3*s,hy-3),(hx+7*s,hy-3)], fill=(70,52,40), width=2)  # 眉
     d.polygon([(hx-9*s,hy-12),(hx+7*s,hy-13),(hx+10*s,hy-6),(hx+4*s,hy-8),
                (hx-2*s,hy-5),(hx-7*s,hy-8),(hx-9*s,hy-2),(hx-10*s,hy+8),
                (hx-6*s,hy+6),(hx-7*s,hy-4)], fill=HAIR)
@@ -33,6 +46,16 @@ def woman_head(d, hx, hy, flip=False, loll=0):
                (hx-12*s,hy-2)], fill=HAIR)
     d.polygon([(hx-6*s,hy-10),(hx+7*s,hy-11),(hx+10*s,hy-2),(hx+8*s,hy+8),
                (hx+2*s,hy+13),(hx-4*s,hy+11),(hx-7*s,hy+2)], fill=SKIN)
+    # 背光侧阴影+下颌阴影, 受光侧额头颧骨高光(与hero同口径)
+    d.polygon([(hx-6*s,hy-8),(hx-2*s,hy-7),(hx-2*s,hy+6),(hx-4*s,hy+11),
+               (hx-7*s,hy+2)], fill=SKIN_D)
+    d.polygon([(hx-2*s,hy+7),(hx+6*s,hy+6),(hx+2*s,hy+13),(hx-4*s,hy+11)],
+              fill=SKIN_D)
+    d.polygon([(hx+2*s,hy-8),(hx+7*s,hy-9),(hx+9*s,hy-3),(hx+5*s,hy-1),
+               (hx+2*s,hy-3)], fill=SKIN_H)
+    d.line([(hx+8*s,hy+1),(hx+6*s,hy+5)], fill=SKIN_D, width=2)  # 鼻侧影
+    d.line([(hx+3*s,hy-3),(hx+7*s,hy-3)], fill=(70,52,40), width=2)  # 眉
+    d.line([(hx+4*s,hy+8),(hx+7*s,hy+8)], fill=(150,84,80), width=2)  # 唇
     d.polygon([(hx-7*s,hy-11),(hx+7*s,hy-12),(hx+9*s,hy-6),(hx+2*s,hy-8),
                (hx-5*s,hy-7)], fill=HAIR)
     d.point((hx+6*s,hy), fill=(40,30,28))
@@ -71,9 +94,9 @@ def hero_drag(i):
     limb(d,(80,74+bob),(102,92+bob),6,5,COAT)
     # 手掌扣住腋下(手指包裹)
     for hx,hy in [(102,92+bob),(98,100+bob)]:
-        d.ellipse([hx-5,hy-5,hx+5,hy+5], fill=(201,161,134))
+        d.ellipse([hx-5,hy-5,hx+5,hy+5], fill=HERO_SKIN)
         for f in range(3):
-            d.line([(hx+2,hy-3+f*3),(hx+7,hy-2+f*3)], fill=(164,124,98), width=2)
+            d.line([(hx+2,hy-3+f*3),(hx+7,hy-2+f*3)], fill=HERO_SKIN_D, width=2)
     limb(d,(sh[0]+2,sh[1]-2),(head[0],head[1]+9),5,5,(164,124,98))
     hero_head(d,*head)
     scarf(d,sh,14)
@@ -128,7 +151,9 @@ def hero_eat(i):
     cyc=[(64,84),(58,66),(52,54),(60,74)][i%4]
     limb(d,(sh[0]+9,sh[1]+6),(62,80),7.5,6,COAT)
     limb(d,(62,80),cyc,6,5,COAT)
-    d.ellipse([cyc[0]-4,cyc[1]-4,cyc[0]+4,cyc[1]+4], fill=(201,161,134))
+    d.ellipse([cyc[0]-4,cyc[1]-4,cyc[0]+4,cyc[1]+4], fill=HERO_SKIN)
+    d.pieslice([cyc[0]-4,cyc[1]-4,cyc[0]+4,cyc[1]+4], 20, 160, fill=HERO_SKIN_D)
+    d.line([(cyc[0]-2,cyc[1]+1),(cyc[0]+3,cyc[1]+1)], fill=HERO_SKIN_D, width=1)
     d.line([cyc,(cyc[0]+13,cyc[1]-8)], fill=(150,110,70), width=2)
     d.line([(cyc[0],cyc[1]+2),(cyc[0]+13,cyc[1]-4)], fill=(150,110,70), width=2)
     limb(d,(sh[0]+2,sh[1]-2),(head[0],head[1]+9),5,5,(164,124,98))
@@ -139,9 +164,12 @@ def woman_eat(i):
     img=Image.new("RGBA",(92,168),(0,0,0,0)); d=ImageDraw.Draw(img)
     hip=(54,104); sh=(50,64); head=(46,46)
     limb(d,hip,(34,112),10.5,8,SKIN_D); limb(d,(34,112),(34,150),8,5,SKIN_D)
+    d.line([(38,114),(38,146)], fill=SKIN_S, width=3)  # 远腿内侧深影
     limb(d,(34,150),(22,152),5,4.5,(90,40,44))
     limb(d,(hip[0]+4,hip[1]+4),(42,118),11,8.5,SKIN)
     limb(d,(42,118),(42,150),8.5,5,SKIN)
+    d.line([(47,110),(46,148)], fill=SKIN_D, width=4)  # 近腿背光侧
+    d.line([(39,112),(39,146)], fill=SKIN_H, width=3)  # 近腿受光面
     limb(d,(42,150),(30,152),5,4.5,(110,48,52))
     d.polygon([(hip[0]-14,hip[1]-8),(hip[0]+14,hip[1]-6),(hip[0]+16,hip[1]+20),
                (hip[0]-12,hip[1]+18)], fill=SKIRT)
@@ -153,7 +181,11 @@ def woman_eat(i):
     cyc=[(28,84),(34,66),(40,54),(32,74)][i%4]
     limb(d,(sh[0]-9,sh[1]+6),(30,80),7,5.5,SKIN)
     limb(d,(30,80),cyc,5.5,4.5,SKIN)
+    d.line([(sh[0]-8,sh[1]+10),(31,83)], fill=SKIN_D, width=3)  # 上臂下侧影
+    d.line([(30,83),(cyc[0]+1,cyc[1]+3)], fill=SKIN_D, width=3)  # 前臂下侧影
     d.ellipse([cyc[0]-4,cyc[1]-4,cyc[0]+4,cyc[1]+4], fill=SKIN)
+    d.pieslice([cyc[0]-4,cyc[1]-4,cyc[0]+4,cyc[1]+4], 20, 160, fill=SKIN_D)
+    d.line([(cyc[0]-3,cyc[1]+1),(cyc[0]+2,cyc[1]+1)], fill=SKIN_S, width=1)
     d.line([cyc,(cyc[0]-13,cyc[1]-8)], fill=(150,110,70), width=2)
     d.line([(cyc[0],cyc[1]+2),(cyc[0]-13,cyc[1]-4)], fill=(150,110,70), width=2)
     woman_head(d,*head,flip=True,loll=26)
@@ -177,7 +209,7 @@ def hero_hug(i, shot=False):
     # 双手扶栏杆(向前伸)
     limb(d,(sh[0]+8,sh[1]+6),(72,72),7.5,6,COAT)
     limb(d,(72,72),(84,78),6,5,COAT)
-    d.ellipse([80,73,89,82], fill=(201,161,134))
+    d.ellipse([80,73,89,82], fill=HERO_SKIN)
     limb(d,(sh[0]+2,sh[1]-2),(head[0],head[1]+9),5,5,(164,124,98))
     hero_head(d,*head); scarf(d,sh,12)
     if shot:

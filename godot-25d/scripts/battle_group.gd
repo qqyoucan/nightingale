@@ -127,7 +127,7 @@ class Poster:
 					draw_rect(Rect2(bx, y - 1, bw * clampf(float(u["posture"]) / 100.0, 0, 1), 3), bone)
 					if not foe:
 						draw_rect(Rect2(bx, y + 4, bw, 3), Color(0.16, 0.16, 0.17))
-						draw_rect(Rect2(bx, y + 4, bw * clampf(float(u["reserve"]) / 100.0, 0, 1), 3),
+						draw_rect(Rect2(bx, y + 4, bw * clampf(float(u["reserve"]) / 4.0, 0, 1), 3),
 							Color(0.35, 0.85, 0.95))
 					y += 17.0
 			"subtitle":
@@ -411,7 +411,7 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 	return {
 		"id": id, "name": name, "side": side, "is_player": is_player,
 		"x": x, "z": zoff, "home_z": zoff, "facing": 1 if side == 0 else -1,
-		"hp": hp, "maxhp": hp, "stam": stam, "posture": 100.0, "reserve": 50.0,
+		"hp": hp, "maxhp": 100.0 if is_player else hp, "stam": stam, "posture": 100.0, "reserve": 0,  # reserve=应急反应次数(预留槽换, 不自动恢复)
 		"state": "idle", "act": "", "act_t": 0.0, "act_dur": 0.0, "struck": false,
 		"target": -1, "queue": [], "ai_t": rng.randf_range(0.1, 0.5),
 		"hit_flash": 0.0, "down": false,
@@ -438,8 +438,9 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	result = ""
 	ally_mode = "focus"
 	# 错落站位：不同深度带形成层次，间距收拢让摄影机推得近
-	units.append(_mk_unit(0, "Hao", 0, true, -1.85, 0.0, maxf(player_hp, 40.0),
-		clampf(player_stam, 40.0, 100.0), Color(2.70, 2.60, 2.45)))
+	# P2-FIX: 入战严格继承探索真实血量/体力, 不强制补到40
+	units.append(_mk_unit(0, "Hao", 0, true, -1.85, 0.0, clampf(player_hp, 0.0, 100.0),
+		clampf(player_stam, 0.0, 100.0), Color(2.70, 2.60, 2.45)))
 	if sc == "2v2":
 		sc = "1v2"  # 多对多暂停：旧入口自动降为单对多，队友不参战
 		scenario = sc
@@ -730,6 +731,9 @@ func bounds() -> Dictionary:
 func _open_window() -> void:
 	window_open = true
 	exec_t = 0.0
+	var cur := unit(player_target)
+	if cur.is_empty() or cur["down"] or cur.get("dead", false):
+		player_target = _first_enemy()  # 目标倒地/死亡后换可战敌人
 	# 敌人/队友在窗口开启时各自决策（独立队列，执行中也可再决策）
 	for u in units:
 		if not u["is_player"] and not u["down"]:
@@ -742,6 +746,9 @@ func execute_window() -> void:
 		return
 	window_open = false
 	exec_t = 0.0
+	# P2-FIX 应急资源: 每预留一时间槽=一次临时防御机会; 排满四槽=0次, 执行中不恢复
+	for u in units:
+		u["reserve"] = maxi(0, MAX_SLOTS - slots_used(u)) if not u["down"] else 0
 	log_line = "交锋——动作在同一条时间轴上展开"
 	_refresh_ui()
 
@@ -750,6 +757,31 @@ func slots_used(u: Dictionary) -> int:
 	for q in u["queue"]:
 		n += int(ACT[q["act"]].get("slots", 1))
 	return n
+
+func queue_stam_cost(u: Dictionary) -> float:
+	var c := 0.0
+	for q in u["queue"]:
+		c += float(ACT[q["act"]]["cost"])
+	return c
+
+func _set_result(r: String) -> void:
+	# P2-FIX: 胜负/撤退判定后立即停未执行指令与伤害, 只留收尾动画
+	if result != "" or r == "":
+		return
+	result = r
+	for u in units:
+		u["queue"].clear()
+		u["reserve"] = 0
+		u["struck"] = true  # 当前动作只播收尾, 不再结算命中
+		u["strike_at"] = -1.0
+		u["guard_until"] = -9.0
+		u["parry_ok_t"] = -9.0
+		u["dodge_until"] = -9.0
+	log_line = {"win": "胜利——点击任意处离开", "lose": "倒下——点击任意处离开，养好再战",
+		"escape": "撤退脱离——点击任意处离开"}[r]
+	if r in ["win", "lose"]:
+		main._bt_play_sfx("bt_victory" if r == "win" else "bt_defeat", -8.0)
+	_refresh_ui()
 
 func dist_to(u: Dictionary, tgt: Dictionary) -> float:
 	return absf(float(tgt["x"]) - float(u["x"])) if not tgt.is_empty() else 99.0
@@ -777,11 +809,8 @@ func try_escape() -> void:
 		log_line = "交锋中无法脱离——等下个决策窗口撤退"
 		_refresh_ui()
 		return
-	result = "escape"
-	player()["queue"].clear()
-	log_line = "撤退脱离——点击任意处离开"
 	main._combat_sfx("cloth", -16.0)
-	_refresh_ui()
+	_set_result("escape")
 
 func queue_player(act: String) -> void:
 	if not active or result != "":
@@ -800,6 +829,13 @@ func queue_player(act: String) -> void:
 	if act not in CARD_ACTS:
 		return
 	var need := int(ACT[act].get("slots", 1))
+	# P2-FIX 排牌预估体力: 已排消耗+本牌超过剩余体力则拒绝(调息0耗可排)
+	var proj := queue_stam_cost(p) + float(ACT[act]["cost"])
+	if proj > float(p["stam"]) + 0.001:
+		log_line = "体力不足：「%s」需%d，预估已排%d/剩余%d——撤牌或调息" % [
+			ACT[act]["name"], int(ACT[act]["cost"]), int(queue_stam_cost(p)), int(p["stam"])]
+		_refresh_ui()
+		return
 	if slots_used(p) + need > MAX_SLOTS:
 		log_line = "时间槽不足：「%s」占%d槽，剩余%d槽（可撤牌）" % [ACT[act]["name"], need, MAX_SLOTS - slots_used(p)]
 		_refresh_ui()
@@ -828,16 +864,27 @@ func undo_queue() -> void:
 	_refresh_ui()
 
 func _reaction(u: Dictionary, act: String) -> void:
-	if u["reserve"] < 25.0:
-		log_line = "行动资源不足（需25）——刚才排太满了"
+	# P2-FIX: 应急机会=预留槽次数; 硬直/破防/倒地/起身期间禁止覆盖; 扣对应体力
+	if result != "":
+		return
+	if u["down"] or u.get("dead", false) or \
+			u["state"] in ["hit", "guardbreak", "downfall", "getup", "down"]:
+		log_line = "%s 硬直中——临时指令无法覆盖" % u["name"]
 		_refresh_ui()
 		return
-	if u["state"] in ["hit", "down"]:
+	if int(u["reserve"]) < 1:
+		log_line = "无应急机会——排满四槽没有预留，留空槽才能临时防御"
+		_refresh_ui()
 		return
-	u["reserve"] -= 25.0
+	if float(u["stam"]) < float(ACT[act]["cost"]):
+		log_line = "体力不足：临时「%s」需%d，剩余%d" % [ACT[act]["name"],
+			int(ACT[act]["cost"]), int(u["stam"])]
+		_refresh_ui()
+		return
+	u["reserve"] = int(u["reserve"]) - 1
 	u["queue"].clear()
-	_begin_action(u, act, u["target"])
-	log_line = "%s 临时%s！" % [u["name"], ACT[act]["name"]]
+	if _begin_action(u, act, u["target"]):
+		log_line = "%s 临时%s！(应急剩余%d)" % [u["name"], ACT[act]["name"], int(u["reserve"])]
 	_refresh_ui()
 
 func cycle_target() -> void:
@@ -908,17 +955,34 @@ func _ai_decide(u: Dictionary) -> void:
 		q.append({"act": "slash", "target": tgt["id"]})
 	# 敌人同样受4时间槽约束
 	var used := 0
+	var proj_cost := 0.0
 	u["queue"] = []
 	for item in q:
 		var need := int(ACT[item["act"]].get("slots", 1))
 		if used + need > MAX_SLOTS:
 			continue
+		if proj_cost + float(ACT[item["act"]]["cost"]) > float(u["stam"]) + 0.001:
+			continue  # 敌人同样受体力预估约束
 		used += need
+		proj_cost += float(ACT[item["act"]]["cost"])
 		u["queue"].append(item)
+	if u["queue"].is_empty():
+		u["queue"] = [{"act": "rest", "target": tgt["id"]}]
 
 # ---------- 动作执行（共享时间轴） ----------
-func _begin_action(u: Dictionary, act: String, target_id: int) -> void:
+func _begin_action(u: Dictionary, act: String, target_id: int) -> bool:
+	if result != "":
+		return false  # 战斗已结束: 不再执行任何指令
 	var def: Dictionary = ACT[act]
+	# P2-FIX 执行前查实际剩余体力: 不足取消该动作并提示(禁止零体力重斩)
+	if float(u["stam"]) < float(def["cost"]):
+		u["state"] = "idle"
+		u["act"] = ""
+		u["act_t"] = 0.0
+		log_line = "%s 体力不足，「%s」取消（需%d/剩%d）" % [u["name"],
+			def["name"], int(def["cost"]), int(u["stam"])]
+		_refresh_ui()
+		return false
 	u["state"] = "act"
 	u["act"] = act
 	u["act_t"] = 0.0
@@ -975,6 +1039,7 @@ func _begin_action(u: Dictionary, act: String, target_id: int) -> void:
 			main._combat_sfx("heavy_whoosh", -17.0)
 		else:
 			main._combat_sfx("blade_light", -11.0)
+	return true
 
 func _contact(u: Dictionary, tgt: Dictionary) -> Vector3:
 	# 武器实际接触点：攻方刀尖行程与守方胸口之间，火花/血都从这里出
@@ -983,6 +1048,8 @@ func _contact(u: Dictionary, tgt: Dictionary) -> Vector3:
 	return Vector3(arena_x + cx, arena_y + 1.34, (u["z"] + tgt["z"]) * 0.5 + 0.22)
 
 func _strike(u: Dictionary) -> void:
+	if result != "":
+		return  # 结束判定后无额外伤害
 	var act: String = u["act"]
 	var def: Dictionary = ACT[act]
 	var tgt := unit(u["target"])
@@ -1161,22 +1228,18 @@ func _interrupt(u: Dictionary, stun: float, kind := "light") -> void:
 	u["parry_ok_t"] = -9.0
 
 func _check_end() -> void:
-	var allies_alive := false
-	var foes_alive := false
-	for u in units:
-		if not u["down"]:
-			if u["side"] == 0:
-				allies_alive = true
-			else:
-				foes_alive = true
-	if not foes_alive:
-		result = "win"
-	elif player()["down"] or not allies_alive:
-		result = "lose"
+	# P2-FIX: 暂时倒地(破势, hp>0可起身) != 死亡; 全部敌人失去战斗能力才胜利
 	if result != "":
-		log_line = "胜利——点击任意处离开" if result == "win" else "倒下——点击任意处离开，养好再战"
-		main._bt_play_sfx("bt_victory" if result == "win" else "bt_defeat", -8.0)
-	_refresh_ui()
+		return
+	var foes_able := false
+	for u in units:
+		if u["side"] == 1 and not u.get("dead", false) and float(u["hp"]) > 0.0:
+			foes_able = true
+	var p := player()
+	if not foes_able:
+		_set_result("win")
+	elif not p.is_empty() and (p.get("dead", false) or float(p["hp"]) <= 0.0):
+		_set_result("lose")
 
 func tick(delta: float) -> void:
 	if not active:
@@ -1229,12 +1292,12 @@ func tick(delta: float) -> void:
 	if react_root:
 		var p := player()
 		react_root.visible = not window_open and result == "" and not p.is_empty() \
-			and float(p["reserve"]) >= 25.0
+			and int(p["reserve"]) >= 1
 	if int(time * 10.0) != int((time - dt) * 10.0):
 		_refresh_ui()
 
 func _tick_unit(u: Dictionary, dt: float) -> void:
-	u["reserve"] = minf(100.0, u["reserve"] + dt * 9.0)
+	# P2-FIX: 应急资源执行阶段不自动恢复(只由预留槽在execute时发放)
 	u["impact_t"] = maxf(0.0, float(u.get("impact_t", 0.0)) - dt)
 	# 步态相位由实际位移驱动（支撑脚贴地）
 	var moved := Vector2(u["x"] - float(u["prev_x"]), u["z"] - float(u["prev_z"])).length()
@@ -1277,6 +1340,8 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 	if u["down"]:
 		return
 	if u["state"] == "idle":
+		if result != "":
+			return  # 收尾: 不再排指令/AI/恢复结算
 		u["balance"] = minf(100.0, float(u["balance"]) + dt * (8.0 if weather == "rain" else 12.0))
 		if float(u["balance"]) > 55.0:
 			card_shown["balance_" + str(u["id"])] = false
@@ -1330,7 +1395,7 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 		elif act == "dodge":
 			u["x"] = move_toward(u["x"], u["move_tx"], dt * 3.6 * move_speed_mult(u))
 		u["z"] = move_toward(u["z"], float(u.get("home_z", 0.0)), dt * 1.2)
-		if act == "rest":
+		if act == "rest" and result == "":
 			u["balance"] = minf(100.0, float(u["balance"]) + dt * 30.0)
 			u["stam"] = minf(100.0, u["stam"] + dt * 34.0)
 			u["posture"] = minf(100.0, u["posture"] + dt * 20.0)

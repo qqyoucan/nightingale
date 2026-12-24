@@ -191,6 +191,7 @@ var load_btn: Button  # v22 明确读档入口（右上，与背包并排）
 var battle_test_btn: Button  # 测试用战斗入口（左上常驻，Hao 直接测战斗效果）
 var battle_test_btns: Array = []
 var battle_test_mode := false
+var bt_settled := false  # P2-FIX: 本场战斗只结算一次(奖励/扣钱/血量/时钟/存档)
 var battle_test_saved := {}
 var v22demo := false
 var v23demo := false
@@ -272,6 +273,7 @@ var bt_enemy_outlines: Array = []
 # P2-1A 群战底层（新系统，覆盖三拍单挑旧原型；旧代码仅复用素材/街道敌人）
 var group_battle: Node3D
 var grouptest := false
+var p2fixtest := false
 var groupdemo := false
 var p2demo := false
 var p2demo_nofx := false
@@ -554,6 +556,7 @@ func _ready() -> void:
 	battletest = "--battletest" in args
 	battledemo = "--battledemo" in args
 	grouptest = "--grouptest" in args
+	p2fixtest = "--p2fixtest" in args
 	groupdemo = "--groupdemo" in args
 	p2demo = "--p2demo" in args or "--p2demo-nofx" in args
 	p2demo_nofx = "--p2demo-nofx" in args
@@ -1443,11 +1446,11 @@ func _build_characters() -> void:
 	_register_char_lighting(fg_walker, Color(0.34, 0.36, 0.42), 0.3)  # 前景剪影弱轮廓
 	# 映月（开场）：独立帧，默认坐沙发
 	woman = sprite(self, _frames("woman-sitface"), Vector3(woman_x, 1.00, woman_z),
-		0.012, Color(0.92, 0.80, 0.72))  # 室内暖压, 不平光过曝
+		0.012, Color(0.80, 0.68, 0.60))  # 室内暖压收高光(Hao 2026-12-24), 肤色层次靠帧内三阶
 	woman.offset = Vector2(-4, 0)
 	woman.shaded = false  # 同主角: 暖压调制+轮廓光
 	woman_blob = blob(self, Vector3(woman_x, 0.02, woman_z + 0.06), 0.85)
-	_register_char_lighting(woman, Color(0.92, 0.80, 0.72), 1.0, woman_blob)  # 映月同主角光影(室内暖压基底)
+	_register_char_lighting(woman, Color(0.80, 0.68, 0.60), 1.0, woman_blob)  # 映月同主角光影(室内暖压基底)
 	woman_outlines = _sprite_outlines(Color(1, 1, 1))  # v25 白涟漪点代白点
 	# v25 尸体橙涟漪点副本（遗体未处理时描映月轮廓）
 	for pd in p13_dots:
@@ -2131,6 +2134,17 @@ func _dot_fade(dist: float, keep := false) -> float:
 	var k := clampf((4.2 - dist) / 1.8, 0.0, 1.0)
 	return k * k * (3.0 - 2.0 * k)
 
+func _hide_interact_dots() -> void:
+	# 进战斗瞬间全藏交互提示(白点/橙点/线索提示/点击标记), 不等下一帧_set_state
+	for cd in click_dots:
+		(cd["node"] as MeshInstance3D).visible = false
+	for dd in apt_dots:
+		_outline_visible(dd, false)
+	for pd in p13_dots:
+		_outline_visible(pd, false)
+	if clue_hint_label: clue_hint_label.visible = false
+	if click_marker: click_marker.visible = false
+
 func _p13_dot_done(id: String) -> bool:
 	# v24：处理完的事不留橙点。搜查/线索查完即完成；电话打完完成；
 	# 尸体须遗体处理+血迹清理都完才消失（中间还要点它清血）。
@@ -2250,7 +2264,7 @@ func _set_state(t: float) -> void:
 		hero.modulate = Color(1.28, 1.24, 1.20)
 	if hero_level == 3:
 		hero.pixel_size *= 0.92  # 室内人物与放大后家具比例协调
-		hero.modulate *= Color(0.82, 0.72, 0.64)  # 室内暖压调制: 重光影不卡片
+		hero.modulate *= Color(0.74, 0.64, 0.56)  # 室内暖压收高光: 脸手层次靠帧内色阶, 不平亮
 	if woman:
 		woman.position = Vector3(woman_x, 0.92, woman_z)
 		woman.pixel_size = 0.012 * 0.92
@@ -2445,7 +2459,7 @@ func _set_state(t: float) -> void:
 		_outline_alpha(dd, pulse)
 		_outline_visible(dd, hero_level == 3 and not opening \
 			and act_kind == "" and not done_a and not orange_on \
-			and fade_a > 0.02)
+			and not battle_active and fade_a > 0.02)  # 战斗中不显交互点
 	for di in click_dots.size():
 		var cd: Dictionary = click_dots[di]
 		var armed := armed_dot == String(cd["id"])
@@ -2457,7 +2471,7 @@ func _set_state(t: float) -> void:
 		(cd["node"] as MeshInstance3D).scale = Vector3.ONE * \
 			(((1.05 + 0.35 * pulse2) if armed else (0.85 + 0.30 * pulse2)) \
 			* (0.55 + 0.45 * fade_c))
-		var dot_ok := true
+		var dot_ok := not battle_active  # 战斗中街道/场景白点全藏(原仅battle/office_in判了)
 		if String(cd["id"]) == "battle":
 			dot_ok = story_dead and p14_stage >= 5 and not battle_done \
 				and not battle_active
@@ -2487,14 +2501,14 @@ func _set_state(t: float) -> void:
 			0.82 + 0.18 * sin(t * 2.2)) * fade_p
 		_outline_alpha(pd, pp)
 		_outline_visible(pd, story_dead and hero_level == 3 and not done \
-			and act_kind == "" and fade_p > 0.02)
+			and act_kind == "" and not battle_active and fade_p > 0.02)
 		if story_dead and not done and cdist < nearest_clue:
 			nearest_clue = cdist
 			nearest_dir = 1 if float(pd["stand"]) > hero_x else -1
 	if clue_hint_label:
 		# 找不到线索时的弱提示：方向+距离，不占画面、不剧透内容
 		if story_dead and hero_level == 3 and not exam_active \
-				and nearest_clue < 900.0:
+				and not battle_active and nearest_clue < 900.0:
 			clue_hint_label.visible = true
 			if nearest_clue > 3.4:
 				clue_hint_label.text = "◇ 线索在%s · 约 %.0f 米" % \
@@ -2529,7 +2543,7 @@ func _set_state(t: float) -> void:
 		var mm := click_marker.material_override as StandardMaterial3D
 		mm.albedo_color.a = click_marker_t / 0.6 * 0.9
 		click_marker.scale = Vector3.ONE * (1.6 - click_marker_t)
-		click_marker.visible = click_marker_t > 0.0
+		click_marker.visible = click_marker_t > 0.0 and not battle_active
 	var indoor_target := 1.0 if hero_level in [3, 4] else 0.0
 	indoor_factor = lerpf(indoor_factor, indoor_target, 0.16)
 	_apply_indoor_transition()
@@ -2638,6 +2652,8 @@ func _process(delta: float) -> void:
 		_run_v24demo()
 	elif v25demo:
 		_run_v25demo()
+	elif p2fixtest:
+		_run_p2fixtest()
 	elif grouptest or battletest:
 		_run_grouptest()
 	elif battlevisualdemo:
@@ -4271,14 +4287,15 @@ func _pbr_mat(name: String, uv := Vector3.ONE, tint := Color.WHITE,
 	return m
 
 func _furn(parent: Node, name: String, x: float, z: float, scale_f := 2.0,
-		rot_y := 0.0, y := 0.0, desat := 0.35) -> Node3D:
+		rot_y := 0.0, y := 0.0, desat := 0.35,
+		tint := Color(0.72, 0.70, 0.68), rough_min := 0.66) -> Node3D:
 	# 家具等比放大1.18: x/z 在此放大, y 由 apt_root.scale.y=1.18 统一放大
 	var inst := _glb_instance("res://assets_p0/furniture/" + name + ".glb")
 	inst.position = Vector3(APT_X + x, y, z)
 	inst.rotation.y = rot_y
 	inst.scale = Vector3(scale_f * 1.18, scale_f, scale_f * 1.18)
 	parent.add_child(inst)
-	_tune_glb(inst, L_WORLD, desat, 0.66, Color(0.72, 0.70, 0.68))
+	_tune_glb(inst, L_WORLD, desat, rough_min, tint)
 	return inst
 
 # ================= v25 安全屋描边（Hao 定：白色涟漪点慢闪代替白点） =================
@@ -4673,11 +4690,14 @@ func _build_apartment() -> void:
 	apt_furn_refs["mirror"] = _furn(apt_root, "bathroom_mirror", 3.19, -1.68, 1.55, 0.0, 1.25)
 	omni(apt_root, Vector3(APT_X + 2.65, 2.45, -0.5), Color(0.85, 0.93, 1.0), 1.7, 5.0)
 	# ---- 03 厨房/餐桌：冰箱/洗备/灶台/吊柜/餐桌椅 ----
-	apt_furn_refs["fridge"] = _furn(apt_root, "kitchen_fridge", 3.78, -1.18, 1.95)
+	apt_furn_refs["fridge"] = _furn(apt_root, "kitchen_fridge", 3.78, -1.18, 1.95,
+		0.0, 0.0, 0.45, Color(0.54, 0.52, 0.49), 0.80)  # 冰箱高光轻收
 	apt_furn_refs["sink_k"] = _furn(apt_root, "kitchen_sink", 4.68, -0.90, 1.9)
 	apt_furn_refs["stove"] = _furn(apt_root, "kitchen_stove", 5.56, -0.90, 1.9)
-	_furn(apt_root, "kitchen_cabinet_upper", 4.68, -1.32, 1.9, 0.0, 1.72)
-	_furn(apt_root, "kitchen_cabinet_upper", 5.56, -1.32, 1.9, 0.0, 1.72)
+	_furn(apt_root, "kitchen_cabinet_upper", 4.68, -1.32, 1.9, 0.0, 1.72,
+		0.55, Color(0.42, 0.40, 0.38), 0.88)  # 吊柜偏亮收高光+降饱和, 保留暖调
+	_furn(apt_root, "kitchen_cabinet_upper", 5.56, -1.32, 1.9, 0.0, 1.72,
+		0.55, Color(0.42, 0.40, 0.38), 0.88)
 	_furn(apt_root, "kitchen_microwave", 4.80, -1.25, 1.7, 0.0, 0.94)
 	apt_furn_refs["table_dine"] = _furn(apt_root, "table", 4.95, 0.0, 1.9)
 	_furn(apt_root, "chair", 5.53, -0.62, 1.9, PI)  # v19 椅在桌后不遮传教士
@@ -5550,6 +5570,8 @@ func _find_dot(id: String) -> Dictionary:
 	return {}
 
 func _click_dot(id: String) -> void:
+	if battle_active:
+		return  # 战斗中白点不可触发
 	var cd := _find_dot(id)
 	if cd.is_empty() or int(cd["level"]) != hero_level:
 		return
@@ -5632,6 +5654,8 @@ func _dot_action(cd: Dictionary) -> void:
 			_show_marker(Vector3(float(cd["stand"]), hero_floor, -2.2))
 
 func _click_apt_dot(i: int) -> void:
+	if battle_active:
+		return  # 战斗中白点不可触发
 	if hero_level != 3 or i < 0 or i >= apt_dots.size():
 		return
 	if _apt_dot_done(i):
@@ -6642,6 +6666,8 @@ func _click_woman() -> void:
 	_show_marker(Vector3(woman_x - 0.78, 0.0, 0.9))
 
 func _click_p13_dot(id: String) -> void:
+	if battle_active:
+		return  # 战斗中橙色线索点不可触发
 	# 两段式：先走近站定转向，再点查看（黑框独白）
 	if _p13_dot_done(id):
 		if p13_armed == id: p13_armed = ""
@@ -7279,7 +7305,8 @@ func _update_p14_hud() -> void:
 		may_blob.visible = may_spr.visible
 
 func _p14_tick(delta: float) -> void:
-	if not story_dead or p14_done:
+	# P2-FIX 世界时钟独立: p14_done 只代表阶段任务完成, 不停时间/饥饿/疲劳/伤势
+	if not story_dead:
 		return
 	p14_clock_acc += delta
 	if p14_clock_acc >= 2.0:  # 2秒=1游戏分钟
@@ -8829,7 +8856,18 @@ func _bt_enemy_plan() -> Array:
 
 func _toggle_battle_test(sc: String) -> void:
 	if battle_active:
-		_leave_battle()
+		if battle_test_mode:
+			_leave_battle()  # 开发测试模式才可直接退出(不结算/恢复战前)
+			return
+		# P2-FIX 剧情战斗退出按钮走正式撤退流程, 不绕过 no_escape/交锋中限制
+		if group_battle and group_battle.result != "":
+			_leave_battle()  # 已判定胜负/撤退: 点击离开结算
+			return
+		if group_battle:
+			group_battle.try_escape()
+			if group_battle.result == "escape":
+				_leave_battle()
+			# 无法撤离/交锋中: try_escape 已给提示, 留在战斗
 		return
 	_unlock_audio()
 	battle_test_mode = true
@@ -8851,6 +8889,8 @@ func _start_group_battle(sc: String, w := "rain", boss := false,
 	# P2 入口（剧情默认1V1；单对多1V2/1V3；多对多暂停，队友不参战）
 	# P2-2: context=office 时在办公楼当前楼层原地开打, 战后回原位
 	battle_active = true
+	bt_settled = false
+	_hide_interact_dots()  # 战斗全程不显街道白点/橙点, 战后_set_state按原规则恢复
 	bt_phase = "group"
 	bt_result = ""
 	bt_context = context
@@ -8893,7 +8933,7 @@ func _start_group_battle(sc: String, w := "rain", boss := false,
 	if dlg_hint: dlg_hint.visible = false
 	if zone_label: zone_label.visible = false
 	if battle_test_btn:
-		battle_test_btn.text = "退出战斗"
+		battle_test_btn.text = "退出战斗(测试)" if battle_test_mode else "撤退"
 		battle_test_btn.visible = true
 	for sb in battle_test_btns:
 		(sb as Button).visible = false
@@ -8908,47 +8948,45 @@ func _start_group_battle(sc: String, w := "rain", boss := false,
 		bt_music.play()
 	_update_p14_hud()
 
-func _end_battle(win: bool) -> void:
+func _settle_battle(res: String) -> void:
+	# P2-FIX 统一结算(只一次): 血量真实继承/撤退带伤/战败濒死恢复/奖励扣钱/时钟/存档
+	# 濒死恢复规则(2026-12-24 定, docs/09): 战败以生命上限12%(12点)濒死醒来,
+	# 扣最多€20, 时钟推进; 不回滚战前血量, 不重复结算。胜利/撤退保留战斗结束时血量。
+	if bt_settled or battle_test_mode or res == "":
+		return
+	bt_settled = true
 	bt_phase = "end"
-	bt_result = "win" if win else "lose"
-	if battle_test_mode:
-		return  # 测试战斗不发奖励、不扣钱、不写存档
+	bt_result = res
+	var pu: Dictionary = group_battle.player() if group_battle else {}
+	var battle_hp := float(pu["hp"]) if not pu.is_empty() else p14_hp
+	if res == "lose":
+		p14_hp = 12.0  # 濒死恢复: 12%上限, 与战前血量无关
+		p14_money -= mini(p14_money, 20)
+	else:
+		p14_hp = clampf(battle_hp, 1.0, 100.0)  # 胜利/撤退: 带伤保留
 	if bt_context == "office":
-		var gid := String(bt_return.get("guard_id", ""))
-		if win:
+		if res == "win":
+			var gid := String(bt_return.get("guard_id", ""))
 			for g in office_guards:
 				if String(g["id"]) == gid and not bool(g["defeated"]):
 					g["defeated"] = true
 					p14_money += int(g.get("reward", 15))
-		else:
-			p14_money -= mini(p14_money, 20)
-			p14_hp = maxf(p14_hp, 28.0)
-		var pu2: Dictionary = group_battle.player()
-		if not pu2.is_empty() and win:
-			p14_hp = clampf(pu2["hp"], 1.0, 100.0)
-		p14_clock += 20
-		_p14_save()
-		_update_p14_hud()
-		return
-	if win and not battle_done:
-		battle_done = true
-		p14_money += 45
-		p14_inv["shells"] = int(p14_inv["shells"]) + 2
-	elif not win:
-		var lost := mini(p14_money, 20)
-		p14_money -= lost
-		p14_hp = maxf(p14_hp, 28.0)
-	var pu: Dictionary = group_battle.player()
-	if not pu.is_empty():
-		p14_hp = clampf(pu["hp"], 1.0, 100.0) if win else maxf(p14_hp, 28.0)
-	p14_clock += 25
+		p14_clock += 10 if res == "escape" else 20
+	else:
+		if res == "win" and not battle_done:
+			battle_done = true
+			p14_money += 45
+			p14_inv["shells"] = int(p14_inv["shells"]) + 2
+		p14_clock += 10 if res == "escape" else 25
 	_p14_save()
 	_update_p14_hud()
 
+func _end_battle(win: bool) -> void:
+	_settle_battle("win" if win else "lose")
+
 func _leave_battle() -> void:
-	if group_battle and group_battle.result in ["win", "lose"]:
-		_end_battle(group_battle.result == "win")
-	# result=="escape": 主动撤退脱离, 不发奖励不扣钱不算战败
+	if group_battle and group_battle.result in ["win", "lose", "escape"]:
+		_settle_battle(group_battle.result)  # 含撤退带伤结算, bt_settled 防重复
 	battle_active = false
 	bt_phase = ""
 	if group_battle: group_battle.stop()
@@ -9660,18 +9698,19 @@ func _run_rundemo(delta: float) -> void:
 # ---------- P2-1A 群战验收 ----------
 func _group_sim(sc: String, seconds: float) -> Dictionary:
 	# 无头快进：玩家自动排指令链，验证时间轴/群战不卡死
+	p14_hp = 90.0; p14_fatigue = 20.0  # 模拟隔离存档状态, 不受真机存档血量影响
 	_start_group_battle(sc)
 	var t := 0.0
 	var guard_used := false
 	while t < seconds and group_battle.result == "":
 		if group_battle.window_open:
-			group_battle.queue_player("heavy")
 			group_battle.queue_player("slash")
-			group_battle.queue_player("guard")  # 2+1+1=4时间槽
+			group_battle.queue_player("guard")
+			group_battle.queue_player("rest")  # 3槽留1应急, 调息回体力(P2-FIX可持续打法)
 			group_battle.execute_window()
 		group_battle.tick(0.05)
 		t += 0.05
-		if not guard_used and t > 3.0 and group_battle.player()["reserve"] >= 25.0:
+		if not guard_used and t > 3.0 and int(group_battle.player()["reserve"]) >= 1:
 			group_battle.queue_player("dodge")  # 执行段临时闪避（行动资源）
 			guard_used = true
 	var dmg_dealt := 0.0
@@ -9681,6 +9720,171 @@ func _group_sim(sc: String, seconds: float) -> Dictionary:
 	return {"result": group_battle.result, "t": t, "dmg": dmg_dealt,
 		"units": group_battle.units.size(), "guard": guard_used,
 		"player_hp": group_battle.player()["hp"]}
+
+
+# ---------- P2-FIX 独立回归(十项逐条, Hao 2026-12-24) ----------
+func _run_p2fixtest() -> void:
+	var fails := 0
+	var check := func(name: String, ok: bool, detail := "") -> void:
+		if ok:
+			print("P2FIX ", name, " PASS ", detail)
+		else:
+			fails += 1
+			print("P2FIX ", name, " FAIL ", detail)
+	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	_p14_setup_free()
+	p14_stage = 5; p14_done = true; p14_money = 100; p14_clock = 1000
+	p14_hunger = 50.0; p14_fatigue = 20.0; p14_bandaged = true
+	battle_done = false; battle_test_mode = false; opening = false
+	var gb = group_battle
+	# 1 零体力: 排牌预估拒绝 + 执行取消, 禁零体力重斩
+	gb.start("1v1", 80.0, 0.0, "clear")
+	gb.queue_player("heavy")
+	var q_empty: bool = gb.player()["queue"].is_empty()
+	var began: bool = gb._begin_action(gb.player(), "heavy", 1)
+	gb.player()["stam"] = 20.0
+	gb.queue_player("slash")
+	gb.queue_player("slash")  # 预估 11+11>20 应拒绝
+	check.call("01-zero-stamina", q_empty and not began
+		and gb.player()["queue"].size() == 1
+		and float(gb.player()["stam"]) == 20.0,
+		"queue=%d stam=%.0f log=%s" % [gb.player()["queue"].size(),
+			float(gb.player()["stam"]), gb.log_line])
+	gb.stop()
+	# 2 排满四槽无应急 + 预留槽换次数/扣体力/不自动恢复
+	gb.start("1v1", 80.0, 100.0, "clear")
+	gb.queue_player("heavy"); gb.queue_player("slash"); gb.queue_player("guard")
+	gb.execute_window()
+	var full_reserve := int(gb.player()["reserve"])
+	gb._reaction(gb.player(), "dodge")
+	var full_blocked: bool = int(gb.player()["reserve"]) == 0 \
+		and String(gb.player()["state"]) != "act"
+	for i in 20: gb.tick(0.05)
+	var no_regen: bool = int(gb.player()["reserve"]) == 0
+	gb.stop()
+	gb.start("1v1", 80.0, 100.0, "clear")
+	gb.queue_player("slash")
+	gb.execute_window()
+	var reserved := int(gb.player()["reserve"])
+	gb._reaction(gb.player(), "guard")
+	check.call("02-reserve-slots", full_reserve == 0 and full_blocked and no_regen
+		and reserved == 3 and int(gb.player()["reserve"]) == 2
+		and absf(float(gb.player()["stam"]) - 96.0) < 0.01,
+		"full=%d reserved=%d after=%d stam=%.0f" % [full_reserve, reserved,
+			int(gb.player()["reserve"]), float(gb.player()["stam"])])
+	gb.stop()
+	# 3 硬直中防御: hit/guardbreak/downfall/getup 均不可覆盖
+	gb.start("1v1", 80.0, 100.0, "clear")
+	gb.queue_player("slash"); gb.execute_window()
+	var stun_ok := true
+	for st in ["hit", "guardbreak", "downfall", "getup"]:
+		gb.player()["state"] = st
+		gb.player()["down"] = st == "downfall"
+		gb._reaction(gb.player(), "dodge")
+		if String(gb.player()["state"]) != st or int(gb.player()["reserve"]) != 3:
+			stun_ok = false
+	check.call("03-stun-no-override", stun_ok, "reserve=%d" % int(gb.player()["reserve"]))
+	gb.stop()
+	# 4 暂时倒地 != 死亡
+	gb.start("1v2", 80.0, 100.0, "clear")
+	gb.units[1]["down"] = true; gb.units[1]["dead"] = false
+	gb.units[1]["hp"] = 50.0; gb.units[1]["state"] = "downfall"
+	gb.units[2]["down"] = true; gb.units[2]["dead"] = true; gb.units[2]["hp"] = 0.0
+	gb._check_end()
+	var temp_not_win: bool = gb.result == ""
+	gb.units[1]["dead"] = true; gb.units[1]["hp"] = 0.0
+	gb._check_end()
+	var dead_win: bool = gb.result == "win"
+	gb.stop()
+	gb.start("1v1", 80.0, 100.0, "clear")
+	gb.player()["down"] = true; gb.player()["hp"] = 50.0
+	gb.player()["state"] = "downfall"
+	gb._check_end()
+	check.call("04-down-vs-dead", temp_not_win and dead_win and gb.result == "",
+		"temp_win_blocked=%s dead_win=%s player_temp_result='%s'" % [
+			temp_not_win, dead_win, gb.result])
+	gb.stop()
+	# 5 战斗结束后无额外伤害/指令
+	gb.start("1v1", 80.0, 100.0, "clear")
+	gb.queue_player("slash"); gb.execute_window()
+	gb.units[1]["hp"] = 10.0
+	gb.units[1]["dead"] = true; gb.units[1]["down"] = true; gb.units[1]["hp"] = 0.0
+	gb._check_end()
+	var hp_at_end := float(gb.player()["hp"])
+	var queues_clear: bool = gb.player()["queue"].is_empty() \
+		and gb.units[1]["queue"].is_empty()
+	for i in 40: gb.tick(0.05)
+	var began_after: bool = gb._begin_action(gb.units[1], "heavy", 0)
+	gb._strike(gb.units[1])
+	check.call("05-end-no-damage", gb.result == "win" and queues_clear
+		and not began_after and absf(float(gb.player()["hp"]) - hp_at_end) < 0.01,
+		"result=%s player_hp=%.0f" % [gb.result, float(gb.player()["hp"])])
+	gb.stop()
+	# 6 低血量入战严格继承 + 7 撤退带伤/正式流程
+	p14_hp = 12.0; p14_money = 100; p14_clock = 1000; battle_done = false
+	_start_group_battle("1v1", "clear")
+	var entry_hp := float(gb.player()["hp"])
+	var entry_max := float(gb.player()["maxhp"])
+	gb.player()["hp"] = 7.0  # 战斗中受的伤
+	_toggle_battle_test("1v1")  # 剧情退出钮 -> 正式撤退
+	check.call("06-low-hp-entry", absf(entry_hp - 12.0) < 0.01
+		and absf(entry_max - 100.0) < 0.01,
+		"entry_hp=%.0f maxhp=%.0f" % [entry_hp, entry_max])
+	check.call("07a-escape-wounded", not battle_active
+		and absf(p14_hp - 7.0) < 0.01 and p14_money == 100 and p14_clock == 1010,
+		"hp=%.0f money=%d clock=%d" % [p14_hp, p14_money, p14_clock])
+	# 7b no_escape 与交锋中退出钮不能绕过; 开发模式可直接退
+	p14_hp = 80.0
+	_start_group_battle("1v1", "clear", true)  # BOSS no_escape
+	_toggle_battle_test("1v1")
+	var boss_blocked: bool = battle_active and gb.result == ""
+	gb.no_escape = false
+	gb.execute_window()
+	_toggle_battle_test("1v1")
+	var exec_blocked: bool = battle_active and gb.result == ""
+	gb._open_window()
+	_toggle_battle_test("1v1")
+	var formal_left: bool = not battle_active
+	_toggle_battle_test("1v1")  # 开发测试模式进
+	var dev_in: bool = battle_active and battle_test_mode
+	gb.no_escape = true
+	_toggle_battle_test("1v1")  # 开发模式直接退
+	check.call("07b-escape-consistency", boss_blocked and exec_blocked
+		and formal_left and dev_in and not battle_active,
+		"boss_blocked=%s exec_blocked=%s formal_left=%s dev=%s" % [
+			boss_blocked, exec_blocked, formal_left, dev_in])
+	# 8 战败结算: 濒死12/扣20/时钟+25/只结算一次
+	p14_hp = 80.0; p14_money = 100; p14_clock = 2000; battle_done = false
+	_start_group_battle("1v1", "clear")
+	gb.player()["hp"] = 0.0; gb.player()["dead"] = true; gb.player()["down"] = true
+	gb._check_end()
+	_leave_battle()
+	var lose_hp := p14_hp; var lose_money := p14_money; var lose_clock := p14_clock
+	_settle_battle("lose")  # 重复结算应无变化
+	check.call("08-lose-settlement", absf(lose_hp - 12.0) < 0.01
+		and lose_money == 80 and lose_clock == 2025
+		and p14_money == 80 and p14_clock == 2025,
+		"hp=%.0f money=%d clock=%d" % [p14_hp, p14_money, p14_clock])
+	# 9 任务结束后时钟/饥饿/疲劳/伤势持续
+	p14_done = true; story_dead = true; hero_wounded = true; p14_bandaged = false
+	p14_clock = 1000; p14_clock_acc = 0.0
+	p14_hunger = 50.0; p14_fatigue = 50.0; p14_hp = 50.0
+	for i in 120: _p14_tick(1.0)
+	check.call("09-clock-after-done", p14_clock == 1060 and p14_hunger < 50.0
+		and p14_fatigue > 50.0 and p14_hp < 50.0,
+		"clock=%d hunger=%.0f fatigue=%.0f hp=%.0f" % [
+			p14_clock, p14_hunger, p14_fatigue, p14_hp])
+	# 10 存读档: 战败结算已存档, 读回一致
+	p14_hp = 12.0; p14_money = 80; p14_clock = 2025; p14_done = true
+	_p14_save()
+	p14_hp = 99.0; p14_money = 999; p14_clock = 1; p14_done = false
+	var loaded := _p14_load()
+	check.call("10-save-load", loaded and absf(p14_hp - 12.0) < 0.01
+		and p14_money == 80 and p14_clock == 2025 and p14_done,
+		"hp=%.0f money=%d clock=%d done=%s" % [p14_hp, p14_money, p14_clock, p14_done])
+	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	print("P2FIXTEST ", "PASS 10/10" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
 
 func _run_grouptest() -> void:
 	var fails := 0
@@ -9705,7 +9909,27 @@ func _run_grouptest() -> void:
 	if not group_battle.frame_name(fake).begins_with("btp-hero-sidestep-"): fails += 1; print("FAIL sidestep-frame")
 	fake["side"] = 1; fake["act"] = "slash"; fake["act_t"] = 0.58
 	if group_battle.frame_name(fake) != "btp-enemy-slash-6": fails += 1; print("FAIL enemy-frame")
+	# 战斗中街道白点/橙点全藏且不可触发(Hao 2026-12-24); 战后按原规则恢复
+	_set_state(t_now + 0.016)
+	var vis_dots := 0
+	for cd in click_dots:
+		if (cd["node"] as MeshInstance3D).visible: vis_dots += 1
+	for dd in apt_dots + p13_dots:
+		for n in dd.get("outlines", []):
+			if (n as Node3D).visible: vis_dots += 1
+	if vis_dots != 0: fails += 1; print("FAIL battle-dots-visible ", vis_dots)
+	_click_dot("stall_20.6")
+	_click_apt_dot(0)
+	if pending_dot != "" or armed_dot != "" or nav_has:
+		fails += 1; print("FAIL battle-dot-clickable ", pending_dot, "/", armed_dot)
+	print("BATTLE-DOTS hidden=", vis_dots == 0)
 	_leave_battle()
+	_set_state(t_now + 0.032)
+	var vis_after := 0
+	for cd in click_dots:
+		if (cd["node"] as MeshInstance3D).visible: vis_after += 1
+	if vis_after <= 0: fails += 1; print("FAIL dots-not-restored")
+	print("BATTLE-DOTS restored=", vis_after)
 	# 1V1：能造成伤害、时间轴推进
 	var r1 := _group_sim("1v1", 40.0)
 	print("GROUP 1v1 ", r1)

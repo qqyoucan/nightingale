@@ -804,3 +804,11 @@ hero-npc-v7.png、hero-v7-street.png。包 export/hosting-nightingale-v7/
 - 阳台亲密段、剖面小窗、完整版分支与版本开关已彻底删除（代码/资产/生成脚本/
   音效触发），开场只剩餐桌→阳台拥抱被射杀单一路线。
 - 验证 OPENINGTEST/AUDIOTEST/GROUPTEST PASS；真机未测，未托管。
+
+## 战斗白点/室内肤色/P2-FIX（2026-12-24，本地未托管）
+- 战斗全程隐藏街道白点/橙点且不可点击，战后按原规则恢复（battle-no-dots.png）。
+- 室内餐桌肤色三阶明暗+吊柜/冰箱高光收住，保留暖光（indoor-table-light.png）。
+- P2-FIX：体力预估与执行检查、预留槽应急次数、硬直禁覆盖、倒地≠死亡、
+  结束停指令伤害、血量真实继承/撤退带伤/战败濒死12点结算一次、
+  剧情撤退走正式流程、p14_done 不停世界时钟。--p2fixtest 10/10 PASS，
+  日志 p2fix-test.log；细节见 docs/09。真机帧率/触屏/听感未测；未托管。
