@@ -393,6 +393,40 @@ var clinic_night_done := false
 var clinic_reward_done := false
 var clinic_prosthetic_hook := false
 var clinictest := false
+# ---- I3 ALIMENTARI杂货(level8表层/10储藏室4.5x3.5, docs/13) ----
+const ALI_X := 420.0
+const ALI_W := 9.6
+const ALI_D := 3.95
+const ALI_S_X := 460.0
+const ALI_S_W := 4.5
+const ALI_S_D := 3.5
+var ali_root: Node3D
+var ali_s_root: Node3D
+var hero_ali_z := 0.85
+var ali_entering := false
+var ali_path: Array = []
+var ali_lights: Array = []
+var ali_emissives: Array = []
+var ali_guests: Node3D
+var ali_staff_leaf: Node3D
+var lin_spr: Sprite3D  # 林姨占位暗剪影(专属帧待Hao供包, 不冒充)
+var lin_blob: MeshInstance3D
+var lin_phase := 0.0
+var lin_routine := 0
+var lin_act_t := 0.0
+var ali_staff_door_open := false
+var ali_quest_stage := 0  # 0未触发1送货发现留饭2调查5结算
+var ali_facts := {}
+var ali_choice := ""
+var ali_lin_rel := 0
+var ali_debt := 0  # 赊账欠款(上限60)
+var ali_credit_mode := false
+var ali_stock := {"snack": 12, "drink": 10, "redbull": 6, "raw_food": 8}
+var ali_stock_day := -1
+var ali_reward_done := false
+var ali_back_hook := false  # 后巷卸货出口预留接口(锁闭不扩街)
+var alitest := false
+var alitest_done := false
 var clinictest_done := false
 var clinicdemo := false
 var clinicdemo_t := 0.0
@@ -743,6 +777,7 @@ func _ready() -> void:
 	officetest = "--officetest" in args
 	bartest = "--bartest" in args
 	clinictest = "--clinictest" in args
+	alitest = "--alitest" in args
 	clinicdemo = "--clinicdemo" in args
 	lifedemo = "--lifedemo" in args
 	bardemo = "--bardemo" in args
@@ -814,6 +849,7 @@ func _ready() -> void:
 	_build_office()
 	_build_bar()
 	_build_clinic()
+	_build_ali()
 	_build_p13()
 	_build_click_dots()
 	_load_door()
@@ -2152,7 +2188,7 @@ func _build_cameras_and_viewports() -> void:
 	zone_label.visible = not pano
 	layer.add_child(zone_label)
 	var caption := Label.new()
-	caption.text = "NIGHTINGALE · 点击移动 · 靠近物件细感叹号靠近才显，点物件互动 · 双指放大"
+	caption.text = "NIGHTINGALE · 点击移动 · 靠近物件标记才显，点物件互动 · 双指放大"
 	caption.position = Vector2(12, VIEW.y - 24)
 	caption.z_index = 100
 	caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -2641,6 +2677,61 @@ func _dot_fade(dist: float, keep := false) -> float:
 	var k := clampf((2.0 - dist) / 0.5, 0.0, 1.0)
 	return k * k * (3.0 - 2.0 * k)
 
+func _is_outdoor_level(level: int) -> bool:
+	# Hao 2026-12-24 23:59: 户外(街道/屋顶/地下通道)细圆点+扩散慢细圈;
+	# 室内保留细感叹号。普通2米内/任务事件黄色无距离规则不变。
+	return level in [0, 1, 2]
+
+const RIPPLE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled;
+uniform vec4 col : source_color = vec4(1.0);
+uniform float phase = 0.0;
+uniform float anim_t = 0.0;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0],
+		INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+float ring_line(float d, float cyc, float wmul) {
+	float r = mix(0.16, 0.94, cyc);
+	float w = mix(0.048, 0.026, cyc) * wmul;
+	return smoothstep(w, 0.0, abs(d - r)) * pow(1.0 - cyc, 1.6);
+}
+void fragment() {
+	float d = length(UV - vec2(0.5)) * 2.0;
+	float cyc = fract(anim_t * 0.26 + phase);
+	float cyc2 = fract(anim_t * 0.26 + phase + 0.5);
+	float dot_a = smoothstep(0.115, 0.082, d);
+	float ring_a = max(ring_line(d, cyc, 1.0),
+		ring_line(d, cyc2, 1.0) * 0.5);
+	float col_a = max(dot_a, ring_a * 0.92);
+	float dark_a = max(smoothstep(0.175, 0.125, d) * (1.0 - dot_a) * 0.8,
+		max(ring_line(d, cyc, 2.4), ring_line(d, cyc2, 2.4) * 0.5) * 0.32);
+	ALBEDO = mix(vec3(0.02, 0.02, 0.03), col.rgb,
+		col_a / max(col_a + dark_a, 0.001));
+	ALPHA = clamp(col_a + dark_a, 0.0, 1.0) * col.a;
+	if (ALPHA < 0.004) { discard; }
+}
+"""
+
+func _ripple_mat(phase: float) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = RIPPLE_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.render_priority = 20
+	m.set_shader_parameter("phase", phase)
+	m.set_shader_parameter("col", Color(1, 1, 1, 0.95))
+	return m
+
+func _mark_set_color(mat: Material, col: Color, anim_t := -1.0) -> void:
+	if mat is ShaderMaterial:
+		(mat as ShaderMaterial).set_shader_parameter("col", col)
+		if anim_t >= 0.0:
+			(mat as ShaderMaterial).set_shader_parameter("anim_t", anim_t)
+	elif mat is StandardMaterial3D:
+		(mat as StandardMaterial3D).albedo_color = col
+
 var _mark_tex: ImageTexture = null
 func _excl_texture() -> ImageTexture:
 	# 很细的感叹号(程序生成, 无二进制资产): 细竖杆微收尖 + 小圆点, 柔边
@@ -2676,10 +2767,10 @@ func _excl_texture() -> ImageTexture:
 	_mark_tex = ImageTexture.create_from_image(img)
 	return _mark_tex
 
-func _mark_quad(mat: Material) -> MeshInstance3D:
+func _mark_quad(mat: Material, outdoor := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.17, 0.51)  # 细长感叹号, 不挡画面
+	q.size = Vector2(0.62, 0.62) if outdoor else Vector2(0.17, 0.51)
 	q.material = mat
 	mi.mesh = q
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2742,7 +2833,7 @@ func _set_state(t: float) -> void:
 	cam_shake *= exp(-dt_state * 9.0)
 	if cam_shake < 0.004:
 		cam_shake = 0.0
-	if zone_label and hero_level in [3, 4, 5, 6, 7]:
+	if zone_label and hero_level in [3, 4, 5, 6, 7, 8, 10]:
 		zone_label.text = _zone_name()
 	if city_demo != "":
 		if city_demo_t == 0.0:  # 录像起点晴干, 不继承开局雨夜
@@ -2929,6 +3020,13 @@ func _set_state(t: float) -> void:
 	if clinic_guests and hero_level == 6:
 		clinic_guests.update_guests(dt_state, t,
 			Vector2(hero_x - CLINIC_X, hero_clinic_z), true)
+	if ali_guests and hero_level == 8:
+		ali_guests.update_guests(dt_state, t,
+			Vector2(hero_x - ALI_X, hero_ali_z), true)
+	_update_lin(dt_state)
+	if ali_staff_leaf:
+		ali_staff_leaf.rotation.y = lerpf(ali_staff_leaf.rotation.y,
+			-1.9 if ali_staff_door_open else 0.0, 0.12)
 	_update_doctor(dt_state)
 	if clinic_staff_leaf:
 		clinic_staff_leaf.rotation.y = lerpf(
@@ -2994,6 +3092,10 @@ func _set_state(t: float) -> void:
 		cam_x = clampf(hero_x, CLINIC_X + 4.1, CLINIC_X + 6.3)
 	elif hero_level == 7:
 		cam_x = clampf(hero_x, CLINIC_B_X + 4.4, CLINIC_B_X + 7.6)
+	elif hero_level == 8:
+		cam_x = clampf(hero_x, ALI_X + 3.9, ALI_X + 5.7)
+	elif hero_level == 10:
+		cam_x = ALI_S_X + 2.25
 	if far_root:  # 远景慢视差：跟随系数0.30 + z=-34 距离，约中景1/3速度
 		far_root.position.x = 16.6 + (cam_x - 15.0) * 0.30
 		var tcyc := fmod(t, 72.0)
@@ -3019,8 +3121,10 @@ func _set_state(t: float) -> void:
 		var cz := lerpf(lerpf(CAM_Z, 11.5, indoor_factor), 14.5, tf)
 		if hero_level == 5:
 			cz = 9.4
-		elif hero_level in [6, 7]:
+		elif hero_level in [6, 7, 8]:
 			cz = 9.6
+		elif hero_level == 10:
+			cz = 8.6
 		var ly := lerpf(lerpf(CAM_LOOK_Y, 1.25, indoor_factor), -0.7, tf)
 		# 战斗机位：略低、看向人物腰胸，商铺退到上沿背景
 		ch = lerpf(ch, 1.62, bc)
@@ -3089,20 +3193,25 @@ func _set_state(t: float) -> void:
 		if int(cd["level"]) == 5:
 			cdist2 = Vector2(hero_x, hero_bar_z).distance_to(
 				Vector2(float(cd["stand"]), float(cd.get("stand_z", 0.85))))
+		elif int(cd["level"]) in [8, 10]:
+			cdist2 = Vector2(hero_x, hero_ali_z).distance_to(
+				Vector2(float(cd["stand"]), float(cd.get("stand_z", 0.85))))
 		elif int(cd["level"]) in [6, 7]:
 			cdist2 = Vector2(hero_x, hero_clinic_z).distance_to(
 				Vector2(float(cd["stand"]), float(cd.get("stand_z", 0.85))))
 		var quest_c := _dot_is_quest(String(cd["id"]))
 		var fade_c := _dot_fade(cdist2, keep_c or quest_c)
-		var pulse2 := (0.85 + 0.15 * sin(t * (5.0 if armed else 2.2) \
+		var outdoor_c := _is_outdoor_level(int(cd["level"]))
+		var pulse2 := (0.95 if outdoor_c else \
+			0.85 + 0.15 * sin(t * (5.0 if armed else 2.2) \
 			+ float(di) * 0.7)) * fade_c
-		var cmat := cd["mat"] as StandardMaterial3D
-		cmat.albedo_color = Color(1.0, 0.82, 0.15, pulse2) if quest_c \
-			else Color(1, 1, 1, pulse2)
+		_mark_set_color(cd["mat"], Color(1.0, 0.82, 0.15, pulse2) \
+			if quest_c else Color(1, 1, 1, pulse2), t)
 		var cnode := cd["node"] as MeshInstance3D
 		cnode.position = Vector3((cd["pos"] as Vector3).x,
-			(cd["pos"] as Vector3).y + sin(t * 2.2 + float(di) * 0.7) * 0.035,
-			(cd["pos"] as Vector3).z + 1.6)  # 浮动; 前移免被招牌/雨棚深度吃掉
+			(cd["pos"] as Vector3).y + (0.0 if outdoor_c else \
+				sin(t * 2.2 + float(di) * 0.7) * 0.035),
+			(cd["pos"] as Vector3).z + 1.6)  # 室内浮动/户外涟漪扩散; 前移免被招牌吃掉
 		cnode.scale = Vector3.ONE * (1.25 if armed else 1.0)
 		var dot_ok := not battle_active  # 战斗中街道/场景白点全藏(原仅battle/office_in判了)
 		if String(cd["id"]) == "battle":
@@ -3178,7 +3287,7 @@ func _set_state(t: float) -> void:
 		mm.albedo_color.a = click_marker_t / 0.6 * 0.9
 		click_marker.scale = Vector3.ONE * (1.6 - click_marker_t)
 		click_marker.visible = click_marker_t > 0.0 and not battle_active
-	var indoor_target := 1.0 if hero_level in [3, 4, 5, 6, 7] else 0.0
+	var indoor_target := 1.0 if hero_level in [3, 4, 5, 6, 7, 8, 10] else 0.0
 	indoor_factor = lerpf(indoor_factor, indoor_target, 0.16)
 	_apply_indoor_transition()
 	_update_audio_mix(0.016)
@@ -3205,6 +3314,11 @@ func _process(delta: float) -> void:
 			if clinic_guests and hero_level == 6:
 				clinic_guests.populate_instant()
 			_apply_level_visibility(); _update_doctor(0.016)
+		if shot_name.begins_with("ali-") and shot_frame == 8:
+			story_dead = true; hero_ali_z = 0.95
+			if ali_guests and hero_level == 8:
+				ali_guests.populate_instant()
+			_apply_level_visibility(); _update_lin(0.016)
 		if shot_name.begins_with("mark-") and shot_frame == 8:
 			story_dead = true; p14_called = true; p14_met_may = false
 			p14_stage = 5; battle_done = false
@@ -3348,6 +3462,8 @@ func _process(delta: float) -> void:
 		_run_bartest()
 	elif clinictest:
 		_run_clinictest()
+	elif alitest:
+		_run_alitest()
 	elif clinicdemo:
 		_run_clinicdemo(delta)
 	elif npcdemo:
@@ -4463,6 +4579,8 @@ func _build_loop() -> void:
 	omni(root, Vector3(MANHOLE_X, 1.3, 1.8), Color(1.0, 0.74, 0.46), 0.9, 4.5)
 
 func _hero_z() -> float:
+	if hero_level in [8, 10]:
+		return -hero_ali_z
 	if hero_level in [6, 7]:
 		return -hero_clinic_z
 	if hero_level == 5:
@@ -4481,7 +4599,7 @@ func _hero_z() -> float:
 func _floor_y() -> float:
 	if hero_level == 4:
 		return OFF_FLOOR_Y[clampi(office_floor, 0, 3)]
-	if hero_level in [0, 3, 5, 6, 7]:
+	if hero_level in [0, 3, 5, 6, 7, 8, 10]:
 		return 0.0  # 街道/安全屋/BAR同为地面层（缺此分支曾落入地下-3.6）
 	if hero_level == 1:
 		# 脚高=所在踏步顶面，上下楼贴台阶不飘不陷
@@ -4501,6 +4619,10 @@ func _floor_y() -> float:
 	return 0.0
 
 func _zone_name() -> String:
+	if hero_level == 10:
+		return "ALIMENTARI · 储藏室"
+	if hero_level == 8:
+		return "ALIMENTARI · 杂货店"
 	if hero_level == 7:
 		return "診所 · 地下诊疗区"
 	if hero_level == 6:
@@ -4533,7 +4655,8 @@ func _apply_level_visibility() -> void:
 	var in_office := hero_level == 4
 	var in_bar := hero_level == 5
 	var in_clinic := hero_level in [6, 7]
-	var hide_street := in_apt or in_office or in_bar or in_clinic
+	var in_ali := hero_level in [8, 10]
+	var hide_street := in_apt or in_office or in_bar or in_clinic or in_ali
 	if apt_root:
 		apt_root.visible = in_apt
 	if office_root:
@@ -4544,6 +4667,10 @@ func _apply_level_visibility() -> void:
 		clinic_root.visible = hero_level == 6
 	if clinic_b_root:
 		clinic_b_root.visible = hero_level == 7
+	if ali_root:
+		ali_root.visible = hero_level == 8
+	if ali_s_root:
+		ali_s_root.visible = hero_level == 10
 	if loop_root_ref:
 		loop_root_ref.visible = not hide_street
 	if rain_ref:
@@ -4579,7 +4706,12 @@ func _apply_level_visibility() -> void:
 func _move_hero(dx: float) -> void:
 	hero_dir = int(sign(dx)) if dx != 0.0 else hero_dir
 	var nx := hero_x + dx
-	if hero_level in [6, 7]:
+	if hero_level in [8, 10]:
+		var aorigin := _ali_origin()
+		nx = clampf(nx, aorigin + 0.35, aorigin + _ali_w() - 0.35)
+		if not _ali_blocked(nx - aorigin, hero_ali_z):
+			hero_x = nx
+	elif hero_level in [6, 7]:
 		var corigin := _clinic_origin()
 		nx = clampf(nx, corigin + 0.35, corigin + _clinic_w() - 0.35)
 		if not _clinic_blocked(nx - corigin, hero_clinic_z):
@@ -5332,6 +5464,24 @@ func _apply_indoor_transition() -> void:
 		var sm3 := e[0] as StandardMaterial3D
 		sm3.emission_energy_multiplier = float(e[1]) * \
 			(1.0 if String(e[2]) == "fluor_b" else clinic_fluor_f)
+	# 杂货暖荧光: 白天收/阴雨开/夜晚暖, 冷柜冷光恒定, 储藏室暗
+	var ali_fluor_f := clampf(lerpf(1.0, 0.42, d_eff) + shop_subset * 0.5
+		+ w * 0.2, 0.0, 1.0)
+	for e in ali_lights:
+		var li4 := e[0] as Light3D
+		var kind6 := String(e[2])
+		var fac6 := ali_fluor_f
+		if kind6 == "window":
+			fac6 = lerpf(0.30, 1.9, d_eff) + w * 0.3 * (1.0 - cloud)
+		elif kind6 == "warm":
+			fac6 = bar_lamp_f
+		elif kind6 in ["cold", "store"]:
+			fac6 = 1.0
+		li4.light_energy = float(e[1]) * fac6 * f
+	for e in ali_emissives:
+		var sm4 := e[0] as StandardMaterial3D
+		sm4.emission_energy_multiplier = float(e[1]) * \
+			(1.0 if String(e[2]) in ["cold", "store"] else ali_fluor_f)
 	if safe_front_mat:
 		safe_front_mat.albedo_color.a = lerpf(1.0, 0.13, f)
 	if safe_win_mat:
@@ -5381,6 +5531,11 @@ func _near_shop_door() -> bool:
 	return false
 
 func _move_hero_z(dz: float) -> void:
+	if hero_level in [8, 10]:
+		var anz := clampf(hero_ali_z - dz, 0.30, _ali_d() - 0.35)
+		if not _ali_blocked(hero_x - _ali_origin(), anz):
+			hero_ali_z = anz
+		return
 	if hero_level in [6, 7]:
 		var cnz := clampf(hero_clinic_z - dz, 0.30, _clinic_d() - 0.35)
 		if not _clinic_blocked(hero_x - _clinic_origin(), cnz):
@@ -5406,6 +5561,12 @@ func _try_interact() -> void:
 		return
 	if hero_level == 6 and hero_x < CLINIC_X + 1.6 and hero_clinic_z < 1.3:
 		_exit_clinic()
+		return
+	if hero_level == 8 and hero_x < ALI_X + 1.6 and hero_ali_z < 1.3:
+		_exit_ali()
+		return
+	if hero_level == 0 and abs(hero_x - 12.9) < 1.2:
+		_enter_ali()
 		return
 	if hero_level == 0 and abs(hero_x + 13.6) < 1.2:
 		_enter_bar()
@@ -6663,7 +6824,9 @@ func _hide_tracers() -> void:
 		spark_fx.emitting = false
 
 # ================= 点击制：点地移动 + 白点两段式 =================
-func _dot_mat() -> StandardMaterial3D:
+func _dot_mat(outdoor := false, phase := 0.0) -> Material:
+	if outdoor:
+		return _ripple_mat(phase)
 	var m := StandardMaterial3D.new()
 	m.render_priority = 20
 	m.albedo_color = Color(1, 1, 1, 0.92)
@@ -6676,13 +6839,14 @@ func _dot_mat() -> StandardMaterial3D:
 
 func _add_dot(id: String, level: int, pos: Vector3, stand: float,
 		action: String, arg := 0.0, floor_i := -1, stand_z := -1.0) -> void:
-	var m := _dot_mat()
-	var mi := _mark_quad(m)
+	var outdoor := _is_outdoor_level(level)
+	var m := _dot_mat(outdoor, fposmod(pos.x * 0.173 + pos.y * 0.31, 1.0))
+	var mi := _mark_quad(m, outdoor)
 	mi.position = pos
 	add_child(mi)
 	click_dots.append({"id": id, "level": level, "pos": pos, "stand": stand,
 		"action": action, "arg": arg, "floor": floor_i, "node": mi, "mat": m,
-		"stand_z": stand_z})
+		"stand_z": stand_z, "outdoor": outdoor})
 
 func _dot_is_quest(id: String) -> bool:
 	# 任务/事件类黄感叹号无距离限制; 其余普通互动白标2米内
@@ -6692,6 +6856,9 @@ func _dot_is_quest(id: String) -> bool:
 		return true  # 去BAR见阿May
 	if id == "apt_door" and story_dead and p14_stage == 4:
 		return true  # 回家休息
+	if ali_quest_stage in [1, 2] and id in ["ali_staff",
+			"ali_s_ledger", "ali_s_goods"]:
+		return true  # 《多出来的一份》调查
 	if clinic_quest_stage in [1, 2] and id in ["clinic_staff",
 			"clinic_b_archive", "clinic_b_fridge", "clinic_b_bed"]:
 		return true  # 《两个名字》调查
@@ -6759,14 +6926,46 @@ func _build_click_dots() -> void:
 		CLINIC_B_X + 9.0, "clinic_b_workbench", 0.0, -1, 1.40)
 	_add_dot("clinic_b_storage", 7, Vector3(CLINIC_B_X + 11.45, 1.45, -0.85),
 		CLINIC_B_X + 10.95, "clinic_b_storage", 0.0, -1, 0.85)
+	# I3杂货白点(layout交互站位)+储藏室白点
+	_add_dot("ali_exit", 8, Vector3(ALI_X + 0.7, 1.45, -0.15),
+		ALI_X + 0.7, "ali_exit", 0.0, -1, 0.65)
+	_add_dot("ali_g01", 8, Vector3(ALI_X + 1.22, 1.5, -2.50),
+		ALI_X + 1.22, "ali_g01", 0.0, -1, 1.83)
+	_add_dot("ali_g02", 8, Vector3(ALI_X + 3.03, 1.6, -3.35),
+		ALI_X + 3.03, "ali_g02", 0.0, -1, 2.70)
+	_add_dot("ali_g03", 8, Vector3(ALI_X + 4.90, 1.6, -3.35),
+		ALI_X + 4.90, "ali_g03", 0.0, -1, 2.70)
+	_add_dot("ali_g04", 8, Vector3(ALI_X + 6.73, 1.6, -3.27),
+		ALI_X + 6.73, "ali_g04", 0.0, -1, 2.53)
+	_add_dot("ali_g05", 8, Vector3(ALI_X + 8.55, 1.4, -3.04),
+		ALI_X + 8.55, "ali_g05", 0.0, -1, 2.24)
+	_add_dot("ali_g08", 8, Vector3(ALI_X + 2.30, 1.2, -1.83),
+		ALI_X + 2.30, "ali_g08", 0.0, -1, 1.29)
+	_add_dot("ali_staff", 8, Vector3(ALI_X + 9.55, 1.45, -0.85),
+		ALI_X + 8.75, "ali_staff", 0.0, -1, 0.85)
+	_add_dot("ali_s_exit", 10, Vector3(ALI_S_X + 0.4, 1.45, -0.85),
+		ALI_S_X + 0.85, "ali_s_exit", 0.0, -1, 0.85)
+	_add_dot("ali_s_ledger", 10, Vector3(ALI_S_X + 2.2, 1.3, -3.05),
+		ALI_S_X + 2.2, "ali_s_ledger", 0.0, -1, 2.35)
+	_add_dot("ali_s_goods", 10, Vector3(ALI_S_X + 3.7, 1.4, -3.0),
+		ALI_S_X + 3.55, "ali_s_goods", 0.0, -1, 1.30)
+	_add_dot("ali_s_lock", 10, Vector3(ALI_S_X + 0.75, 1.4, -3.05),
+		ALI_S_X + 0.75, "ali_s_lock", 0.0, -1, 2.35)
+	_add_dot("ali_s_backdoor", 10, Vector3(ALI_S_X + 4.45, 1.45, -0.85),
+		ALI_S_X + 3.75, "ali_s_backdoor", 0.0, -1, 0.85)
 	# NPC互动白点池(Hao 2026-12-24): 动态跟随客人/路人/店员, 靠近显示
 	for i in 24:
 		var nm := _dot_mat()
 		var nmi := _mark_quad(nm)
 		add_child(nmi)
-		npc_dot_nodes.append({"node": nmi, "mat": nm, "info": {}})
+		var om := _ripple_mat(fposmod(float(i) * 0.37, 1.0))
+		var oquad := QuadMesh.new()
+		oquad.size = Vector2(0.62, 0.62)
+		oquad.material = om
+		npc_dot_nodes.append({"node": nmi, "mat": nm, "info": {},
+			"in_mesh": nmi.mesh, "out_mesh": oquad, "out_mat": om})
 	# 点击反馈小标记（白色小环，落点闪现后淡出）
-	var mm := _dot_mat()
+	var mm := _dot_mat() as StandardMaterial3D
 	mm.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
 	click_marker = MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -6788,6 +6987,7 @@ func _show_marker(pos: Vector3) -> void:
 func _cancel_nav() -> void:
 	bar_path.clear()
 	clinic_path.clear()
+	ali_path.clear()
 	nav_tz = -1.0
 	nav_has = false
 	hero_running = false
@@ -6800,6 +7000,18 @@ func _cancel_nav() -> void:
 
 func _nav_to(x: float, face := 0) -> void:
 	# 目标钳制到可达范围（允许跨层：点远处连续走过楼梯/天桥）
+	if hero_level in [8, 10]:
+		var aorigin2 := _ali_origin()
+		x = clampf(x, aorigin2 + 0.35, aorigin2 + _ali_w() - 0.35)
+		var atz := nav_tz if nav_tz > 0.0 else hero_ali_z
+		atz = clampf(atz, 0.30, _ali_d() - 0.35)
+		ali_path = _ali_path_to(x, atz)
+		nav_x = x
+		nav_has = true
+		nav_face = face
+		nav_block_t = 0.0
+		nav_prev_x = hero_x
+		return
 	if hero_level in [6, 7]:
 		var corigin2 := _clinic_origin()
 		x = clampf(x, corigin2 + 0.35, corigin2 + _clinic_w() - 0.35)
@@ -6860,6 +7072,14 @@ func _click_ground_clinic(x: float, lz: float) -> void:
 	_nav_to(x, 1 if x > hero_x else -1)
 	_show_marker(Vector3(nav_x, 0.0, -nav_tz))
 
+func _click_ground_ali(x: float, lz: float) -> void:
+	pending_npc = {}
+	pending_dot = ""
+	armed_dot = ""
+	nav_tz = clampf(lz, 0.30, _ali_d() - 0.35)
+	_nav_to(x, 1 if x > hero_x else -1)
+	_show_marker(Vector3(nav_x, 0.0, -nav_tz))
+
 func _click_ground_x(x: float) -> void:
 	woman_armed = false
 	pending_npc = {}
@@ -6885,13 +7105,16 @@ func _click_dot(id: String) -> void:
 	if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
 		return
 	_show_marker(Vector3(float(cd["stand"]), hero_floor,
-		-float(cd.get("stand_z", 0.85)) if hero_level in [5, 6, 7]
+		-float(cd.get("stand_z", 0.85)) if hero_level in [5, 6, 7, 8, 10]
 		else _hero_z()))
 	# 两段式：已站定在该白点前（armed）再点才进入/互动；
 	# 未到站位时点（包括连点）只走近，绝不瞬移直接进。
 	var at_stand := absf(hero_x - float(cd["stand"])) < 0.4
 	if hero_level == 5:
 		at_stand = Vector2(hero_x, hero_bar_z).distance_to(Vector2(
+			float(cd["stand"]), float(cd.get("stand_z", 0.85)))) < 0.45
+	elif hero_level in [8, 10]:
+		at_stand = Vector2(hero_x, hero_ali_z).distance_to(Vector2(
 			float(cd["stand"]), float(cd.get("stand_z", 0.85)))) < 0.45
 	elif hero_level in [6, 7]:
 		at_stand = Vector2(hero_x, hero_clinic_z).distance_to(Vector2(
@@ -6908,7 +7131,7 @@ func _click_dot(id: String) -> void:
 	armed_dot = ""
 	pending_dot = id
 	var stand := float(cd["stand"])
-	if hero_level in [5, 6, 7]:
+	if hero_level in [5, 6, 7, 8, 10]:
 		nav_tz = float(cd.get("stand_z", 0.85))
 	_nav_to(stand, 1 if stand > hero_x + 0.05 else (-1 if stand < hero_x - 0.05 else hero_dir))
 	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35 and hero_level not in [5, 6, 7]:
@@ -6924,6 +7147,15 @@ func _dot_action(cd: Dictionary) -> void:
 					_enter_bar()
 				else:
 					bar_entering = true
+					nav_z = -3.6
+					nav_z_has = true
+					pending_dot = String(cd["id"])
+				return
+			if shop_key == "12.9":
+				if hero_zoff < -0.4:
+					_enter_ali()
+				else:
+					ali_entering = true
 					nav_z = -3.6
 					nav_z_has = true
 					pending_dot = String(cd["id"])
@@ -6955,6 +7187,12 @@ func _dot_action(cd: Dictionary) -> void:
 				"clinic_b_archive", "clinic_b_workbench", "clinic_b_storage":
 			armed_dot = String(cd["id"])
 			_clinic_action(String(cd["action"]))
+		"ali_exit", "ali_g01", "ali_g02", "ali_g03", "ali_g04", \
+				"ali_g05", "ali_g08", "ali_staff", "ali_s_exit", \
+				"ali_s_ledger", "ali_s_goods", "ali_s_lock", \
+				"ali_s_backdoor":
+			armed_dot = String(cd["id"])
+			_ali_action(String(cd["action"]))
 		"apt_enter":
 			hero_x = APT_DOOR_X
 			_try_interact()
@@ -7024,6 +7262,9 @@ func _click_apt_dot(i: int) -> void:
 		armed_apt = i
 
 func _nav_step(delta: float) -> void:
+	if hero_level in [8, 10] and nav_has:
+		_ali_nav_step(delta)
+		return
 	if hero_level in [6, 7] and nav_has:
 		_clinic_nav_step(delta)
 		return
@@ -7044,6 +7285,11 @@ func _nav_step(delta: float) -> void:
 				clinic_entering = false
 				pending_dot = ""
 				_enter_clinic()
+				return
+			if ali_entering:
+				ali_entering = false
+				pending_dot = ""
+				_enter_ali()
 				return
 			if pending_dot != "" and not nav_has:
 				armed_dot = pending_dot  # 门廊进/出到位，站定可再点
@@ -7115,6 +7361,17 @@ func _npc_candidates() -> Array:
 		if doctor_spr and doctor_spr.visible:
 			out.append({"spr": doctor_spr, "kind": "doctor", "ref": {},
 				"stand_x": CLINIC_X + 1.25, "stand_z": 1.35})
+	elif hero_level == 8 and ali_guests:
+		for g in ali_guests.guests:
+			var spr8: Sprite3D = g["spr"]
+			if not spr8.visible:
+				continue
+			out.append({"spr": spr8, "kind": "guest", "ref": g,
+				"stand_x": spr8.position.x,
+				"stand_z": clampf(-spr8.position.z - 0.85, 0.65, 2.70)})
+		if lin_spr and lin_spr.visible:
+			out.append({"spr": lin_spr, "kind": "lin", "ref": {},
+				"stand_x": ALI_X + 1.22, "stand_z": 1.83})
 	elif hero_level == 0:
 		for a in life_agents:
 			var spr2: Sprite3D = a["spr"]
@@ -7163,17 +7420,24 @@ func _update_npc_dots(t: float) -> void:
 		elif hero_level == 6:
 			dist = Vector2(hero_x, hero_clinic_z).distance_to(
 				Vector2(spr.position.x, -spr.position.z))
+		elif hero_level == 8:
+			dist = Vector2(hero_x, hero_ali_z).distance_to(
+				Vector2(spr.position.x, -spr.position.z))
 		var quest_n := (String(info["kind"]) == "may" and p14_called \
 				and not p14_met_may) or (String(info["kind"]) == "doctor" \
-				and clinic_quest_stage in [1, 2, 3])
+				and clinic_quest_stage in [1, 2, 3]) \
+				or (String(info["kind"]) == "lin" \
+				and ali_quest_stage in [1, 2])
 		var fade := _dot_fade(dist, quest_n or (not pending_npc.is_empty()
 			and pending_npc.get("spr") == spr))
+		var outdoor_n := _is_outdoor_level(hero_level)
+		node.mesh = slot["out_mesh"] if outdoor_n else slot["in_mesh"]
 		node.visible = fade > 0.02 and not pano and not battle_active
 		node.position = spr.position + Vector3(0, 1.06 \
-			+ sin(t * 2.2 + float(i) * 0.7) * 0.035, 0.06)
-		(slot["mat"] as StandardMaterial3D).albedo_color = \
+			+ (0.0 if outdoor_n else sin(t * 2.2 + float(i) * 0.7) * 0.035), 0.06)
+		_mark_set_color(slot["out_mat"] if outdoor_n else slot["mat"],
 			Color(1.0, 0.82, 0.15, 0.95 * fade) if quest_n \
-			else Color(1, 1, 1, 0.92 * fade)
+			else Color(1, 1, 1, 0.92 * fade), t)
 		slot["info"] = info
 	# 待对话NPC: 跟随站位走近, 到位自动对话
 	if not pending_npc.is_empty():
@@ -7195,12 +7459,16 @@ func _update_npc_dots(t: float) -> void:
 				arrived = Vector2(hero_x, hero_clinic_z).distance_to(
 					Vector2(sx, float(pending_npc["stand_z"]))) < 0.45 \
 					and not nav_has
+			elif hero_level == 8:
+				arrived = Vector2(hero_x, hero_ali_z).distance_to(
+					Vector2(sx, float(pending_npc["stand_z"]))) < 0.45 \
+					and not nav_has
 			if arrived:
 				var info2 := pending_npc
 				pending_npc = {}
 				_npc_talk(info2)
 			elif not nav_has:
-				if hero_level in [5, 6]:
+				if hero_level in [5, 6, 8]:
 					nav_tz = float(pending_npc["stand_z"])
 				_nav_to(sx, 1 if sx > hero_x else -1)
 
@@ -7220,12 +7488,12 @@ func _click_npc_dot(screen_pos: Vector2) -> bool:
 	pending_dot = ""
 	armed_dot = ""
 	pending_npc = best
-	if hero_level in [5, 6]:
+	if hero_level in [5, 6, 8]:
 		nav_tz = float(best["stand_z"])
 	_nav_to(float(best["stand_x"]),
 		1 if float(best["stand_x"]) > hero_x else -1)
 	_show_marker(Vector3(float(best["stand_x"]), hero_floor,
-		-float(best["stand_z"]) if hero_level in [5, 6] else _hero_z()))
+		-float(best["stand_z"]) if hero_level in [5, 6, 8] else _hero_z()))
 	return true
 
 func _npc_talk(info: Dictionary) -> void:
@@ -7235,6 +7503,16 @@ func _npc_talk(info: Dictionary) -> void:
 	npc_line_i += 1
 	match String(info["kind"]):
 		"guest":
+			if hero_level == 8 and ali_quest_stage in [1, 2] \
+					and not ali_facts.has("witness"):
+				ali_facts["witness"] = true
+				if ali_quest_stage < 2:
+					ali_quest_stage = 2
+				_p14_say([["买菜的客人", "林姨每天留一份饭，收的钱可不止饭钱。"
+					+ "那人没身份，不敢报警，只能认。"],
+					["Hao", "（证词有了。账本和货物再对上，就能摊牌。）"]])
+				_p14_save()
+				return
 			var g: Dictionary = info["ref"]
 			if not g.is_empty():
 				g["act"] = "talk"
@@ -7259,6 +7537,8 @@ func _npc_talk(info: Dictionary) -> void:
 				_p14_say([["店员", "吃点什么？热乎的。"]])
 		"doctor":
 			_clinic_doctor_talk()
+		"lin":
+			_ali_lin_talk()
 		"may":
 			if p14_called and not p14_met_may:
 				_bar_action("bar_b01")
@@ -7394,6 +7674,9 @@ func _handle_click(screen_pos: Vector2) -> void:
 			if hero_level == 5:
 				cd_dist = Vector2(hero_x, hero_bar_z).distance_to(Vector2(
 					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
+			elif hero_level in [8, 10]:
+				cd_dist = Vector2(hero_x, hero_ali_z).distance_to(Vector2(
+					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
 			elif hero_level in [6, 7]:
 				cd_dist = Vector2(hero_x, hero_clinic_z).distance_to(Vector2(
 					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
@@ -7419,6 +7702,13 @@ func _handle_click(screen_pos: Vector2) -> void:
 			if tg > 0.0:
 				var gp := from + dir * tg
 				_click_ground_bar(gp.x, -gp.z)
+		return
+	if hero_level in [8, 10]:
+		if absf(dir.y) > 0.001:
+			var tg3 := -from.y / dir.y
+			if tg3 > 0.0:
+				var gp3 := from + dir * tg3
+				_click_ground_ali(gp3.x, -gp3.z)
 		return
 	if hero_level in [6, 7]:
 		if absf(dir.y) > 0.001:
@@ -7715,8 +8005,30 @@ func _run_clicktest() -> void:
 		fails += 1; print("FAIL v25 object rect center")
 	if fr.has_point(fr.get_center() + Vector2(400, 0)):
 		fails += 1; print("FAIL v25 object rect too wide")
-	hero_level = 0
+	# 13 户外细圆点+慢细圈/室内细感叹号(Hao 2026-12-24 23:59)
+	var mark_by_id := {}
+	for cd2 in click_dots:
+		mark_by_id[String(cd2["id"])] = cd2
+	if not (mark_by_id["battle"]["mat"] is ShaderMaterial) \
+			or not (mark_by_id["stall_11.0"]["mat"] is ShaderMaterial) \
+			or not (mark_by_id["bar_b03"]["mat"] is StandardMaterial3D) \
+			or not (npc_dot_nodes[0]["out_mat"] is ShaderMaterial) \
+			or not (npc_dot_nodes[0]["mat"] is StandardMaterial3D):
+		fails += 1; print("FAIL outdoor ripple / indoor excl material")
+	story_dead = true; p14_stage = 5; battle_done = false
+	hero_level = 0; hero_x = 11.8; hero_zoff = 0.0
 	_apply_level_visibility()
+	_set_state(2.0)
+	if not (mark_by_id["battle"]["node"] as MeshInstance3D).visible:
+		fails += 1; print("FAIL quest ripple far not visible")
+	if not (mark_by_id["stall_11.0"]["node"] as MeshInstance3D).visible:
+		fails += 1; print("FAIL ordinary ripple near not visible")
+	if (mark_by_id["shop_16.3"]["node"] as MeshInstance3D).visible:
+		fails += 1; print("FAIL ordinary ripple far visible")
+	var bcol: Color = (mark_by_id["battle"]["mat"] as ShaderMaterial) \
+		.get_shader_parameter("col")
+	if bcol.g < 0.7 or bcol.b > 0.35:
+		fails += 1; print("FAIL quest ripple not yellow ", bcol)
 	print("CLICKTEST ", "PASS click-move + two-stage dots + proximity/zoom/clue" if fails == 0
 		else "FAIL %d" % fails)
 	get_tree().quit()
@@ -8729,7 +9041,7 @@ func _unlock_audio() -> void:
 		elif pl is AudioStreamPlayer:
 			(pl as AudioStreamPlayer).play(float(offs.get(k, 0.0)))
 	if caption_label:
-		caption_label.text = "NIGHTINGALE · 点击移动 · 靠近物件细感叹号靠近才显，点物件互动 · 双指放大"
+		caption_label.text = "NIGHTINGALE · 点击移动 · 靠近物件标记才显，点物件互动 · 双指放大"
 	print("AUDIO UNLOCKED")
 
 func _fade_db(pl: Node, target: float, delta: float, speed := 1.6) -> void:
@@ -8743,7 +9055,7 @@ func _place_key() -> String:
 	match hero_level:
 		5: return "bar"
 		6, 7: return "clinic"
-		8: return "grocery"
+		8, 10: return "grocery"
 		9: return "repair"
 	return ""
 
@@ -8761,7 +9073,7 @@ func _place_targets() -> Dictionary:
 	elif key == "clinic":
 		t["place_clinic"] = -15.0 if hero_level == 6 else -18.0  # 地下更静
 	elif key == "grocery":
-		t["place_grocery"] = -15.0
+		t["place_grocery"] = -15.0 if hero_level == 8 else -18.0
 	elif key == "repair":
 		t["place_repair"] = -15.0
 	return t
@@ -8831,7 +9143,7 @@ func _update_audio_mix(delta: float) -> void:
 	_fade_db(amb_players.get("tv"), tv_target, delta)
 	# 城市底声：街道-17 / 地下-27 / 公寓室内-36 / 露台-24，对话压-4
 	var bed := -20.0  # v15 城市底声压低，不与人声叠成沙沙
-	if hero_level in [5, 6, 7]:  # 店铺室内: 街道底声只闷化极低, 让位场所音
+	if hero_level in [5, 6, 7, 8, 10]:  # 店铺室内: 街道底声只闷化极低, 让位场所音
 		bed = -46.0
 	if hero_level == 2:
 		bed = -27.0
@@ -8876,7 +9188,7 @@ func _update_audio_mix(delta: float) -> void:
 
 	# 天气声场交叉淡化: 雨声随雨势, 鸟鸣只晴天清晨/白天, 市声底随密度
 	var rain_target := lerpf(-60.0, -17.0, wx_rain_f) if hero_level != 2 else -60.0
-	if hero_level in [5, 6, 7]:  # 店铺室内雨声闷化极低(不再沙沙声)
+	if hero_level in [5, 6, 7, 8, 10]:  # 店铺室内雨声闷化极低(不再沙沙声)
 		rain_target = -60.0 + wx_rain_f * 12.0
 	if in_apt:
 		rain_target = lerpf(-34.0, -60.0, wx_rain_f) if wx_rain_f > 0.05 else -60.0
@@ -9264,6 +9576,15 @@ func _show_choices() -> void:
 			opts = [["揭发：补助退回死者家属", "clinic_reveal"],
 				["隐瞒：这事我没看见", "clinic_hide"],
 				["勒索：封口费，现金", "clinic_extort"]]
+		"ali_menu":
+			opts = [["买东西", "ali_buy"],
+				["赊账 / 还账（欠€%d）" % ali_debt, "ali_credit"],
+				["聊聊这条街", "ali_chat"],
+				["先走了", "ali_bye"]]
+		"ali_confront":
+			opts = [["帮他离开这条街", "ali_help"],
+				["替林姨追债", "ali_debt_collect"],
+				["把情报卖给阿May", "ali_sell"]]
 		"clinic_night":
 			opts = [["交谈：账可以对，人不能动", "clinic_night_talk"],
 				["离开诊所", "clinic_night_leave"],
@@ -9373,6 +9694,17 @@ func _choice_picked(id: String) -> void:
 					+ "今晚要是有人来讨病人，你最好在场。"]])
 			_p14_save()
 			_update_p14_hud()
+		"ali_buy":
+			_open_shop("12.9")
+		"ali_credit":
+			_ali_credit_talk()
+		"ali_chat":
+			_p14_say([["林姨", "这条街谁家断粮、谁家欠账，我都记着。"
+				+ "记性好不是福气，是没办法。"]])
+		"ali_bye":
+			_p14_say([["林姨", "走吧。雨天路滑，面包别压扁了。"]])
+		"ali_help", "ali_debt_collect", "ali_sell":
+			_ali_settle_quest(id.trim_prefix("ali_"))
 		"clinic_night_talk":
 			_clinic_settle_quest("talk")
 		"clinic_night_leave":
@@ -9790,7 +10122,8 @@ const SHOP_DEFS := {
 const JOB_DEFS := {
 	"-13.6": [["job_bar_wash", "打工: BAR洗杯子 2小时", 18, 2, 10],
 		["job_bar_deliver", "打工: BAR送货 3小时", 30, 3, 16]],
-	"12.9": [["job_grocery", "跑腿: 杂货送货 2小时", 16, 2, 10]],
+	"12.9": [["job_grocery", "跑腿: 杂货送货 2小时", 16, 2, 10],
+		["job_grocery_carry", "打工: 杂货搬货 2小时", 20, 2, 12]],
 	"-23.8": [["job_repair", "打工: 修理店帮工 3小时", 34, 3, 16]],
 	"1.9": [["job_clinic", "跑腿: 诊所送药 2小时", 20, 2, 10]],
 }
@@ -9817,12 +10150,42 @@ func _do_job(job: Array) -> void:
 	p14_fatigue = clampf(p14_fatigue + float(job[4]), 0.0, 100.0)
 	p14_hunger = clampf(p14_hunger - 6.0, 0.0, 100.0)
 	p14_money += int(job[2])
+	if String(job[0]) == "job_grocery" and ali_quest_stage == 0:
+		ali_quest_stage = 1
+		ali_facts["meal"] = true
+		ali_staff_door_open = true
+		_p14_say([["Hao", "送货单最后多出一份饭，没名字，只有后巷门牌。"
+			+ "林姨说放下就走，别多问。"],
+			["Hao", "（注销了身份的人，还得每天花钱买一口饭。"
+			+ "储藏室的门，她让我搬货时顺手带上——没锁。）"]])
+		_refresh_shop(); _update_p14_hud(); _p14_save()
+		return
+	if String(job[0]) == "job_grocery_carry":
+		ali_staff_door_open = true
 	_p14_say([["Hao", "%s，挣了€%d。手都麻了——钱难挣，刀更难买。" % [String(job[1]).split(" ")[1], int(job[2])]]])
 	_refresh_shop()
 	_update_p14_hud()
 	_p14_save()
 
+func _ali_restock() -> void:
+	var day := int(p14_clock / 1440)
+	if ali_stock_day == day:
+		return
+	ali_stock_day = day
+	ali_stock = {"snack": 12, "drink": 10, "redbull": 6, "raw_food": 8}
+
 func _shop_price(base: int) -> int:
+	if cur_shop == "12.9":
+		# 价格随时间/剧情变: 晚市生食材+1, 帮人后林姨让利-1, 卖情报后涨价+2
+		var adj := 0
+		var hour := (p14_clock / 60) % 24
+		if hour >= 18 and base >= 9:
+			adj += 1
+		if ali_choice == "help":
+			adj -= 1
+		elif ali_choice == "sell":
+			adj += 2
+		return maxi(base + adj, 1)
 	if cur_shop == "-13.6" and p14_attitude >= 2:
 		return 0  # 阿May请客
 	if p14_attitude >= 2:
@@ -9846,9 +10209,8 @@ func _open_shop(shop_id: String) -> void:
 				_p14_say([["修理店老陈", "半夜买刀？你这脸色……刀是工具，"
 					+ "别拿它干傻事。东边办公楼最近半夜有车进出，你别去。"]])
 			"12.9":
-				_p14_say([["杂货店主阿珍", "面包饮料都有，都是你爱吃的，我给你留着呢。"
-					+ "映月姑娘常来买酒，今晚没见她……你脸色不对啊，"
-					+ "过来让我摸摸，烧不烧？"]])
+				_p14_say([["林姨", "面包饮料都有。脸色这么差，先吃点热的。"
+					+ "没钱可以赊，账记我本子上，别学街口那帮人赖账。"]])
 			"-13.6":
 				if not p14_met_may:
 					_p14_say([["阿May", "坐我对面。先喝点热的，眼睛别乱飘，看着我说话。"]])
@@ -9874,7 +10236,10 @@ func _refresh_shop() -> void:
 		if c != shop_title:
 			c.queue_free()
 	var def: Array = SHOP_DEFS[cur_shop]
-	shop_title.text = "%s    €%d" % [def[0], p14_money]
+	if cur_shop == "12.9":
+		_ali_restock()
+	shop_title.text = "%s    €%d%s" % [def[0], p14_money,
+		"  赊账欠€%d" % ali_debt if cur_shop == "12.9" and ali_debt > 0 else ""]
 	for item in def[1]:
 		var key := String(item[0])
 		var price := _shop_price(int(item[2]))
@@ -9883,8 +10248,17 @@ func _refresh_shop() -> void:
 			b.text = "%s  €%d%s" % [item[1], price, "（已装备）" if _gear_owned(key) else ""]
 			b.disabled = p14_money < price or _gear_owned(key)
 		else:
-			b.text = "%s  €%d（持有%d）" % [item[1], price, int(p14_inv.get(key, 0))]
-			b.disabled = p14_money < price
+			var stock_txt := ""
+			var out_stock := false
+			if cur_shop == "12.9":
+				var st := int(ali_stock.get(key, 0))
+				stock_txt = "  库存%d" % st
+				out_stock = st <= 0
+			b.text = "%s  €%d（持有%d）%s" % [item[1], price,
+				int(p14_inv.get(key, 0)), stock_txt]
+			b.disabled = out_stock or (p14_money < price
+				and not (cur_shop == "12.9" and ali_credit_mode
+				and ali_debt + price <= 60))
 		b.custom_minimum_size = Vector2(316, 26)
 		b.add_theme_font_size_override("font_size", 13)
 		b.pressed.connect(func() -> void: _buy(key, price))
@@ -9908,6 +10282,23 @@ func _refresh_shop() -> void:
 		var job_copy: Array = job
 		jb.pressed.connect(func() -> void: _do_job(job_copy))
 		shop_box.add_child(jb)
+	if cur_shop == "12.9":
+		var cb := Button.new()
+		cb.text = "赊账购买: %s（欠€%d/上限60）" % [
+			"开" if ali_credit_mode else "关", ali_debt]
+		cb.custom_minimum_size = Vector2(316, 26)
+		cb.add_theme_font_size_override("font_size", 13)
+		cb.pressed.connect(func() -> void:
+			ali_credit_mode = not ali_credit_mode
+			_refresh_shop())
+		shop_box.add_child(cb)
+		var rb2 := Button.new()
+		rb2.text = "还账（欠€%d）" % ali_debt
+		rb2.custom_minimum_size = Vector2(316, 26)
+		rb2.add_theme_font_size_override("font_size", 13)
+		rb2.disabled = ali_debt <= 0 or p14_money <= 0
+		rb2.pressed.connect(func() -> void: _ali_repay())
+		shop_box.add_child(rb2)
 	var close := Button.new()
 	close.text = "关闭"
 	close.custom_minimum_size = Vector2(316, 30)
@@ -9915,10 +10306,34 @@ func _refresh_shop() -> void:
 	close.pressed.connect(func() -> void: shop_panel.visible = false)
 	shop_box.add_child(close)
 
-func _buy(key: String, price: int) -> void:
-	if p14_money < price:
+func _ali_repay() -> void:
+	var pay := mini(p14_money, ali_debt)
+	if pay <= 0:
 		return
-	p14_money -= price
+	p14_money -= pay
+	ali_debt -= pay
+	ali_lin_rel += 1
+	_p14_say([["林姨", "还了€%d，还欠€%d。账本我划掉一行——"
+		% [pay, ali_debt] + "这条街肯还账的人不多了。"]])
+	_refresh_shop(); _update_p14_hud(); _p14_save()
+
+func _buy(key: String, price: int) -> void:
+	var on_credit := cur_shop == "12.9" and ali_credit_mode
+	if cur_shop == "12.9":
+		_ali_restock()
+		if int(ali_stock.get(key, 0)) <= 0:
+			return
+	if on_credit:
+		if ali_debt + price > 60:
+			return
+	elif p14_money < price:
+		return
+	if on_credit:
+		ali_debt += price
+	else:
+		p14_money -= price
+	if cur_shop == "12.9":
+		ali_stock[key] = int(ali_stock.get(key, 0)) - 1
 	if cur_shop == "1.9":  # 沈医生递药盒交易动作(单次, 不重复扣款)
 		doctor_one_shot = "trade"
 		doctor_one_shot_t = 2.2
@@ -9984,6 +10399,17 @@ func _p14_save() -> void:
 	cfg.set_value("p14", "clinic_night", clinic_night_done)
 	cfg.set_value("p14", "clinic_reward", clinic_reward_done)
 	cfg.set_value("p14", "clinic_hook", clinic_prosthetic_hook)
+	cfg.set_value("p14", "hero_ali_z", hero_ali_z)
+	cfg.set_value("p14", "ali_stage", ali_quest_stage)
+	cfg.set_value("p14", "ali_facts", ali_facts)
+	cfg.set_value("p14", "ali_choice", ali_choice)
+	cfg.set_value("p14", "ali_rel", ali_lin_rel)
+	cfg.set_value("p14", "ali_debt", ali_debt)
+	cfg.set_value("p14", "ali_door", ali_staff_door_open)
+	cfg.set_value("p14", "ali_stock", ali_stock)
+	cfg.set_value("p14", "ali_stock_day", ali_stock_day)
+	cfg.set_value("p14", "ali_reward", ali_reward_done)
+	cfg.set_value("p14", "ali_back", ali_back_hook)
 	cfg.set_value("p14", "rested", p14_rested)
 	cfg.set_value("p14", "corpse_handled", corpse_handled)
 	cfg.set_value("p14", "corpse_method", corpse_method)
@@ -10037,6 +10463,17 @@ func _p14_load() -> bool:
 	clinic_night_done = bool(cfg.get_value("p14", "clinic_night", false))
 	clinic_reward_done = bool(cfg.get_value("p14", "clinic_reward", false))
 	clinic_prosthetic_hook = bool(cfg.get_value("p14", "clinic_hook", false))
+	hero_ali_z = clampf(float(cfg.get_value("p14", "hero_ali_z", 0.85)), 0.3, 3.6)
+	ali_quest_stage = int(cfg.get_value("p14", "ali_stage", 0))
+	ali_facts = cfg.get_value("p14", "ali_facts", {})
+	ali_choice = String(cfg.get_value("p14", "ali_choice", ""))
+	ali_lin_rel = int(cfg.get_value("p14", "ali_rel", 0))
+	ali_debt = int(cfg.get_value("p14", "ali_debt", 0))
+	ali_staff_door_open = bool(cfg.get_value("p14", "ali_door", false))
+	ali_stock = cfg.get_value("p14", "ali_stock", ali_stock)
+	ali_stock_day = int(cfg.get_value("p14", "ali_stock_day", -1))
+	ali_reward_done = bool(cfg.get_value("p14", "ali_reward", false))
+	ali_back_hook = bool(cfg.get_value("p14", "ali_back", false))
 	p14_rested = bool(cfg.get_value("p14", "rested", false))
 	corpse_handled = bool(cfg.get_value("p14", "corpse_handled", false))
 	corpse_method = String(cfg.get_value("p14", "corpse_method", ""))
@@ -15499,3 +15936,675 @@ func _run_clinicdemo(delta: float) -> void:
 		DirAccess.make_dir_recursive_absolute("res://capture")
 		get_viewport().get_texture().get_image().save_png(
 			"res://capture/clinicframe_%03d.png" % int(t * 10.0))
+
+# ================= I3 ALIMENTARI杂货店(docs/13, Hao 2026-12-24) =================
+# 表层原8GLB layout坐标9.6x3.95, 街道入口x=12.9不变, 前墙全删只留左门;
+# 员工门入口对侧东端墙z=0.85净宽0.95, 门后独立储藏室4.5x3.5,
+# 后巷卸货出口预留接口锁闭不扩街。老板娘林姨专属帧待Hao供包,
+# 店内仅暗剪影占位站位, 不用路人改色冒充(设计图grocery-owner-design.png)。
+const ALI_FOOTPRINTS := [
+	[1.22, 2.50, 1.72, 0.726], [3.03, 3.35, 1.62, 0.564],
+	[4.90, 3.35, 1.62, 0.564], [6.73, 3.27, 1.38, 0.761],
+	[8.55, 3.04, 1.65, 0.861], [0.60, 3.51, 0.79, 0.493],
+	[7.72, 1.76, 0.78, 0.53], [2.30, 1.83, 0.62, 0.55]]
+const ALI_S_FOOTPRINTS := [  # 储藏室: 纸箱堆/货架/账本桌/锁柜
+	[0.75, 3.05, 1.1, 0.7], [2.2, 3.05, 1.2, 0.7],
+	[3.7, 3.0, 1.3, 0.8], [0.65, 1.95, 0.9, 0.6],
+	[4.05, 1.95, 0.8, 0.6]]
+
+func _ali_origin() -> float:
+	return ALI_S_X if hero_level == 10 else ALI_X
+
+func _ali_w() -> float:
+	return ALI_S_W if hero_level == 10 else ALI_W
+
+func _ali_d() -> float:
+	return ALI_S_D if hero_level == 10 else ALI_D
+
+func _ali_blocked(lx: float, lz: float) -> bool:
+	if lx < 0.32 or lx > _ali_w() - 0.32 or lz < 0.28 \
+			or lz > _ali_d() - 0.32:
+		return true
+	var fps: Array = ALI_S_FOOTPRINTS if hero_level == 10 \
+		else ALI_FOOTPRINTS
+	for f in fps:
+		if absf(lx - float(f[0])) < float(f[2]) / 2.0 + 0.20 \
+				and absf(lz - float(f[1])) < float(f[3]) / 2.0 + 0.20:
+			return true
+	return false
+
+func _ali_path_to(tx: float, tz: float) -> Array:
+	var origin := _ali_origin()
+	var start := Vector2(hero_x - origin, hero_ali_z)
+	var goal := Vector2(tx - origin, tz)
+	var step := 0.2
+	var gw := int(_ali_w() / step) + 1
+	var gh := int(_ali_d() / step) + 1
+	var si := Vector2i(clampi(int(round(start.x / step)), 0, gw - 1),
+		clampi(int(round(start.y / step)), 0, gh - 1))
+	var gi := Vector2i(clampi(int(round(goal.x / step)), 0, gw - 1),
+		clampi(int(round(goal.y / step)), 0, gh - 1))
+	var prev := {}
+	var queue: Array = [si]
+	prev[si] = si
+	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1),
+		Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1),
+		Vector2i(-1, 1), Vector2i(-1, -1)]
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_front()
+		if cur == gi:
+			break
+		for d in dirs:
+			var n: Vector2i = cur + d
+			if n.x < 0 or n.y < 0 or n.x >= gw or n.y >= gh \
+					or prev.has(n):
+				continue
+			if n != gi and (_ali_blocked(n.x * step, n.y * step)
+					or _ali_blocked(n.x * step + 0.07, n.y * step)
+					or _ali_blocked(n.x * step - 0.07, n.y * step)
+					or _ali_blocked(n.x * step, n.y * step + 0.07)
+					or _ali_blocked(n.x * step, n.y * step - 0.07)):
+				continue
+			prev[n] = cur
+			queue.append(n)
+	var path: Array = []
+	if prev.has(gi):
+		var cur2 := gi
+		while cur2 != si:
+			path.push_front(Vector2(origin + cur2.x * step, cur2.y * step))
+			cur2 = prev[cur2]
+	var slim: Array = []
+	for i in path.size():
+		if i == 0 or i == path.size() - 1:
+			slim.append(path[i])
+		else:
+			var a: Vector2 = path[i - 1]
+			var b: Vector2 = path[i]
+			var c: Vector2 = path[i + 1]
+			if absf((b - a).angle_to(c - b)) > 0.01:
+				slim.append(b)
+	slim.append(Vector2(tx, tz))
+	return slim
+
+func _ali_nav_step(delta: float) -> void:
+	if ali_path.is_empty():
+		nav_has = false
+		hero_running = false
+		if nav_face != 0:
+			hero_dir = nav_face
+		if pending_dot != "":
+			armed_dot = pending_dot
+			pending_dot = ""
+		return
+	var wp: Vector2 = ali_path[0]
+	var d := wp - Vector2(hero_x, hero_ali_z)
+	var dist := d.length()
+	if dist < 0.06:
+		ali_path.pop_front()
+		if ali_path.is_empty():
+			_ali_nav_step(delta)
+		return
+	var step := minf(dist, delta * _hero_speed()
+		* (1.9 if hero_running else 1.0))
+	var mv := d / dist * step
+	if absf(mv.x) > 0.001:
+		hero_dir = 1 if mv.x > 0.0 else -1
+	var origin := _ali_origin()
+	var nx := clampf(hero_x + mv.x, origin + 0.35,
+		origin + _ali_w() - 0.35)
+	if not _ali_blocked(nx - origin, hero_ali_z):
+		hero_x = nx
+	var nz := clampf(hero_ali_z + mv.y, 0.30, _ali_d() - 0.35)
+	if not _ali_blocked(hero_x - origin, nz):
+		hero_ali_z = nz
+	hero_floor = 0.0
+
+func _enter_ali() -> void:
+	_cancel_nav()
+	hero_level = 8
+	hero_x = ALI_X + 0.7
+	hero_ali_z = 0.65
+	hero_zoff = 0.0
+	hero_floor = 0.0
+	hero_dir = 1
+	_apply_level_visibility()
+	if ali_guests:
+		ali_guests.populate_instant()
+	_update_lin(0.016)
+	_update_p14_hud()
+	print("ENTER ALIMENTARI interior")
+
+func _exit_ali() -> void:
+	_cancel_nav()
+	hero_level = 0
+	hero_x = 12.9
+	hero_zoff = -3.6
+	hero_floor = 0.0
+	hero_dir = 1
+	nav_z = 0.0
+	nav_z_has = true
+	pending_dot = "shop_12.9"
+	_apply_level_visibility()
+	_update_p14_hud()
+	print("EXIT ALIMENTARI to street door")
+
+func _ali_to_storage() -> void:
+	_cancel_nav()
+	hero_level = 10
+	hero_x = ALI_S_X + 0.85
+	hero_ali_z = 0.85
+	hero_floor = 0.0
+	hero_dir = 1
+	_apply_level_visibility()
+	_update_p14_hud()
+	print("ENTER ALIMENTARI storage")
+
+func _ali_to_surface() -> void:
+	_cancel_nav()
+	hero_level = 8
+	hero_x = ALI_X + 8.75
+	hero_ali_z = 0.85
+	hero_floor = 0.0
+	hero_dir = -1
+	_apply_level_visibility()
+	_update_p14_hud()
+	print("EXIT ALIMENTARI storage to surface")
+
+func _ali_light(parent: Node3D, pos: Vector3, color: Color,
+		energy: float, range_m: float, kind: String) -> OmniLight3D:
+	var l := omni(parent, pos, color, energy, range_m)
+	ali_lights.append([l, energy, kind])
+	return l
+
+func _ali_glb(parent: Node3D, origin: float, model: String,
+		lx: float, lz: float, tint: Color) -> void:
+	var inst := _glb_instance(
+		"res://nightingale_interiors_v1/03_ALIMENTARI/models/"
+		+ model + ".glb")
+	inst.position = Vector3(origin + lx, 0.0, -lz)
+	inst.rotation.y = PI
+	parent.add_child(inst)
+	_tune_glb(inst, L_WORLD, 0.40, 0.55, tint)
+	var meshes: Array = []
+	_collect_meshes(inst, meshes)
+	for mi in meshes:
+		(mi as MeshInstance3D).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	blob(parent, Vector3(origin + lx, 0.015, -lz + 0.08), 1.1)
+
+func _build_ali() -> void:
+	ali_root = Node3D.new()
+	ali_root.name = "AlimentariInterior"
+	add_child(ali_root)
+	# 意大利华人杂货铺: 奶油墙/墨绿下半/暖荧光/中文手写价牌(程序色块)
+	var cream := mat_color(Color(0.44, 0.40, 0.31), 0.9)
+	var cream_cool := mat_color(Color(0.36, 0.33, 0.27), 0.9)
+	var green := mat_color(Color(0.10, 0.22, 0.16), 0.45, 0.08)
+	var green_dark := mat_color(Color(0.07, 0.15, 0.11), 0.5, 0.05)
+	var steel := mat_color(Color(0.42, 0.44, 0.44), 0.35, 0.7)
+	var ceil_m := mat_color(Color(0.36, 0.34, 0.30), 0.95)
+	var floor_m := mat_color(Color(0.20, 0.18, 0.15), 0.55, 0.05)
+	box(ali_root, Vector3(ALI_X + 4.8, -0.05, -1.98),
+		Vector3(10.0, 0.1, 4.35), floor_m)
+	box(ali_root, Vector3(ALI_X + 4.8, 1.58, -4.04),
+		Vector3(10.0, 3.15, 0.18), cream)
+	box(ali_root, Vector3(ALI_X + 4.8, 0.45, -3.93),
+		Vector3(9.6, 0.9, 0.05), green)
+	box(ali_root, Vector3(ALI_X - 0.09, 1.58, -1.98),
+		Vector3(0.18, 3.15, 4.15), cream_cool)
+	# 东端墙员工门洞: 中心z=0.85净宽0.95高2.1(入口对侧储货端)
+	box(ali_root, Vector3(ALI_X + 9.69, 1.58, -0.19),
+		Vector3(0.18, 3.15, 0.38), cream_cool)
+	box(ali_root, Vector3(ALI_X + 9.69, 1.58, -2.64),
+		Vector3(0.18, 3.15, 2.63), cream_cool)
+	box(ali_root, Vector3(ALI_X + 9.69, 2.63, -0.85),
+		Vector3(0.18, 1.05, 0.95), cream_cool)
+	box(ali_root, Vector3(ALI_X + 9.60, 0.45, -2.64),
+		Vector3(0.05, 0.9, 2.63), green)
+	# 员工门扇: 普通旧木门可锁(无未来科技感), 开后贴墙
+	ali_staff_leaf = Node3D.new()
+	ali_staff_leaf.position = Vector3(ALI_X + 9.62, 0, -0.38)
+	ali_root.add_child(ali_staff_leaf)
+	var wood := mat_color(Color(0.32, 0.22, 0.14), 0.8)
+	box(ali_staff_leaf, Vector3(0, 1.05, -0.47),
+		Vector3(0.05, 2.1, 0.94), wood)
+	box(ali_staff_leaf, Vector3(-0.035, 1.45, -0.47),
+		Vector3(0.02, 0.9, 0.66), mat_color(Color(0.26, 0.18, 0.11), 0.8))
+	box(ali_staff_leaf, Vector3(-0.04, 1.85, -0.47),
+		Vector3(0.02, 0.14, 0.5), mat_color(Color(0.72, 0.66, 0.50), 0.7))
+	cyl(ali_staff_leaf, Vector3(-0.08, 1.02, -0.82), 0.03, 0.14,
+		steel, L_WORLD, Vector3(0, 0, PI / 2))
+	# 天花后段+暖荧光灯管
+	box(ali_root, Vector3(ALI_X + 4.8, 3.22, -3.1),
+		Vector3(10.0, 0.16, 1.9), ceil_m)
+	for lx in [1.8, 4.6, 7.4]:
+		var tube_m := _apt_emissive(Color(1.0, 0.88, 0.68), 1.25)
+		ali_emissives.append([tube_m, 1.25, "fluor"])
+		box(ali_root, Vector3(ALI_X + lx, 3.05, -2.5),
+			Vector3(1.6, 0.05, 0.18), tube_m)
+	# 前墙全删只留左门(同BAR/诊所干净风格)
+	box(ali_root, Vector3(ALI_X + 0.2, 1.05, 0.0),
+		Vector3(0.09, 2.1, 0.2), green_dark)
+	box(ali_root, Vector3(ALI_X + 1.2, 1.05, 0.0),
+		Vector3(0.09, 2.1, 0.2), green_dark)
+	box(ali_root, Vector3(ALI_X + 0.7, 2.13, 0.0),
+		Vector3(1.09, 0.09, 0.2), green_dark)
+	box(ali_root, Vector3(ALI_X + 0.16, 1.05, -0.52),
+		Vector3(0.05, 2.1, 0.96), green)
+	box(ali_root, Vector3(ALI_X + 0.20, 1.45, -0.52),
+		Vector3(0.03, 0.85, 0.72), green_dark)
+	cyl(ali_root, Vector3(ALI_X + 0.24, 1.02, -0.92), 0.03, 0.14,
+		steel, L_WORLD, Vector3(PI / 2, 0, 0))
+	# 中文手写价牌/赊账提示纸(程序色块, 真贴图列缺素材)
+	for px in [2.2, 3.9, 5.7, 8.0]:
+		box(ali_root, Vector3(ALI_X + px, 2.35, -3.92),
+			Vector3(0.62, 0.42, 0.03),
+			mat_color(Color(0.58, 0.52, 0.40), 0.85))
+	# 原8GLB layout.json坐标
+	var items := [["checkout_counter", 1.22, 2.50],
+		["italian_food_shelf", 3.03, 3.35],
+		["asian_food_shelf", 4.90, 3.35],
+		["refrigerated_display", 6.73, 3.27],
+		["produce_island", 8.55, 3.04],
+		["stock_cartons", 0.60, 3.51],
+		["water_pallet", 7.72, 1.76],
+		["basket_stack", 2.30, 1.83]]
+	for it in items:
+		_ali_glb(ali_root, ALI_X, String(it[0]),
+			float(it[1]), float(it[2]), Color(0.84, 0.80, 0.72))
+	# 灯区: 柜台暖/货架暖荧光/冷柜冷绿白恒定+窗光
+	_ali_light(ali_root, Vector3(ALI_X + 1.4, 2.5, -2.2),
+		Color(1.0, 0.80, 0.58), 0.85, 4.6, "warm")
+	_ali_light(ali_root, Vector3(ALI_X + 4.2, 2.7, -2.9),
+		Color(1.0, 0.90, 0.72), 0.65, 5.2, "fluor")
+	_ali_light(ali_root, Vector3(ALI_X + 7.6, 2.7, -2.9),
+		Color(1.0, 0.90, 0.72), 0.65, 5.2, "fluor")
+	_ali_light(ali_root, Vector3(ALI_X + 6.73, 1.8, -2.6),
+		Color(0.72, 0.94, 0.82), 0.55, 2.6, "cold")
+	_ali_light(ali_root, Vector3(ALI_X + 4.8, 2.0, 0.9),
+		Color(0.82, 0.88, 1.0), 1.1, 8.5, "window")
+	# 客人: 清晨/午间/傍晚买菜高峰, 深夜少, 雨天略减
+	ali_guests = preload("res://scripts/interior_guests.gd").new()
+	ali_root.add_child(ali_guests)
+	ali_guests.setup(self, {
+		"origin_x": ALI_X, "door": Vector2(0.7, 0.55),
+		"corridor_z": 0.85, "lane_x": 4.9, "max_guests": 4,
+		"rain_factor": -0.2, "seed": 20261226,
+		"curve": [[0, 0], [6, 0], [7.5, 2], [9, 3], [12, 3],
+			[15, 2], [18, 4], [20, 2], [22, 0], [24, 0]],
+		"seats": [
+			{"pos": Vector2(3.03, 2.55), "kind": "stand", "face": 1},
+			{"pos": Vector2(4.90, 2.55), "kind": "stand", "face": -1},
+			{"pos": Vector2(6.20, 2.30), "kind": "stand", "face": 1},
+			{"pos": Vector2(2.10, 0.85), "kind": "stand", "face": -1}]})
+	# 林姨占位暗剪影(专属帧待供包): 收银台后站位, 日常巡走
+	lin_spr = sprite(self, _frames("amb_woman"),
+		Vector3(ALI_X + 2.05, 0.95, -2.95), 0.045,
+		Color(0.16, 0.15, 0.14))
+	lin_spr.visible = false
+	lin_blob = blob(self, Vector3(ALI_X + 2.05, 0.02, -2.89), 0.8)
+	lin_blob.visible = false
+	_register_char_lighting(lin_spr, Color(0.16, 0.15, 0.14), 0.9,
+		lin_blob)
+	ali_root.visible = false
+	_build_ali_storage()
+
+func _build_ali_storage() -> void:
+	ali_s_root = Node3D.new()
+	ali_s_root.name = "AlimentariStorage"
+	add_child(ali_s_root)
+	# 储藏室4.5x3.5: 暗拥挤纸箱货架, 保留前侧通道, 后巷门锁闭预留
+	var wall := mat_color(Color(0.42, 0.40, 0.34), 0.95)
+	var wall_dark := mat_color(Color(0.30, 0.29, 0.25), 0.95)
+	var floor_m := mat_color(Color(0.20, 0.19, 0.17), 0.6, 0.05)
+	var carton := mat_color(Color(0.42, 0.33, 0.22), 0.9)
+	var carton2 := mat_color(Color(0.40, 0.31, 0.21), 0.9)
+	var steel := mat_color(Color(0.38, 0.40, 0.42), 0.4, 0.65)
+	box(ali_s_root, Vector3(ALI_S_X + 2.25, -0.05, -1.75),
+		Vector3(4.9, 0.1, 3.9), floor_m)
+	box(ali_s_root, Vector3(ALI_S_X + 2.25, 1.45, -3.59),
+		Vector3(4.9, 2.9, 0.18), wall)
+	box(ali_s_root, Vector3(ALI_S_X - 0.09, 1.45, -1.75),
+		Vector3(0.18, 2.9, 3.7), wall_dark)
+	# 东端墙后巷卸货门洞(z=0.85净宽0.95)门扇锁闭
+	box(ali_s_root, Vector3(ALI_S_X + 4.59, 1.45, -0.19),
+		Vector3(0.18, 2.9, 0.38), wall_dark)
+	box(ali_s_root, Vector3(ALI_S_X + 4.59, 1.45, -2.41),
+		Vector3(0.18, 2.9, 2.18), wall_dark)
+	box(ali_s_root, Vector3(ALI_S_X + 4.59, 2.50, -0.85),
+		Vector3(0.18, 0.8, 0.95), wall_dark)
+	box(ali_s_root, Vector3(ALI_S_X + 4.52, 1.05, -0.85),
+		Vector3(0.06, 2.1, 0.94), steel)
+	box(ali_s_root, Vector3(ALI_S_X + 4.48, 1.55, -0.85),
+		Vector3(0.03, 0.16, 0.6), mat_color(Color(0.70, 0.64, 0.48), 0.7))
+	cyl(ali_s_root, Vector3(ALI_S_X + 4.44, 1.02, -0.50), 0.03, 0.14,
+		steel, L_WORLD, Vector3(0, 0, PI / 2))
+	# 纸箱堆/货架/账本桌/锁柜(程序件, 专属GLB列缺素材)
+	for bx in [[0.75, 3.05, 0.55], [2.2, 3.05, 0.75], [3.7, 3.0, 0.65],
+			[0.65, 1.95, 0.45], [4.05, 1.95, 0.5]]:
+		box(ali_s_root, Vector3(ALI_S_X + float(bx[0]),
+			float(bx[2]) / 2.0, -float(bx[1])),
+			Vector3(1.0, float(bx[2]), 0.65), carton)
+		box(ali_s_root, Vector3(ALI_S_X + float(bx[0]) + 0.08,
+			float(bx[2]) + 0.22, -float(bx[1])),
+			Vector3(0.8, 0.44, 0.55), carton2)
+		box(ali_s_root, Vector3(ALI_S_X + float(bx[0]),
+			float(bx[2]) + 0.01, -float(bx[1])),
+			Vector3(1.02, 0.03, 0.14),
+			mat_color(Color(0.58, 0.50, 0.36), 0.85))
+		blob(ali_s_root, Vector3(ALI_S_X + float(bx[0]), 0.015,
+			-float(bx[1]) + 0.08), 1.0)
+	# 账本桌+旧账本+送货清单板
+	box(ali_s_root, Vector3(ALI_S_X + 2.2, 0.78, -3.05),
+		Vector3(1.1, 0.06, 0.6), mat_color(Color(0.34, 0.25, 0.16), 0.8))
+	box(ali_s_root, Vector3(ALI_S_X + 2.2, 0.84, -3.05),
+		Vector3(0.55, 0.05, 0.4), mat_color(Color(0.78, 0.72, 0.56), 0.85))
+	box(ali_s_root, Vector3(ALI_S_X + 3.1, 1.9, -3.48),
+		Vector3(0.8, 1.0, 0.04), mat_color(Color(0.50, 0.46, 0.36), 0.85))
+	# 锁柜
+	box(ali_s_root, Vector3(ALI_S_X + 0.75, 0.95, -3.15),
+		Vector3(0.9, 1.9, 0.5), steel)
+	cyl(ali_s_root, Vector3(ALI_S_X + 1.05, 1.0, -2.88), 0.05, 0.06,
+		mat_color(Color(0.55, 0.48, 0.28), 0.35, 0.8),
+		L_WORLD, Vector3(PI / 2, 0, 0))
+	# 天花后段+一盏暗灯
+	box(ali_s_root, Vector3(ALI_S_X + 2.25, 2.95, -2.7),
+		Vector3(4.9, 0.14, 1.8), wall_dark)
+	var bulb_m := _apt_emissive(Color(1.0, 0.82, 0.55), 0.9)
+	ali_emissives.append([bulb_m, 0.9, "store"])
+	box(ali_s_root, Vector3(ALI_S_X + 2.25, 2.78, -1.9),
+		Vector3(0.9, 0.05, 0.16), bulb_m)
+	_ali_light(ali_s_root, Vector3(ALI_S_X + 2.25, 2.5, -1.9),
+		Color(1.0, 0.82, 0.58), 0.85, 4.5, "store")
+	_ali_light(ali_s_root, Vector3(ALI_S_X + 2.25, 1.8, 0.9),
+		Color(0.80, 0.86, 1.0), 0.55, 6.0, "window")
+	ali_s_root.visible = false
+
+func _update_lin(dt: float) -> void:
+	if not lin_spr:
+		return
+	var show := hero_level == 8 and story_dead
+	lin_spr.visible = show
+	lin_blob.visible = show
+	if not show:
+		return
+	lin_act_t += dt
+	# 日常: 柜台记账 -> 货架整理 -> 称重台 -> 柜台接电话/休息
+	var spots := [Vector2(ALI_X + 2.05, -2.95),
+		Vector2(ALI_X + 4.35, -2.85), Vector2(ALI_X + 8.10, -2.75),
+		Vector2(ALI_X + 2.05, -2.95)]
+	var tgt: Vector2 = spots[lin_routine % spots.size()]
+	var cur := Vector2(lin_spr.position.x, lin_spr.position.z)
+	var d := tgt - cur
+	if exam_active or (shop_panel and shop_panel.visible
+			and cur_shop == "12.9"):
+		_anim_smooth(lin_spr, lin_act_t * 1.2)  # 对话/递商品
+	elif d.length() > 0.08:
+		var step := minf(d.length(), dt * 0.8)
+		cur += d.normalized() * step
+		lin_spr.position.x = cur.x
+		lin_spr.position.z = cur.y
+		lin_spr.flip_h = d.x < 0.0
+		lin_phase += step / 0.42
+		_anim_smooth(lin_spr, lin_phase)
+	else:
+		_anim_smooth(lin_spr, lin_act_t * 0.9)
+		if lin_act_t > 9.0:
+			lin_act_t = 0.0
+			lin_routine = (lin_routine + 1) % spots.size()
+	lin_spr.position.y = 0.95
+	lin_blob.position = Vector3(lin_spr.position.x, 0.02,
+		lin_spr.position.z + 0.06)
+
+func _ali_fact_count() -> int:
+	var n := 0
+	for k in ["ledger", "goods", "witness"]:
+		if ali_facts.has(k):
+			n += 1
+	return n
+
+func _ali_lin_talk() -> void:
+	hero_dir = -1
+	if ali_quest_stage == 2 and _ali_fact_count() >= 2:
+		_p14_say([["Hao", "林姨。账本上那份饭，收的不是饭钱。"
+			+ "他没身份，你就按月收他一笔，名目写的是寄存费。"],
+			["林姨", "……他躲在后巷那间没窗的屋里，公司查一次，"
+			+ "他就得换个地方。我给他留饭、留门，收点钱怎么了？"],
+			["林姨", "你想替他出头，还是想分一杯？说清楚。"]],
+			"ali_confront")
+		return
+	if ali_quest_stage == 1:
+		_p14_say([["林姨", "送货单你看见了？那份饭别多问。"
+			+ "储藏室门开着，搬货的活在柜台接，干完给你结钱。"]],
+			"ali_menu")
+		return
+	_p14_say([["林姨", "买什么自己拿，柜台结账。没钱能赊，"
+		+ "账记本子上。搬货送货也有活，看你肯不肯干。"]], "ali_menu")
+
+func _ali_credit_talk() -> void:
+	if ali_debt > 0:
+		_p14_say([["林姨", "你欠我€%d。柜台面板里能还，"
+			% ali_debt + "也可以打开赊账继续拿——上限六十，"
+			+ "别把我这小店吃垮。"]])
+	else:
+		_p14_say([["林姨", "没欠账。柜台面板打开赊账开关，"
+			+ "没钱也能先拿吃的，上限六十，记得还。"]])
+
+func _ali_settle_quest(how: String) -> void:
+	if ali_reward_done or ali_quest_stage >= 5:
+		return
+	ali_reward_done = true
+	ali_choice = how
+	ali_quest_stage = 5
+	match how:
+		"help":
+			ali_lin_rel += 3
+			ali_staff_door_open = true
+			_p14_say([["Hao", "后巷卸货门今晚开一条缝，他从那走。"
+				+ "饭钱我补你，保护费到此为止。"],
+				["林姨", "……你这人，穷得叮当响还替别人出头。"
+				+ "行。以后你来买东西，我给你让一点。"]])
+		"debt_collect":
+			ali_lin_rel += 1
+			p14_money += 50
+			ali_staff_door_open = true
+			_p14_say([["Hao", "我替你去收。他欠多少，我带回来多少，"
+				+ "我的跑腿费另算。"],
+				["林姨", "五十，先给你。收不回来，账算你头上——"
+				+ "这条街的规矩，你懂。"]])
+		"sell":
+			ali_lin_rel -= 3
+			p14_money += 80
+			p14_attitude += 1
+			_p14_say([["Hao", "（我把账本页码和后巷门牌，"
+				+ "原样告诉了阿May。）"],
+				["阿May", "八十。林姨那本账，够我在BAR用一阵了。"
+				+ "你学坏了，Hao。"]])
+	_p14_save()
+	_update_p14_hud()
+
+func _ali_action(action: String) -> void:
+	if not story_dead:
+		return
+	match action:
+		"ali_exit":
+			_exit_ali()
+		"ali_staff":
+			if ali_staff_door_open:
+				_ali_to_storage()
+			else:
+				_p14_say([["Hao", "员工门锁着。门后是储藏室，"
+					+ "纸箱和冷柜的嗡鸣隔着木门。"]])
+		"ali_s_exit":
+			_ali_to_surface()
+		"ali_s_backdoor":
+			ali_back_hook = true
+			_p14_say([["Hao", "后巷卸货门，铁锁锈死了。"
+				+ "门缝里是后巷的雨味——现在还出不去。"]])
+			_p14_save()
+		"ali_g01":
+			_ali_lin_talk()
+		"ali_g02", "ali_g03", "ali_g04":
+			_open_shop("12.9")
+		"ali_g05":
+			if ali_quest_stage >= 1 and not ali_facts.has("goods"):
+				ali_facts["goods"] = true
+				if ali_quest_stage < 2:
+					ali_quest_stage = 2
+				_p14_say([["Hao", "果蔬台下压着一袋分好的饭菜，"
+					+ "标签只写门牌不写名字，份量比卖的都足。"]])
+				_p14_save()
+			else:
+				_open_shop("12.9")
+		"ali_g08":
+			_p14_say([["Hao", "购物篮摞在门口。林姨说篮子丢一个，"
+				+ "她就从谁的账上扣一个。"]])
+		"ali_s_ledger":
+			if ali_quest_stage >= 1 and not ali_facts.has("ledger"):
+				ali_facts["ledger"] = true
+				if ali_quest_stage < 2:
+					ali_quest_stage = 2
+				_p14_say([["Hao", "旧账本最后一页：后巷门牌，每月一笔"
+					+ "寄存费，金额够买一个月的饭。没有名字。"]])
+				_p14_save()
+			else:
+				_p14_say([["Hao", "送货清单和赊账簿摞在一起，"
+					+ "字迹密密麻麻。林姨的记性全在这本子上。"]])
+		"ali_s_goods":
+			if ali_quest_stage >= 1 and not ali_facts.has("goods"):
+				ali_facts["goods"] = true
+				if ali_quest_stage < 2:
+					ali_quest_stage = 2
+				_p14_say([["Hao", "纸箱后藏着一箱没上架的罐头和米，"
+					+ "箱面写着后巷门牌——留饭的存货。"]])
+				_p14_save()
+			else:
+				_p14_say([["Hao", "纸箱摞到天花板，意面、罐头、油。"
+					+ "通道只留一人宽，林姨说这叫会过日子。"]])
+		"ali_s_lock":
+			_p14_say([["Hao", "锁柜打不开。钥匙在林姨腰上，"
+				+ "和零钱袋挂在一起。"]])
+
+func _run_alitest() -> void:
+	if alitest_done:
+		return
+	alitest_done = true
+	var fails := 0
+	DirAccess.remove_absolute("user://nightingale_p14.cfg")
+	_p14_setup_free()
+	ali_quest_stage = 0; ali_facts = {}; ali_choice = ""
+	ali_lin_rel = 0; ali_debt = 0; ali_staff_door_open = false
+	ali_reward_done = false; ali_back_hook = false
+	ali_stock_day = -1; ali_credit_mode = false
+	p14_jobs_done.clear()
+	p14_money = 100
+	p14_clock = 10 * 60
+	hero_level = 0; hero_x = 8.0; hero_zoff = 0.0
+	_apply_level_visibility()
+	# 街道两段式进杂货(入口x=12.9不变)
+	_click_dot("shop_12.9"); _nav_until_done()
+	if hero_level != 0 or armed_dot != "shop_12.9":
+		fails += 1; print("FAIL ali door stand level=", hero_level)
+	_click_dot("shop_12.9"); _nav_until_done()
+	if hero_level != 8 or absf(hero_x - (ALI_X + 0.7)) > 0.15:
+		fails += 1; print("FAIL ali enter level=", hero_level, " x=", hero_x)
+	if not ali_root.visible or not lin_spr.visible:
+		fails += 1; print("FAIL ali visible/lin")
+	# 员工门初始锁闭
+	_click_dot("ali_staff"); _nav_until_done()
+	_click_dot("ali_staff"); _p14_finish_dialogue()
+	if hero_level != 8 or ali_staff_door_open:
+		fails += 1; print("FAIL ali staff locked")
+	# 购买入背包+库存减少+赊账+还账
+	_click_dot("ali_g02"); _nav_until_done()
+	_click_dot("ali_g02"); _p14_finish_dialogue()
+	if not shop_panel.visible:
+		fails += 1; print("FAIL ali shop open")
+	var money0 := p14_money
+	var inv0 := int(p14_inv.get("raw_food", 0))
+	_buy("raw_food", _shop_price(9))
+	if p14_money != money0 - _shop_price(9) \
+			or int(p14_inv.get("raw_food", 0)) != inv0 + 1 \
+			or int(ali_stock.get("raw_food", 0)) != 7:
+		fails += 1; print("FAIL ali buy money=", p14_money,
+			" stock=", ali_stock)
+	ali_credit_mode = true
+	p14_money = 0
+	_buy("snack", _shop_price(6))
+	ali_credit_mode = false
+	if ali_debt != _shop_price(6):
+		fails += 1; print("FAIL ali credit debt=", ali_debt)
+	p14_money = 50
+	_ali_repay(); _p14_finish_dialogue()
+	if ali_debt != 0 or p14_money != 50 - _shop_price(6):
+		fails += 1; print("FAIL ali repay money=", p14_money)
+	# 送货发现留饭 -> 开储藏门 -> 账本+货物调查 -> 摊牌帮助
+	cur_shop = "12.9"
+	_do_job(JOB_DEFS["12.9"][0]); _p14_finish_dialogue()
+	if ali_quest_stage != 1 or not ali_staff_door_open:
+		fails += 1; print("FAIL ali quest stage1")
+	shop_panel.visible = false
+	_click_dot("ali_staff"); _nav_until_done()
+	_click_dot("ali_staff")
+	if hero_level != 10:
+		fails += 1; print("FAIL ali storage level=", hero_level)
+	_click_dot("ali_s_ledger"); _nav_until_done()
+	_click_dot("ali_s_ledger"); _p14_finish_dialogue()
+	_click_dot("ali_s_goods"); _nav_until_done()
+	_click_dot("ali_s_goods"); _p14_finish_dialogue()
+	if not ali_facts.has("ledger") or not ali_facts.has("goods") \
+			or ali_quest_stage != 2:
+		fails += 1; print("FAIL ali facts ", ali_facts)
+	_click_dot("ali_s_backdoor"); _nav_until_done()
+	_click_dot("ali_s_backdoor"); _p14_finish_dialogue()
+	if hero_level != 10 or not ali_back_hook:
+		fails += 1; print("FAIL ali backdoor locked")
+	_click_dot("ali_s_exit"); _nav_until_done()
+	_click_dot("ali_s_exit")
+	if hero_level != 8:
+		fails += 1; print("FAIL ali back surface level=", hero_level)
+	_click_dot("ali_g01"); _nav_until_done()
+	_click_dot("ali_g01"); _p14_finish_dialogue()
+	if pending_choice != "ali_confront":
+		fails += 1; print("FAIL ali confront ", pending_choice)
+	_choice_picked("ali_help"); _p14_finish_dialogue()
+	if ali_quest_stage != 5 or ali_choice != "help" or ali_lin_rel < 3:
+		fails += 1; print("FAIL ali settle stage=", ali_quest_stage)
+	var money1 := p14_money
+	_ali_settle_quest("sell"); _p14_finish_dialogue()
+	if p14_money != money1 or ali_choice != "help":
+		fails += 1; print("FAIL ali repeat reward")
+	# 存档在杂货 -> 读档位置/支线/库存/门锁一致
+	_p14_save()
+	hero_level = 0; hero_x = 0.0
+	if not _p14_load():
+		fails += 1; print("FAIL ali load")
+	_p14_finish_dialogue()
+	if hero_level != 8 or ali_quest_stage != 5 \
+			or not ali_staff_door_open \
+			or int(ali_stock.get("raw_food", 0)) != 7:
+		fails += 1; print("FAIL ali load state level=", hero_level,
+			" stage=", ali_quest_stage, " stock=", ali_stock)
+	# 出门回街道
+	_click_dot("ali_exit"); _nav_until_done()
+	_click_dot("ali_exit"); _nav_until_done()
+	if hero_level != 0 or absf(hero_x - 12.9) > 0.1:
+		fails += 1; print("FAIL ali exit level=", hero_level, " x=", hero_x)
+	# 前墙全删: z≈0平面只许左侧门框(x<1.3)
+	var front_meshes := 0
+	var stack: Array = [ali_root]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		for ch in nd.get_children():
+			stack.append(ch)
+		if nd is MeshInstance3D:
+			var gp := (nd as MeshInstance3D).global_position
+			if gp.z > -0.1 and gp.x > ALI_X + 1.3:
+				front_meshes += 1
+				print("ALI front wall mesh at ", gp)
+	if front_meshes > 0:
+		fails += 1; print("FAIL ali front wall meshes ", front_meshes)
+	print("ALITEST ", "PASS enter-stafflock-buy-credit-job-quest-"
+		+ "storage-confront-save-exit" if fails == 0
+		else "FAIL %d" % fails)
+	get_tree().quit()
