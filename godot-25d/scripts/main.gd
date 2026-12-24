@@ -14481,6 +14481,7 @@ func _run_bardemo(delta: float) -> void:
 		hero_level = 0; hero_x = -17.5; hero_zoff = 0.0
 		_apply_level_visibility()
 		_update_p14_hud()
+		_unlock_audio()  # 有声演示: 街道->BAR场所音交叉淡化
 		bardemo_stage = 1
 	elif bardemo_stage == 1 and t > 0.4:
 		_click_dot("shop_-13.6")
@@ -14521,6 +14522,7 @@ func _run_bardemo(delta: float) -> void:
 		get_tree().quit()
 		return
 	_nav_step(delta)
+	_update_audio_mix(delta)
 	cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
 	_set_state(t)
 	if int(t * 10.0) != int((t - delta) * 10.0) and t > 0.5:
