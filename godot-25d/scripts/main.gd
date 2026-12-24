@@ -193,7 +193,7 @@ var corpse_method := ""  # may=阿May收尸人 self=自己转移藏匿
 var blood_cleaned := false  # v23 血迹已清理（可选）
 var may_debt := 0  # 欠阿May的收尸钱（现金不足时记账）
 var blood_decals: Array = []
-var clue_hole_nodes: Array = []  # v25 弹孔贴花（橙涟漪点光晕用）
+var clue_hole_nodes: Array = []  # v25 弹孔贴花（黄感叹号光晕用）
 var clue_shell_nodes: Array = []
 var clue_token_node: MeshInstance3D
 var status_label: Label
@@ -1734,7 +1734,7 @@ func _build_characters() -> void:
 	woman_blob = blob(self, Vector3(woman_x, 0.02, woman_z + 0.06), 0.85)
 	_register_char_lighting(woman, Color(0.80, 0.68, 0.60), 1.0, woman_blob)  # 映月同主角光影(室内暖压基底)
 	woman_outlines = _sprite_outlines(Color(1, 1, 1))  # v25 白涟漪点代白点
-	# v25 尸体橙涟漪点副本（遗体未处理时描映月轮廓）
+	# v25 尸体黄感叹号副本（遗体未处理时描映月轮廓）
 	for pd in p13_dots:
 		if String(pd["id"]) == "corpse":
 			var copies := _sprite_outlines(Color(1.0, 0.62, 0.16))
@@ -2152,7 +2152,7 @@ func _build_cameras_and_viewports() -> void:
 	zone_label.visible = not pano
 	layer.add_child(zone_label)
 	var caption := Label.new()
-	caption.text = "NIGHTINGALE · 点击移动 · 靠近物件白点涟漪，点物件互动 · 双指放大"
+	caption.text = "NIGHTINGALE · 点击移动 · 靠近物件细感叹号靠近才显，点物件互动 · 双指放大"
 	caption.position = Vector2(12, VIEW.y - 24)
 	caption.z_index = 100
 	caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -2634,12 +2634,58 @@ func _apply_all_char_lighting(t: float) -> void:
 		_apply_char_lighting(entry, k)
 
 func _dot_fade(dist: float, keep := false) -> float:
-	# v15：交互点只在靠近时渐显（2.4m 内全显，4.2m 外不显示不误触）；
-	# 已选目标/站定目标保持可见，避免走近途中消失。
+	# Hao 2026-12-24 23:53: 普通互动细感叹号仅靠近2米内显示(1.5m内全显,
+	# 2m外消失不挡画面); keep=任务/事件黄标或已选目标, 无距离限制。
 	if keep:
 		return 1.0
-	var k := clampf((4.2 - dist) / 1.8, 0.0, 1.0)
+	var k := clampf((2.0 - dist) / 0.5, 0.0, 1.0)
 	return k * k * (3.0 - 2.0 * k)
+
+var _mark_tex: ImageTexture = null
+func _excl_texture() -> ImageTexture:
+	# 很细的感叹号(程序生成, 无二进制资产): 细竖杆微收尖 + 小圆点, 柔边
+	if _mark_tex:
+		return _mark_tex
+	var img := Image.create(24, 72, false, Image.FORMAT_RGBA8)
+	for y in 72:
+		for x in 24:
+			var a := 0.0
+			if y >= 4 and y <= 46:  # 竖杆: 宽约3px, 下端收尖
+				var hw := 2.3 - clampf((float(y) - 34.0) / 12.0, 0.0, 1.0) * 0.9
+				a = clampf(hw + 0.5 - absf(float(x) - 11.5), 0.0, 1.0)
+			elif y >= 56 and y <= 67:  # 圆点
+				var d := Vector2(float(x) - 11.5, float(y) - 61.5).length()
+				a = clampf(3.8 - d, 0.0, 1.0)
+			if a > 0.0:
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+	# 深色描边: 亮招牌/墙面前也读得出, 仍细
+	var src := img.duplicate() as Image
+	for y in 72:
+		for x in 24:
+			if src.get_pixel(x, y).a > 0.05:
+				continue
+			var near := false
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					var nx := x + dx; var ny := y + dy
+					if nx >= 0 and nx < 24 and ny >= 0 and ny < 72 \
+							and src.get_pixel(nx, ny).a > 0.4:
+						near = true
+			if near:
+				img.set_pixel(x, y, Color(0.02, 0.02, 0.03, 0.85))
+	_mark_tex = ImageTexture.create_from_image(img)
+	return _mark_tex
+
+func _mark_quad(mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.17, 0.51)  # 细长感叹号, 不挡画面
+	q.material = mat
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = L_WORLD
+	mi.visible = false
+	return mi
 
 func _hide_interact_dots() -> void:
 	# 进战斗瞬间全藏交互提示(白点/橙点/线索提示/点击标记), 不等下一帧_set_state
@@ -3024,7 +3070,7 @@ func _set_state(t: float) -> void:
 			if pending_apt == di: pending_apt = -1
 		var keep_a := not done_a and (armed_apt == di or pending_apt == di)
 		var fade_a := _dot_fade(absf(hero_x - float(dd["stand"])), keep_a)
-		# v25 白色涟漪点慢闪（周期约2.9秒）；同物件橙涟漪点在场时白涟漪点让位
+		# v25 白色涟漪点慢闪（周期约2.9秒）；同物件黄感叹号在场时白涟漪点让位
 		var orange_on := story_dead and String(dd.get("orange_id", "")) != "" \
 			and not _p13_dot_done(String(dd["orange_id"]))
 		var a_arm := armed_apt == di
@@ -3045,13 +3091,18 @@ func _set_state(t: float) -> void:
 		elif int(cd["level"]) in [6, 7]:
 			cdist2 = Vector2(hero_x, hero_clinic_z).distance_to(
 				Vector2(float(cd["stand"]), float(cd.get("stand_z", 0.85))))
-		var fade_c := _dot_fade(cdist2, keep_c)
-		var pulse2 := (0.72 + 0.28 * sin(t * (5.0 if armed else 2.6) \
+		var quest_c := _dot_is_quest(String(cd["id"]))
+		var fade_c := _dot_fade(cdist2, keep_c or quest_c)
+		var pulse2 := (0.85 + 0.15 * sin(t * (5.0 if armed else 2.2) \
 			+ float(di) * 0.7)) * fade_c
-		(cd["mat"] as StandardMaterial3D).albedo_color.a = pulse2
-		(cd["node"] as MeshInstance3D).scale = Vector3.ONE * \
-			(((1.05 + 0.35 * pulse2) if armed else (0.85 + 0.30 * pulse2)) \
-			* (0.55 + 0.45 * fade_c))
+		var cmat := cd["mat"] as StandardMaterial3D
+		cmat.albedo_color = Color(1.0, 0.82, 0.15, pulse2) if quest_c \
+			else Color(1, 1, 1, pulse2)
+		var cnode := cd["node"] as MeshInstance3D
+		cnode.position = Vector3((cd["pos"] as Vector3).x,
+			(cd["pos"] as Vector3).y + sin(t * 2.2 + float(di) * 0.7) * 0.035,
+			(cd["pos"] as Vector3).z + 1.6)  # 浮动; 前移免被招牌/雨棚深度吃掉
+		cnode.scale = Vector3.ONE * (1.25 if armed else 1.0)
 		var dot_ok := not battle_active  # 战斗中街道/场景白点全藏(原仅battle/office_in判了)
 		if String(cd["id"]) == "battle":
 			dot_ok = story_dead and p14_stage >= 5 and not battle_done \
@@ -3077,8 +3128,8 @@ func _set_state(t: float) -> void:
 		var parmed := not done and p13_armed == String(pd["id"])
 		var keep_p := parmed or (not done and p13_pending == String(pd["id"]))
 		var cdist := absf(hero_x - float(pd["stand"]))
-		var fade_p := _dot_fade(cdist, keep_p)
-		# v25 橙色涟漪点慢闪，与白涟漪点区分；处理完消失（v24规则）
+		var fade_p := _dot_fade(cdist, true)  # 线索=任务类, 黄标无距离限制
+		# v25 黄色感叹号慢闪，与白涟漪点区分；处理完消失（v24规则）
 		var pp := (0.95 if parmed else \
 			0.82 + 0.18 * sin(t * 2.2)) * fade_p
 		_outline_alpha(pd, pp)
@@ -3096,9 +3147,9 @@ func _set_state(t: float) -> void:
 				clue_hint_label.text = "◇ 线索在%s · 约 %.0f 米" % \
 					["东边 →" if nearest_dir > 0 else "← 西边", nearest_clue]
 			elif p13_armed != "":
-				clue_hint_label.text = "◇ 再点橙色涟漪点查看"
+				clue_hint_label.text = "◇ 再点黄色感叹号查看"
 			else:
-				clue_hint_label.text = "◇ 橙色涟漪点是线索 · 走近点物件"
+				clue_hint_label.text = "◇ 黄色感叹号是线索 · 走近点物件"
 		else:
 			clue_hint_label.visible = false
 	if hero_blood_spr:
@@ -3116,7 +3167,7 @@ func _set_state(t: float) -> void:
 			0.72 + 0.26 * sin(t * 2.2)) * fade_w
 		_sprite_outline_sync(woman_outlines, wp, false and hero_level == 3 \
 			and opening_phase == 9 and not story_dead and fade_w > 0.02)
-	# v25 尸体橙涟漪点副本跟随映月帧（遗体处理后改描血迹，见 _outline_visible）
+	# v25 尸体黄感叹号副本跟随映月帧（遗体处理后改描血迹，见 _outline_visible）
 	for pd2 in p13_dots:
 		if String(pd2["id"]) == "corpse":
 			_sprite_outline_sync(pd2.get("sprite_outlines", []), 1.0, false, true)
@@ -3153,6 +3204,13 @@ func _process(delta: float) -> void:
 			if clinic_guests and hero_level == 6:
 				clinic_guests.populate_instant()
 			_apply_level_visibility(); _update_doctor(0.016)
+		if shot_name.begins_with("mark-") and shot_frame == 8:
+			story_dead = true; p14_called = true; p14_met_may = false
+			p14_stage = 5; battle_done = false
+			if shot_name == "mark-bar":
+				hero_x = BAR_X + 4.95; hero_bar_z = 1.22
+				if bar_guests: bar_guests.populate_instant()
+			_apply_level_visibility()
 		if shot_name == "bag-durability" and shot_frame == 8:
 			story_dead = true; p14_weapon_dur = 38.0; p14_money = 86
 			_update_p14_hud(); bag_panel.visible = true; _refresh_bag()
@@ -5480,8 +5538,8 @@ func _furn(parent: Node, name: String, x: float, z: float, scale_f := 2.0,
 # ================= v25 安全屋描边（Hao 定：白色涟漪点慢闪代替白点） =================
 # 家具真轮廓：复制网格+法线外扩着色器（背面剔除正面，只露轮廓边）；
 # 无实体/贴花物件：边框或放大光晕副本。点击判物件矩形（+手指余量），
-# 处理完描边消失（v24 规则）；橙色涟漪点=线索/搜查，与白涟漪点区分，
-# 同物件橙涟漪点在场时白涟漪点让位。街道白点暂不变。
+# 处理完描边消失（v24 规则）；黄色感叹号=线索/搜查，与白涟漪点区分，
+# 同物件黄感叹号在场时白涟漪点让位。街道白点暂不变。
 const OUTLINE_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_front, blend_mix, depth_draw_never;
@@ -5603,43 +5661,18 @@ func _make_outlines(refs: Array, frames: Array, col: Color,
 	return {"nodes": nodes, "mats": mats}
 
 func _make_ripple(pos: Vector3, col: Color) -> Dictionary:
-	# 白点水涟漪提示(替代白线描边): 中心小点 + 两圈扩散涟漪环, 线索用橙色同理
-	var nodes: Array = []
-	var mats: Array = []
+	# Hao 23:53: 白点/涟漪全换很细感叹号, 轻微上下浮动(见_outline_alpha)
 	var cm := _outline_std_mat(Color(col.r, col.g, col.b, 0.95))
-	mats.append(cm)
-	var dot := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.045; sm.height = 0.09; sm.radial_segments = 12; sm.rings = 6
-	sm.material = cm
-	dot.mesh = sm
+	cm.albedo_texture = _excl_texture()
+	cm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	cm.no_depth_test = true
+	cm.render_priority = 20
+	var dot := _mark_quad(cm)
 	dot.position = pos
-	dot.scale = Vector3(1, 1, 0.35)
-	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	dot.layers = L_WORLD
-	dot.visible = false
 	dot.set_meta("ripple", 0)
+	dot.set_meta("base_y", pos.y)
 	add_child(dot)
-	nodes.append(dot)
-	for k in 2:
-		var rm := _outline_std_mat(Color(col.r, col.g, col.b, 0.6))
-		mats.append(rm)
-		var ring := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.085; tm.outer_radius = 0.105
-		tm.rings = 28; tm.ring_segments = 6
-		tm.material = rm
-		ring.mesh = tm
-		ring.position = pos
-		ring.rotation.x = PI / 2.0  # 环面朝镜头
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.layers = L_WORLD
-		ring.visible = false
-		ring.set_meta("ripple", k + 1)
-		ring.set_meta("rmat", rm)
-		add_child(ring)
-		nodes.append(ring)
-	return {"nodes": nodes, "mats": mats}
+	return {"nodes": [dot], "mats": [cm]}
 
 func _outline_alpha(d: Dictionary, a: float) -> void:
 	var col: Color = d.get("ocol", Color.WHITE)
@@ -5651,22 +5684,13 @@ func _outline_alpha(d: Dictionary, a: float) -> void:
 			(m as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, a)
 	for sp in d.get("sprite_outlines", []):
 		(sp as Sprite3D).modulate = Color(col.r, col.g, col.b, a)
-	# 涟漪扩散: 两圈错相放大淡出, 中心点呼吸
-	var now := Time.get_ticks_msec() / 1000.0
+	# 细感叹号轻微上下浮动(±3.5cm, 慢)
+	var now := t_now
 	for n in d.get("outlines", []):
 		var node := n as Node3D
-		if not node.has_meta("ripple"):
-			continue
-		var k := int(node.get_meta("ripple"))
-		if k == 0:
-			var bs := 1.0 + 0.18 * sin(now * 3.2)
-			node.scale = Vector3(bs, bs, 0.35)
-		else:
-			var ph := fmod(now * 0.55 + float(k - 1) * 0.5, 1.0)
-			var sc := 0.7 + ph * 2.1
-			node.scale = Vector3(sc, sc, 1.0)
-			(node.get_meta("rmat") as StandardMaterial3D).albedo_color = \
-				Color(col.r, col.g, col.b, a * (1.0 - ph) * 0.85)
+		if node.has_meta("ripple"):
+			node.position.y = float(node.get_meta("base_y")) \
+				+ sin(now * 2.2 + node.position.x * 0.7) * 0.035
 
 func _outline_visible(d: Dictionary, vis: bool) -> void:
 	for n in d.get("outlines", []):
@@ -6455,7 +6479,7 @@ func _build_p13() -> void:
 	hero_blood_spr.layers = L_WORLD
 	hero_blood_spr.visible = false
 	add_child(hero_blood_spr)
-	# v25 线索/搜查橙色涟漪点（死亡后出现，两段式查看；处理完消失）
+	# v25 线索/搜查黄色感叹号（死亡后出现，两段式查看；处理完消失）
 	_add_p13_dot("corpse", APT_X + 10.55, 1,
 		Vector4(11.35, 0.45, 1.9, 0.9), 0.95)  # 映月副本+血迹光晕
 	_add_p13_dot("token", APT_X + 11.15, 1,
@@ -6467,7 +6491,7 @@ func _build_p13() -> void:
 		Vector4(15.05, 1.75, 3.4, 1.3), -1.7, [], [], clue_hole_nodes)
 	_add_p13_dot("tv", APT_X + 8.38, -1,
 		Vector4(8.38, 0.66, 0.78, 0.52), -1.1, [apt_furn_refs["tv"]])
-	# P1-4 搜查物件（橙涟漪点）：映月包/书桌抽屉/药柜/冰箱/衣柜/手机
+	# P1-4 搜查物件（黄感叹号）：映月包/书桌抽屉/药柜/冰箱/衣柜/手机
 	_add_p13_dot("bag", APT_X + 6.95, -1,
 		Vector4(6.95, 0.77, 0.46, 0.37), -0.6, [apt_furn_refs["bag"]])
 	_add_p13_dot("drawer", APT_X + 8.72, -1,
@@ -6514,9 +6538,9 @@ func _make_fx(pos: Vector3, col: Color, amount: int, life: float) -> GPUParticle
 func _add_p13_dot(id: String, stand: float, face: int, rect: Vector4,
 		z: float, refs: Array = [], frames: Array = [],
 		halos: Array = []) -> void:
-	# v25 橙色涟漪点慢闪代替琥珀点，与白涟漪点一眼区分
-	var col := Color(1.0, 0.62, 0.16)
-	# 线索橙色涟漪点(与白点同式, 颜色区分), 不再橙涟漪点/光晕
+	# v25 黄色感叹号慢闪代替琥珀点，与白涟漪点一眼区分
+	var col := Color(1.0, 0.82, 0.15)  # 任务/事件黄感叹号
+	# 线索黄色感叹号(与白点同式, 颜色区分), 不再黄感叹号/光晕
 	var made := _make_ripple(Vector3(APT_X + rect.x, rect.y * 1.18, z + 0.55), col)
 	var nodes: Array = made["nodes"]
 	var mats: Array = made["mats"]
@@ -6646,23 +6670,31 @@ func _dot_mat() -> StandardMaterial3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.no_depth_test = true
+	m.albedo_texture = _excl_texture()  # 细感叹号, 颜色由albedo_color染(白/黄)
 	return m
 
 func _add_dot(id: String, level: int, pos: Vector3, stand: float,
 		action: String, arg := 0.0, floor_i := -1, stand_z := -1.0) -> void:
 	var m := _dot_mat()
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.125
-	sm.height = 0.25
-	sm.material = m
-	mi.mesh = sm
+	var mi := _mark_quad(m)
 	mi.position = pos
-	mi.layers = L_WORLD
 	add_child(mi)
 	click_dots.append({"id": id, "level": level, "pos": pos, "stand": stand,
 		"action": action, "arg": arg, "floor": floor_i, "node": mi, "mat": m,
 		"stand_z": stand_z})
+
+func _dot_is_quest(id: String) -> bool:
+	# 任务/事件类黄感叹号无距离限制; 其余普通互动白标2米内
+	if id in ["battle", "office_in"]:
+		return true
+	if id == "bar_b01" and p14_called and not p14_met_may:
+		return true  # 去BAR见阿May
+	if id == "apt_door" and story_dead and p14_stage == 4:
+		return true  # 回家休息
+	if clinic_quest_stage in [1, 2] and id in ["clinic_staff",
+			"clinic_b_archive", "clinic_b_fridge", "clinic_b_bed"]:
+		return true  # 《两个名字》调查
+	return false
 
 func _build_click_dots() -> void:
 	# 店门（公寓门单列）/ 摊位 / 后巷 / 阴井盖 / 楼梯 / 鐵門：统一白点无文字
@@ -6729,14 +6761,7 @@ func _build_click_dots() -> void:
 	# NPC互动白点池(Hao 2026-12-24): 动态跟随客人/路人/店员, 靠近显示
 	for i in 24:
 		var nm := _dot_mat()
-		var nmi := MeshInstance3D.new()
-		var nsm := SphereMesh.new()
-		nsm.radius = 0.10
-		nsm.height = 0.20
-		nsm.material = nm
-		nmi.mesh = nsm
-		nmi.layers = L_WORLD
-		nmi.visible = false
+		var nmi := _mark_quad(nm)
 		add_child(nmi)
 		npc_dot_nodes.append({"node": nmi, "mat": nm, "info": {}})
 	# 点击反馈小标记（白色小环，落点闪现后淡出）
@@ -7137,12 +7162,17 @@ func _update_npc_dots(t: float) -> void:
 		elif hero_level == 6:
 			dist = Vector2(hero_x, hero_clinic_z).distance_to(
 				Vector2(spr.position.x, -spr.position.z))
-		var fade := _dot_fade(dist, not pending_npc.is_empty()
-			and pending_npc.get("spr") == spr)
-		node.visible = fade > 0.02 and not pano
-		node.position = spr.position + Vector3(0, 1.02, 0.06)
-		(slot["mat"] as StandardMaterial3D).albedo_color.a = \
-			(0.72 + 0.28 * sin(t * 2.6 + float(i) * 0.7)) * fade
+		var quest_n := (String(info["kind"]) == "may" and p14_called \
+				and not p14_met_may) or (String(info["kind"]) == "doctor" \
+				and clinic_quest_stage in [1, 2, 3])
+		var fade := _dot_fade(dist, quest_n or (not pending_npc.is_empty()
+			and pending_npc.get("spr") == spr))
+		node.visible = fade > 0.02 and not pano and not battle_active
+		node.position = spr.position + Vector3(0, 1.06 \
+			+ sin(t * 2.2 + float(i) * 0.7) * 0.035, 0.06)
+		(slot["mat"] as StandardMaterial3D).albedo_color = \
+			Color(1.0, 0.82, 0.15, 0.95 * fade) if quest_n \
+			else Color(1, 1, 1, 0.92 * fade)
 		slot["info"] = info
 	# 待对话NPC: 跟随站位走近, 到位自动对话
 	if not pending_npc.is_empty():
@@ -7317,7 +7347,7 @@ func _handle_click(screen_pos: Vector2) -> void:
 	var best := ""
 	var best_d := 64.0
 	if hero_level == 3 and story_dead:
-		# v25 点橙涟漪点物件本身；重叠时取面积最小（最具体）者
+		# v25 点黄感叹号物件本身；重叠时取面积最小（最具体）者
 		var clue_best := ""
 		var clue_area := 1e18
 		for pd in p13_dots:
@@ -7325,7 +7355,7 @@ func _handle_click(screen_pos: Vector2) -> void:
 				continue  # v24 处理完的描边消失、不可再点
 			var keep_p := p13_armed == String(pd["id"]) \
 				or p13_pending == String(pd["id"])
-			if _dot_fade(absf(hero_x - float(pd["stand"])), keep_p) <= 0.10:
+			if _dot_fade(absf(hero_x - float(pd["stand"])), true) <= 0.10:  # 黄标常显可点
 				continue
 			var pr := _screen_rect(pd["rect"], float(pd["z"]))
 			if pr.has_point(screen_pos) and pr.get_area() < clue_area:
@@ -7366,8 +7396,8 @@ func _handle_click(screen_pos: Vector2) -> void:
 			elif hero_level in [6, 7]:
 				cd_dist = Vector2(hero_x, hero_clinic_z).distance_to(Vector2(
 					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
-			if _dot_fade(cd_dist,
-					armed_dot == String(cd["id"]) \
+			if _dot_fade(cd_dist, _dot_is_quest(String(cd["id"]))
+					or armed_dot == String(cd["id"]) \
 					or pending_dot == String(cd["id"])) <= 0.10:
 				continue
 			var sp2: Vector2 = cam.unproject_position(cd["pos"])
@@ -7658,19 +7688,19 @@ func _run_clicktest() -> void:
 	if hero_level != 1 or hero_floor < 0.5:
 		fails += 1; print("FAIL stair climb level=", hero_level, " floor=", hero_floor)
 	# 10 v15 白点近显：远处不显、近处渐显；缩放限幅
-	if _dot_fade(6.0) > 0.01 or _dot_fade(4.2) > 0.01 \
-			or _dot_fade(2.0) < 0.99 or _dot_fade(3.3) < 0.2 \
-			or _dot_fade(3.3) > 0.8 or _dot_fade(9.0, true) < 0.99:
+	if _dot_fade(2.1) > 0.01 or _dot_fade(3.0) > 0.01 \
+			or _dot_fade(1.4) < 0.99 or _dot_fade(1.75) < 0.2 \
+			or _dot_fade(1.75) > 0.8 or _dot_fade(9.0, true) < 0.99:
 		fails += 1; print("FAIL dot proximity fade")
 	zoom_target = clampf(zoom_target * 99.0, 1.0, 2.4)
 	if zoom_target > 2.4:
 		fails += 1; print("FAIL zoom clamp")
 	zoom_target = 1.0; zoom_cur = 1.0
-	# 11 v25 线索橙色涟漪点（与白涟漪点区分）+ 安全屋无白点节点
+	# 11 v25 线索黄色感叹号（与白涟漪点区分）+ 安全屋无白点节点
 	for pd in p13_dots:
 		var mc: Color = pd["ocol"]
-		if mc.g > 0.75 or mc.b > 0.35:
-			fails += 1; print("FAIL clue outline not orange ", pd["id"], " ", mc)
+		if mc.g < 0.7 or mc.b > 0.35:
+			fails += 1; print("FAIL clue mark not yellow ", pd["id"], " ", mc)
 		if (pd["outlines"] as Array).is_empty():
 			fails += 1; print("FAIL clue outline empty ", pd["id"])
 	for ad in apt_dots:
@@ -8698,7 +8728,7 @@ func _unlock_audio() -> void:
 		elif pl is AudioStreamPlayer:
 			(pl as AudioStreamPlayer).play(float(offs.get(k, 0.0)))
 	if caption_label:
-		caption_label.text = "NIGHTINGALE · 点击移动 · 靠近物件白点涟漪，点物件互动 · 双指放大"
+		caption_label.text = "NIGHTINGALE · 点击移动 · 靠近物件细感叹号靠近才显，点物件互动 · 双指放大"
 	print("AUDIO UNLOCKED")
 
 func _fade_db(pl: Node, target: float, delta: float, speed := 1.6) -> void:
@@ -8881,24 +8911,24 @@ func _p14_search_count() -> int:
 func _p14_objective() -> String:
 	match p14_stage:
 		0:
-			return "目标：搜查公寓（橙色涟漪点 %d/5，先看信物）" % _p14_search_count()
+			return "目标：搜查公寓（黄色感叹号 %d/5，先看信物）" % _p14_search_count()
 		1:
 			if not p14_bandaged:
 				return "目标：包扎肩伤（背包里用绷带）"
 			if p14_hunger < 45.0 and not p14_ate:
 				return "目标：吃点东西（冰箱食材→灶台烹饪→餐桌进食），再打电话"
-			return "目标：用书桌旁手机联系阿May（橙色涟漪点）"
+			return "目标：用书桌旁手机联系阿May（黄色感叹号）"
 		2:
 			return "目标：出门去西边 BAR（x≈-13.6）进店见阿May"
 		3:
 			return "目标：准备物资 %d/2（BAR柜台/診所/杂货/修理交易）" % mini(p14_purchases, 2)
 		4:
 			if not corpse_handled:
-				return "目标：回公寓处理映月遗体（点尸体橙色涟漪点），再躺床休息"
+				return "目标：回公寓处理映月遗体（点尸体黄色感叹号），再躺床休息"
 			return "目标：回公寓（A楼入口），躺床休息存档"
 		_:
 			if not corpse_handled:
-				return "目标：处理映月遗体（回公寓点尸体橙色涟漪点），不能一直留着"
+				return "目标：处理映月遗体（回公寓点尸体黄色感叹号），不能一直留着"
 			return "P1-4 完成：线索指向废弃办公楼（P2-2）。自由活动，右上读档/背包存档" if battle_done else "目标：去东街（x≈18.6）——落单清道夫在盯梢，先解决他"
 
 func _p14_refresh_stage() -> void:
@@ -9616,7 +9646,7 @@ func _apt_action(i: int) -> void:
 		13:
 			if not corpse_handled:
 				_p14_say([["Hao", "睡不着。映月还躺在卧室地板上。"],
-					["Hao", "先处理她——点尸体橙色涟漪点，找阿May收尸，或自己藏匿。"]])
+					["Hao", "先处理她——点尸体黄色感叹号，找阿May收尸，或自己藏匿。"]])
 				return
 			_start_action("sleep", 5.0, func() -> void:
 				p14_clock += 180
@@ -10543,7 +10573,7 @@ func _run_v24demo() -> void:
 		get_tree().quit()
 
 func _run_v25demo() -> void:
-	# v25 演示：安全屋白涟漪点慢闪（厨房/起居）+ 橙涟漪点（卧室尸体/信物）
+	# v25 演示：安全屋白涟漪点慢闪（厨房/起居）+ 黄感叹号（卧室尸体/信物）
 	# + 处理完描边消失（同机位对比）
 	demo_frame += 1
 	_update_action(1.0 / 30.0)
@@ -14893,13 +14923,18 @@ func _build_clinic_basement() -> void:
 		Vector3(0.06, 2.1, 0.95), steel)
 	box(clinic_b_root, Vector3(CLINIC_B_X + 6.0, 2.98, -3.6),
 		Vector3(12.4, 0.16, 2.2), conc_dark)
-	# 入口下行楼梯(西端, 视觉台阶+扶手, 传送点在门前)
+	# 入口楼梯(西端): 上行朝西端出口/表层员工门方向, 台阶西高东低
+	# 向东下行进地下(Hao 2026-12-24 23:55 判原向东升高为反了);
+	# 扶手同坡向东降低, 传送站位不变(西端门前)
 	for i in 6:
-		box(clinic_b_root,
-			Vector3(CLINIC_B_X + 0.35 + i * 0.28, 0.10 + i * 0.17, -3.9),
+		var step := box(clinic_b_root,
+			Vector3(CLINIC_B_X + 0.35 + i * 0.28, 0.95 - i * 0.17, -3.9),
 			Vector3(0.28, 0.08, 0.9), conc_dark)
-	cyl(clinic_b_root, Vector3(CLINIC_B_X + 1.05, 1.25, -3.42),
-		0.025, 2.0, steel, L_WORLD, Vector3(0, 0, 1.05))
+		step.name = "ClinicBStair%d" % i
+	var rail := cyl(clinic_b_root,
+		Vector3(CLINIC_B_X + 1.05, 1.42, -3.42),
+		0.025, 1.75, steel, L_WORLD, Vector3(0, 0, 1.05))
+	rail.name = "ClinicBStairRail"
 	# 设施: 地下专属6GLB施工包组合(Hao 2026-12-24, 观察床/冷藏/
 	# 档案柜/义肢台/推车/监测仪), 组合原点CLINIC_B_X不旋转;
 	# 原supply_shelf保留I1模型。材质保留PBR原色弱去饱和, 过场景光照。
@@ -15368,6 +15403,17 @@ func _run_clinictest() -> void:
 				print("CLINIC front wall mesh at ", gp)
 	if front_meshes > 0:
 		fails += 1; print("FAIL clinic front wall meshes ", front_meshes)
+	# 地下楼梯方向(Hao 2026-12-24 23:55): 上行朝西端出口, 西高东低
+	var stair_w := clinic_b_root.get_node_or_null("ClinicBStair0")
+	var stair_e := clinic_b_root.get_node_or_null("ClinicBStair5")
+	var stair_rail := clinic_b_root.get_node_or_null("ClinicBStairRail")
+	if stair_w == null or stair_e == null or stair_rail == null \
+			or (stair_w as Node3D).position.y \
+				<= (stair_e as Node3D).position.y \
+			or (stair_w as Node3D).position.x \
+				>= (stair_e as Node3D).position.x \
+			or (stair_rail as Node3D).rotation.z <= 0.0:
+		fails += 1; print("FAIL clinic basement stair direction")
 	print("CLINICTEST ", "PASS enter-stafflock-quest-basement-confront-"
 		+ "night-treat-trade-save-exit" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
