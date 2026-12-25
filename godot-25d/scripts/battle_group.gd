@@ -60,6 +60,19 @@ class Poster:
 		draw_string(f, Vector2(-tw * 0.5, sz * 0.36), t,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	func _txt_poster(t: String, anchor: Vector2, sz: int, col: Color,
+			right := false, latin := false) -> void:
+		# 海报粗体吸附血条(Hao 2026-12-25): -4度斜贴+硬阴影+纵向拉伸,
+		# anchor为基线左端(right=true时为右端), 中文得意黑/数字Anton
+		var f := _latin() if latin else _disp()
+		var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		var x0 := -tw if right else 0.0
+		draw_set_transform(anchor, deg_to_rad(-4.0), Vector2(1.0, 1.12))
+		draw_string(f, Vector2(x0 + 1.5, 1.5), t,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0, 0, 0, 0.7 * col.a))
+		draw_string(f, Vector2(x0, 0), t,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	func _poly(pts: PackedVector2Array, col: Color) -> void:
 		draw_colored_polygon(pts, col)
 	func _slant(inset := 10.0) -> PackedVector2Array:
@@ -221,8 +234,8 @@ class Poster:
 					_poly(PackedVector2Array([Vector2(2, 1), Vector2(96, 1), Vector2(88, 17), Vector2(2, 17)]),
 						Color(accent.r, accent.g, accent.b, 0.95))
 					_txt_mag(title, Vector2(49, 9), 86, 17, Color(1, 1, 1), true)
-				if sub != "":  # 只留紧凑数字链, 说明收进感叹号
-					_txt_latin(sub, Vector2(102, 14), 12, Color(0.95, 0.80, 0.45))
+				if sub != "":  # 体力链56→53→51: 得意黑画(Anton子集无空格曾成豆腐块)
+					_txt(sub, Vector2(102, 14), 12, Color(0.95, 0.80, 0.45))
 				var cw := (size.x - 16.0) / 3.0
 				var slot := 0
 				for c in cells:
@@ -240,8 +253,8 @@ class Poster:
 				if prog > 0.0:
 					draw_rect(Rect2(0, size.y - 2, size.x * clampf(prog, 0.0, 1.0), 2), acid)
 			"status":
-				# 格斗游戏式血条(Hao 2026-12-24): 玩家左上/敌人右上镜像, 只生命+体力两条;
-				# 生命主条向中间扣减(玩家右端缩/敌人左端缩), 体力细条同向在其下
+				# 格斗游戏式血条: 玩家左上/敌人右上镜像, 只生命+体力两条;
+				# 文字漫画海报粗体斜贴血条(Hao 2026-12-25), 倍率只显示0.42粗体
 				var foe_blk := title == "enemy"
 				_poly(_slant(8.0), Color(0.01, 0.01, 0.015, 0.78))
 				if cells.is_empty():
@@ -253,35 +266,32 @@ class Poster:
 					var bx := 10.0
 					var bw := size.x - 20.0
 					var hp_col := Color(0.85, 0.24, 0.17) if foe_blk else Color(0.42, 0.98, 0.72)
-					# 名字靠外侧, 生命数值靠内侧(朝中间)
+					var hp_txt := "生命 %d/%d" % [int(round(float(u["hp"]))), int(round(float(u["maxhp"])))]
 					if foe_blk:
-						_txt(String(u["name"]), Vector2(bx, 14), 14, Color(0.98, 0.62, 0.54),
-							HORIZONTAL_ALIGNMENT_RIGHT, bw)
-						_txt("生命 %d/%d" % [int(round(float(u["hp"]))), int(round(float(u["maxhp"])))],
-							Vector2(bx, 13), 10, bone)
+						_txt_poster(String(u["name"]), Vector2(bx + bw, 15), 16, Color(0.98, 0.62, 0.54), true)
+						_txt_poster(hp_txt, Vector2(bx, 15), 15, bone)
 					else:
-						_txt(String(u["name"]), Vector2(bx, 14), 14, bone)
-						_txt("生命 %d/%d" % [int(round(float(u["hp"]))), int(round(float(u["maxhp"])))],
-							Vector2(bx, 13), 10, bone, HORIZONTAL_ALIGNMENT_RIGHT, bw)
-					# 生命主条: 斜切端朝中间, 扣减从中间端缩
-					draw_rect(Rect2(bx, 17, bw, 13), Color(0.13, 0.13, 0.14, 0.95))
+						_txt_poster(String(u["name"]), Vector2(bx, 15), 16, bone)
+						_txt_poster(hp_txt, Vector2(bx + bw, 15), 15, bone, true)
+					draw_rect(Rect2(bx, 18, bw, 13), Color(0.13, 0.13, 0.14, 0.95))
 					var hp_w := bw * hp_f
 					var hp_x := bx + bw - hp_w if foe_blk else bx
-					draw_rect(Rect2(hp_x, 17, hp_w, 13), hp_col)
-					draw_rect(Rect2(hp_x, 17, hp_w, 4), Color(1, 1, 1, 0.28))
-					draw_rect(Rect2(bx, 17, bw, 13), Color(0.72, 0.70, 0.64, 0.8), false, 1.2)
-					# 体力细条同向 + 小字
-					draw_rect(Rect2(bx, 33, bw, 6), Color(0.13, 0.13, 0.14, 0.95))
+					draw_rect(Rect2(hp_x, 18, hp_w, 13), hp_col)
+					draw_rect(Rect2(hp_x, 18, hp_w, 4), Color(1, 1, 1, 0.28))
+					draw_rect(Rect2(bx, 18, bw, 13), Color(0.72, 0.70, 0.64, 0.8), false, 1.2)
+					draw_rect(Rect2(bx, 34, bw, 6), Color(0.13, 0.13, 0.14, 0.95))
 					var st_w := bw * st_f
 					var st_x := bx + bw - st_w if foe_blk else bx
-					draw_rect(Rect2(st_x, 33, st_w, 6), Color(0.98, 0.62, 0.18))
-					draw_rect(Rect2(bx, 33, bw, 6), Color(0.55, 0.53, 0.49, 0.6), false, 1.0)
-					var st_txt := "体力 %d/%d · 攻击x%.2f" % [int(round(float(u["stam"]))), int(round(float(u.get("maxstam", 100.0)))), clampf(float(u["stam"]) / 100.0, 0.0, 1.25)]
+					draw_rect(Rect2(st_x, 34, st_w, 6), Color(0.98, 0.62, 0.18))
+					draw_rect(Rect2(bx, 34, bw, 6), Color(0.55, 0.53, 0.49, 0.6), false, 1.0)
+					var st_txt := "体力 %d/%d" % [int(round(float(u["stam"]))), int(round(float(u.get("maxstam", 100.0))))]
+					var mult_txt := "%.2f" % clampf(float(u["stam"]) / 100.0, 0.0, 1.25)
 					if foe_blk:
-						_txt(st_txt, Vector2(bx, 43), 9, Color(0.98, 0.78, 0.52))
+						_txt_poster(st_txt, Vector2(bx + bw, 51), 14, Color(0.98, 0.78, 0.52), true)
+						_txt_poster(mult_txt, Vector2(bx, 52), 19, Color(0.95, 0.80, 0.45), false, true)
 					else:
-						_txt(st_txt, Vector2(bx, 43), 9, Color(0.98, 0.78, 0.52),
-							HORIZONTAL_ALIGNMENT_RIGHT, bw)
+						_txt_poster(st_txt, Vector2(bx, 51), 14, Color(0.98, 0.78, 0.52))
+						_txt_poster(mult_txt, Vector2(bx + bw, 52), 19, Color(0.95, 0.80, 0.45), true, true)
 			"envhint":
 				# 环境卡常驻提示(Hao 2026-12-25): 不藏感叹号, 顶部居中一强一弱明示
 				_poly(_slant(6.0), Color(0.01, 0.01, 0.015, 0.85))
@@ -979,7 +989,7 @@ func stop() -> void:
 
 # ---------- P2-1C 天气 / 局势牌 ----------
 func weather_name() -> String:
-	return "雨" if weather == "rain" else ("陰" if weather == "cloudy" else "晴")
+	return "雨" if weather == "rain" else ("阴" if weather == "cloudy" else "晴")
 
 func set_weather(w: String, announce := false, wet := -1.0) -> void:
 	weather = w if w in ["clear", "cloudy", "rain"] else "clear"
@@ -997,7 +1007,7 @@ func set_weather(w: String, announce := false, wet := -1.0) -> void:
 		m.albedo_color.a = (0.55 if weather == "rain" else 0.24) \
 			* clampf(wetness * 1.15, 0.0, 1.0)
 	if weather_btn:
-		weather_btn.title = "天氣：" + weather_name()
+		weather_btn.title = "天气：" + weather_name()
 		weather_btn.queue_redraw()
 	if main and "battle_weather" in main:
 		main.battle_weather = weather
@@ -1005,19 +1015,19 @@ func set_weather(w: String, announce := false, wet := -1.0) -> void:
 		if weather == "rain":
 			show_card("雨天", "雨夜牌局：环境卡可能出现「雨夜」「积水反光」，作用于手牌与体力。", "环境 · 决策提示", Color(0.95, 0.72, 0.12))
 		elif weather == "cloudy":
-			show_card("陰天", "漫射灰光。环境卡每3轮一张，提前明示一强一弱。", "环境 · 决策提示", Color(0.62, 0.68, 0.78))
+			show_card("阴天", "漫射灰光。环境卡每3轮一张，提前明示一强一弱。", "环境 · 决策提示", Color(0.62, 0.68, 0.78))
 		else:
 			show_card("晴天", "无雨。环境卡每3轮一张，提前明示一强一弱。", "环境 · 决策提示", Color(0.35, 0.85, 0.72))
 
 func toggle_weather() -> void:
-	# 开发验收切换: 晴->陰->雨 循环; 切雨地面迅速湿透, 切晴保留湿润度(雨后未干)
+	# 开发验收切换: 晴->阴->雨 循环; 切雨地面迅速湿透, 切晴保留湿润度(雨后未干)
 	var nxt := "cloudy" if weather == "clear" else ("rain" if weather == "cloudy" else "clear")
 	set_weather(nxt, true, maxf(wetness, 0.92) if nxt == "rain" else -1.0)
-	log_line = "天氣切換：" + weather_name()
+	log_line = "天气切换：" + weather_name()
 	_refresh_ui()
 
 func _build_puddles() -> void:
-	# 固定積水區：站位本身有意義，踩入更滑、濺水；積水上閃避/重攻落空確定滑倒
+	# 固定积水区：站位本身有意義，踩入更滑、濺水；积水上闪避/重攻落空確定滑倒
 	var defs := [[-1.15, -0.08, 0.78], [0.85, -0.42, 0.68], [1.95, 0.38, 0.82], [-2.45, 0.28, 0.58]]
 	for i in defs.size():
 		var d: Array = defs[i]
@@ -1072,7 +1082,7 @@ func _in_puddle(u: Dictionary) -> bool:
 	return false
 
 func move_speed_mult(u: Dictionary) -> float:
-	# 濕滑：雨夜整體變慢，積水區再慢一檔；敵我同一函數
+	# 湿滑：雨夜整體變慢，积水区再慢一檔；敵我同一函數
 	var m := 0.84 if weather == "rain" else 1.0
 	if _in_puddle(u):
 		m *= lerpf(1.0, 0.78 if weather == "rain" else 0.90,
@@ -1080,7 +1090,7 @@ func move_speed_mult(u: Dictionary) -> float:
 	return m
 
 func sight_mult() -> float:
-	# 視線：雨幕縮短有效攻擊距離；陣風更差；雷電一瞬照亮恢復
+	# 視線：雨幕縮短有效攻擊距離；阵风更差；雷电一瞬照亮恢復
 	if lightning_t > 0.0:
 		return 1.0
 	if weather != "rain":
@@ -1389,7 +1399,7 @@ func _slip(u: Dictionary, why: String) -> bool:
 		Color(0.55, 0.68, 0.85), 12, 1.3, Vector3(-float(u["facing"]) * 0.7, 0.8, 0.2))
 	main._combat_sfx("cloth", -12.0)
 	main._combat_sfx("footstep_wet" if _in_puddle(u) else "footstep_stone", -16.0)
-	show_card("濕滑路面", "%s 在積水上滑倒踉跄（%s）。避開積水區再閃避/重攻。" % [u["name"], why],
+	show_card("湿滑路面", "%s 在积水上滑倒踉跄（%s）。避開积水区再闪避/重攻。" % [u["name"], why],
 		"环境 · 交锋", Color(0.95, 0.72, 0.12))
 	log_line = "%s 滑倒踉跄！" % u["name"]
 	_refresh_ui()
@@ -1400,7 +1410,7 @@ func show_card(title: String, body: String, tag: String, stripe: Color) -> void:
 	stats["cards"] = int(stats.get("cards", 0)) + 1
 
 func _tick_weather(delta: float, dt: float) -> void:
-	# 積水漣漪：雨滴落點小環平貼水面微弱擴散（半徑≤0.31m），每圈換落點
+	# 积水漣漪：雨滴落点小環平貼水面微弱擴散（半徑≤0.31m），每圈換落点
 	for pd in puddles:
 		var rip := pd["ripple"] as MeshInstance3D
 		rip.visible = active and weather == "rain"
@@ -1421,12 +1431,12 @@ func _tick_weather(delta: float, dt: float) -> void:
 			next_gust = rng.randf_range(8.0, 13.0)
 			gust_t = 2.6
 			stats["gusts"] = int(stats.get("gusts", 0)) + 1
-			show_card("陣風", "雨幕横卷，街灯摇晃。牌局规则不变，看牌型与体力。", "环境 · 交锋", Color(0.72, 0.16, 0.12))
+			show_card("阵风", "雨幕横卷，街灯摇晃。牌局规则不变，看牌型与体力。", "环境 · 交锋", Color(0.72, 0.16, 0.12))
 		if next_lightning <= 0.0:
 			next_lightning = rng.randf_range(10.0, 16.0)
 			lightning_t = 0.9
 			stats["lightning"] = int(stats.get("lightning", 0)) + 1
-			show_card("雷電照亮", "闪电照亮街道一瞬。牌局规则不变。", "环境 · 交锋", Color(0.92, 0.92, 0.88))
+			show_card("雷电照亮", "闪电照亮街道一瞬。牌局规则不变。", "环境 · 交锋", Color(0.92, 0.92, 0.88))
 	gust_t = maxf(0.0, gust_t - delta)
 	lightning_t = maxf(0.0, lightning_t - delta)
 	if flash_rect:
@@ -2455,7 +2465,7 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 				Vector3(-u["facing"] * 1.1, 0.55, 0.2), "splash")
 			main._combat_sfx("footstep_wet" if wetness > 0.3 else "footstep_stone", -17.0)
 		if finished_act == "dodge" and wetness > 0.55 and _in_puddle(u):
-			_slip(u, "閃避落點在積水")
+			_slip(u, "闪避落点在积水")
 		elif u.get("pending_slip", false):
 			u["pending_slip"] = false
 			_slip(u, "重攻落空")
@@ -3234,19 +3244,19 @@ func _build_ui() -> void:
 	for l in [ui_top, ui_timeline, ui_log]:
 		l.visible = false  # 状态改海报条/字幕行呈现
 	# 格斗游戏式血条: 玩家左上/当前敌人右上镜像, 只生命+体力, 不挡招牌主体
-	status_ui = _mk_poster("status", Vector2(8, 8), Vector2(300, 46), ui)
+	status_ui = _mk_poster("status", Vector2(8, 8), Vector2(300, 54), ui)
 	status_ui.title = "player"
 	status_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	enemy_status_ui = _mk_poster("status", Vector2(460, 8), Vector2(300, 46), ui)
+	enemy_status_ui = _mk_poster("status", Vector2(460, 8), Vector2(300, 54), ui)
 	enemy_status_ui.title = "enemy"
 	enemy_status_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 天气切换小牌（右上常驻验收）
 	var wb := _mk_poster("chip", Vector2(338, 8), Vector2(92, 26), ui)  # 两血条中间, 不重叠
-	wb.title = "天氣：雨"
+	wb.title = "天气：雨"
 	wb.accent = Color(0.42, 0.98, 0.72)
 	wb.pressed.connect(func() -> void:
 		toggle_weather()
-		wb.title = "天氣：" + weather_name()
+		wb.title = "天气：" + weather_name()
 		wb.queue_redraw())
 	weather_btn = wb
 	menu_root = Control.new()
@@ -3285,10 +3295,10 @@ func _build_ui() -> void:
 	timeline_ui = _mk_poster("timeline", Vector2(404, 246), Vector2(238, 72), menu_root)
 	timeline_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 攻击倍率小标记(左上血条下; 敌人意图不显示/无距离档)
-	env_ui = _mk_poster("envhint", Vector2(44, 88), Vector2(248, 34), ui)
+	env_ui = _mk_poster("envhint", Vector2(44, 96), Vector2(248, 34), ui)
 	env_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	env_ui.visible = false
-	info_ui = _mk_poster("info", Vector2(44, 58), Vector2(104, 26), ui)
+	info_ui = _mk_poster("info", Vector2(44, 66), Vector2(104, 26), ui)
 	info_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 战斗日志小框(Hao 2026-12-24): ui层常驻, 决策/交锋都可见不随菜单退场;
 	# 收起一行最新经过, 点击展开回滚(滚轮), 再点收起; 左侧不挡人物主体
@@ -3454,7 +3464,7 @@ func _refresh_ui() -> void:
 		swap_btn.queue_redraw()
 	if info_ui:
 		var pp := player()
-		info_ui.title = "x%.2f" % (atk_mult(pp) if not pp.is_empty() else 0.0)
+		info_ui.title = "%.2f" % (atk_mult(pp) if not pp.is_empty() else 0.0)  # 只显示倍率数字粗体, 无攻击x前缀(Hao 2026-12-25)
 		info_ui.sub = ""
 	if env_ui:
 		env_ui.visible = not situation.is_empty()
@@ -3492,12 +3502,12 @@ func _refresh_ui() -> void:
 				var parts: Array = [str(int(round(float(player().get("stam", 0.0)))))]
 				for e in pv:
 					parts.append(str(int(round(float(e["stam_after"])))))
-				timeline_ui.sub = "  ".join(parts)
+				timeline_ui.sub = "→".join(parts)
 		else:
 			timeline_ui.title = "CLASH"
 			timeline_ui.accent = Color(0.55, 0.10, 0.10)
 			timeline_ui.phase = ""
-			timeline_ui.sub = "x%.2f" % atk_mult(player())
+			timeline_ui.sub = "%.2f" % atk_mult(player())
 		timeline_ui.prog = 0.0 if window_open else exec_t / WINDOW_LEN
 		timeline_ui.queue_redraw()
 	if btn_execute:
