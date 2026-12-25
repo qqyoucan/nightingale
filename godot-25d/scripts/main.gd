@@ -580,7 +580,7 @@ var battle_mats_collected := false
 var parked_cars: Array = []
 var healthydemo := false  # 开场单一路线的演示截图钩子(eat/mural/shooting/drag)
 var v27demo := false  # v27 字体验证: 映月首句截图后退出
-var open_from_h := 5.32  # phase11 起点(餐桌位)
+var open_from_h := 5.14  # phase11 起点(餐桌位)
 var open_from_w := 6.57
 var bag_panel: PanelContainer
 var bag_box: VBoxContainer
@@ -921,6 +921,9 @@ func _ready() -> void:
 	ext_test = "--exttest" in args
 	npc6demo = "--npc6demo" in args
 	extdemo = "--extdemo" in args
+	ruindemo = "--ruindemo" in args
+	chatterdemo = "--chatterdemo" in args
+	chattertest = "--chattertest" in args
 	clicktest = "--clicktest" in args
 	stairdemo = "--stairdemo" in args
 	looptest = "--looptest" in args
@@ -1927,6 +1930,7 @@ func _build_characters() -> void:
 		var b := blob(self, Vector3(0, 0.02, d[1] + 0.05), 0.8)
 		_register_char_lighting(spr, Color(0.96, 0.97, 1.0), 0.85, b)  # 路人同主角光影
 		npcs.append({"spr": spr, "blob": b, "z": d[1], "speed": d[2],
+			"kind": String(d[0]).trim_prefix("amb_"),
 			"dir": d[3], "off": i * 9.3, "half_h": half_h, "stride": d[5]})
 	# 前景失焦行人剪影（独立实体，自己走）
 	fg_walker = sprite(self, _frames("amb_man"), Vector3(6, 0.45, 10.6), 0.05,
@@ -2117,6 +2121,7 @@ func _build_life_agents() -> void:
 		var b := blob(self, Vector3(0, 0.02, z + 0.05), 0.8)
 		_register_char_lighting(spr, Color(0.96, 0.97, 1.0), 0.85, b)
 		life_agents.append({"spr": spr, "blob": b, "z": z,
+			"kind": kinds[i].trim_prefix("amb_"),
 			"x": -30.0 + float(i) * 5.5, "tx": LIFE_TARGETS[i % LIFE_TARGETS.size()],
 			"state": "walk", "pause_t": 0.0, "wait": 0.0,
 			"speed": 0.72 + float(i % 3) * 0.14, "dist": float(i) * 3.1,
@@ -3324,6 +3329,10 @@ func _set_state(t: float) -> void:
 		elif hero_level in [10, 11]:
 			cz = 8.6
 		var ly := lerpf(lerpf(CAM_LOOK_Y, 1.25, indoor_factor), -0.7, tf)
+		if ruin_section:  # 四层剖面: 拉远同框28m宽x四层, 不压暗
+			cz = 37.0
+			ch = 1.8
+			ly = 0.0
 		# 战斗机位：略低、看向人物腰胸，商铺退到上沿背景
 		ch = lerpf(ch, 1.62, bc)
 		cz = lerpf(cz, battle_cam_z, bc)
@@ -3422,7 +3431,13 @@ func _set_state(t: float) -> void:
 				and not battle_active
 		if String(cd["id"]) == "office_in":
 			dot_ok = story_dead and p14_stage >= 5 and battle_done and not battle_active
-		if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
+		if not _dot_floor_ok(cd):
+			dot_ok = false
+		if String(cd["action"]) == "ext_ruin_loot" and _ext()["ruin_looted"].has(
+				"%d_%d" % [_ext_day(), int(cd["arg"])]):
+			dot_ok = false  # 搜刮完撤点
+		if String(cd["id"]).begins_with("ext_ruin_en_") and \
+				_ext()["ruin_cleared"].has(String(cd["id"]).trim_prefix("ext_ruin_en_")):
 			dot_ok = false
 		if String(cd["action"]) == "office_loot" and office_loot.has(String(cd["id"])):
 			dot_ok = false  # 搜刮完撤点(v24规则)
@@ -3570,6 +3585,28 @@ func _process(delta: float) -> void:
 				if not bar_guests.guests.is_empty():
 					bar_guests.force_bubble(bar_guests.guests[0], "这雨下得没完。", 9.0)
 			_apply_level_visibility()
+		if shot_name == "chatter-bubble" and shot_frame == 8:
+			story_dead = true; p14_stage = 5; hero_level = 0; hero_x = 2.0
+			if dlg_panel: dlg_panel.visible = false
+			exam_active = false
+			var spk: Array = []
+			for ag in life_agents:
+				if spk.size() < 2:
+					(ag["spr"] as Sprite3D).position.x = 1.4 + spk.size() * 1.2
+					(ag["spr"] as Sprite3D).visible = true
+					spk.append(ag)
+			_chatter_force("s04", spk)
+			_chatter_tick(0.016)
+			_apply_level_visibility()
+		if shot_name == "apt-dine" and shot_frame == 8:
+			story_dead = false; hero_level = 3; indoor_factor = 1.0
+			apt_shot = 5.95; hero_x = APT_X + 5.14; hero_dir = 1
+			hero_custom = "hero-eat2-1"; hero_custom_z = -0.14
+			woman_x = APT_X + 6.74; woman_z = -0.14; woman_flip = false
+			woman_frame = "woman-eat-1"; woman.visible = true
+			if dlg_panel: dlg_panel.visible = false
+			exam_active = false
+			_apply_level_visibility()
 		if shot_name == "bag-durability" and shot_frame == 8:
 			story_dead = true; p14_weapon_dur = 38.0; p14_money = 86
 			_update_p14_hud(); bag_panel.visible = true; _refresh_bag()
@@ -3581,6 +3618,17 @@ func _process(delta: float) -> void:
 				shot_level = 0; hero_fixed = -19.2; hero_level = 0; hero_x = -19.2
 			elif shot_name == "ext-npc-civil2":
 				shot_level = 0; hero_fixed = 12.6; hero_level = 0; hero_x = 12.6
+			elif shot_name == "ext-ruin-section":
+				_ruin_ensure_day()
+				shot_level = 12; hero_fixed = RUIN_X + 14.0
+				hero_level = 12; ruin_floor = 1; ruin_section = true
+				hero_x = RUIN_X + 14.0
+				hero_floor = 3.4; cam_floor = 3.4
+				indoor_factor = 1.0; ruin_root.visible = true
+				p14_clock = _ext_day() * 1440 + 10 * 60
+				for rl in ruin_lights:
+					(rl[0] as OmniLight3D).light_energy = float(rl[1]) * 3.2
+				_ruin_apply_dim()
 			elif shot_name.begins_with("ext-ruin"):
 				_ruin_ensure_day()
 				shot_level = 12; hero_fixed = RUIN_X + 13.0
@@ -3801,6 +3849,12 @@ func _process(delta: float) -> void:
 		_run_exttest()
 	elif npc6demo:
 		_run_npc6demo(delta)
+	elif ruindemo:
+		_run_ruindemo(delta)
+	elif chatterdemo:
+		_run_chatterdemo(delta)
+	elif chattertest:
+		_run_chattertest()
 	elif extdemo:
 		_run_extdemo(delta)
 	elif audiotest:
@@ -4884,7 +4938,7 @@ func _hero_z() -> float:
 	if hero_level == 4:
 		return office_hero_z  # 通行带0.2, 走楼梯时进梯道-1.5
 	if hero_level == 12:
-		return 0.2  # 废楼通行带
+		return ruin_hero_z  # 通行带0.2, 走楼梯时进梯道-1.5
 	if hero_level == 3:
 		return 0.9  # 公寓前侧连续通行带
 	if hero_level == 2:
@@ -4898,7 +4952,7 @@ func _floor_y() -> float:
 	if hero_level == 4:
 		return office_hero_y if office_hero_y > -100.0 else OFF_FLOOR_Y[clampi(office_floor, 0, 3)]
 	if hero_level == 12:
-		return float(RUIN_FLOOR_Y[clampi(ruin_floor, 0, 3)])
+		return ruin_hero_y if ruin_hero_y > -100.0 else float(RUIN_FLOOR_Y[clampi(ruin_floor, 0, 3)])
 	if hero_level in [0, 3, 5, 6, 7, 8, 9, 10, 11]:
 		return 0.0  # 街道/安全屋/BAR同为地面层（缺此分支曾落入地下-3.6）
 	if hero_level == 1:
@@ -4963,7 +5017,7 @@ func _apply_level_visibility() -> void:
 	var in_clinic := hero_level in [6, 7]
 	var in_ali := hero_level in [8, 10]
 	var in_rep := hero_level in [9, 11]
-	var hide_street := in_apt or in_office or in_bar or in_clinic or in_ali or in_rep
+	var hide_street := in_apt or in_office or in_bar or in_clinic or in_ali or in_rep or hero_level == 12
 	if apt_root:
 		apt_root.visible = in_apt
 	if office_root:
@@ -4982,6 +5036,10 @@ func _apply_level_visibility() -> void:
 		rep_root.visible = hero_level == 9
 	if rep_w_root:
 		rep_w_root.visible = hero_level == 11
+	if ruin_root:
+		ruin_root.visible = hero_level == 12
+	if ruin_alley_door:
+		ruin_alley_door.visible = hero_level == 0
 	if loop_root_ref:
 		loop_root_ref.visible = not hide_street
 	if rain_ref:
@@ -5043,6 +5101,8 @@ func _move_hero(dx: float) -> void:
 		if office_node == null or office_node.can_cross(hero_x, nx):
 			hero_x = nx  # 门禁未开不许穿(P2-2A)
 	elif hero_level == 12:
+		if ruin_stair_active:
+			return  # 走楼梯中不横移打断
 		hero_x = clamp(nx, RUIN_X + 0.6, RUIN_X + RUIN_W - 0.6)
 	elif hero_level == 3:
 		hero_x = clamp(nx, APT_X + 0.45, APT_X + 19.9)
@@ -6415,10 +6475,12 @@ func _build_apartment() -> void:
 	_furn(apt_root, "kitchen_cabinet_upper", 5.50, -1.45, 1.45, 0.0, 1.55,
 		0.55, Color(0.42, 0.40, 0.38), 0.88)
 	_furn(apt_root, "kitchen_microwave", 3.90, -1.55, 1.2, 0.0, 1.57)  # 微波炉上冰箱顶, 不占台面
-	# 餐桌端坐: 桌长轴沿z x[5.55,6.35] z[-1.07,0.42], 两椅东西两端对坐(合吃帧朝向), 椅不进桌体
-	apt_furn_refs["table_dine"] = _furn(apt_root, "table", 6.35, 0.42, 1.5, PI / 2.0)
-	_furn(apt_root, "chair", 5.50, -0.15, 1.5, PI / 2.0)  # 西椅朝东 x[5.15,5.50]
-	apt_chair_e = _furn(apt_root, "chair", 6.40, -0.50, 1.5, -PI / 2.0)  # 东椅朝西 x[6.40,6.75]
+	# 餐桌端坐(Hao 2026-12-25发图修正): 桌放大更高(1.5->1.78)并靠镜头
+	# x[5.47,6.42] z[-1.19,0.58]; 椅放大(1.5->1.68)与桌拉开少许(间隙~0.15)
+	# 并靠镜头, 两椅东西两端对坐, 椅不进桌体; 通行带z0.9净空>0.3不挡路径
+	apt_furn_refs["table_dine"] = _furn(apt_root, "table", 6.42, 0.58, 1.78, PI / 2.0)
+	_furn(apt_root, "chair", 5.32, 0.02, 1.68, PI / 2.0)  # 西椅朝东 x[4.93,5.32]
+	apt_chair_e = _furn(apt_root, "chair", 6.57, -0.32, 1.68, -PI / 2.0)  # 东椅朝西 x[6.57,6.96]
 	omni(apt_root, Vector3(APT_X + 5.1, 2.4, -0.5), Color(1.0, 0.74, 0.46), 2.0, 6.0)
 	# ---- 04 起居/书桌：沙发/电视/桌PC/收音机/地毯/落地灯 ----
 	_furn(apt_root, "rug_rectangle", 8.30, -0.28, 0.75, PI / 2.0)  # 地毯沙发-茶几-T V之间
@@ -7222,6 +7284,17 @@ func _add_dot(id: String, level: int, pos: Vector3, stand: float,
 		"action": action, "arg": arg, "floor": floor_i, "node": mi, "mat": m,
 		"stand_z": stand_z, "outdoor": outdoor})
 
+func _dot_floor_ok(cd: Dictionary) -> bool:
+	# 交互点限定当前楼层: 办公楼比office_floor, 废楼比ruin_floor
+	var fl := int(cd.get("floor", -1))
+	if fl < 0:
+		return true
+	if int(cd["level"]) == 12:
+		return fl == ruin_floor and not ruin_stair_active
+	if int(cd["level"]) == 4:
+		return fl == office_floor
+	return true
+
 func _dot_is_quest(id: String) -> bool:
 	# 任务/事件类黄感叹号无距离限制; 其余普通互动白标2米内
 	if id in ["battle", "office_in"]:
@@ -7466,7 +7539,9 @@ func _nav_to(x: float, face := 0) -> void:
 		nav_block_t = 0.0
 		nav_prev_x = hero_x
 		return
-	if hero_level == 4:
+	if hero_level == 12:
+		x = clampf(x, RUIN_X + 0.6, RUIN_X + RUIN_W - 0.6)
+	elif hero_level == 4:
 		x = clampf(x, OFF_X + 0.6, OFF_X + OFF_W - 0.6)
 	elif hero_level == 3:
 		x = clampf(x, APT_X + 0.45, APT_X + 19.9)
@@ -7524,6 +7599,8 @@ func _click_ground_ali(x: float, lz: float) -> void:
 func _click_ground_x(x: float) -> void:
 	if hero_level == 4 and office_node and office_node.stair_active:
 		return
+	if hero_level == 12 and ruin_stair_active:
+		return
 	woman_armed = false
 	pending_npc = {}
 	hl_npc = {}
@@ -7543,12 +7620,13 @@ func _find_dot(id: String) -> Dictionary:
 	return {}
 
 func _click_dot(id: String) -> void:
-	if battle_active or (hero_level == 4 and office_node and office_node.stair_active):
+	if battle_active or (hero_level == 4 and office_node and office_node.stair_active) \
+			or (hero_level == 12 and ruin_stair_active):
 		return  # 战斗中/走楼梯中白点不可触发
 	var cd := _find_dot(id)
 	if cd.is_empty() or int(cd["level"]) != hero_level:
 		return
-	if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
+	if not _dot_floor_ok(cd):
 		return
 	_show_marker(Vector3(float(cd["stand"]), hero_floor,
 		-float(cd.get("stand_z", 0.85)) if hero_level in [5, 6, 7, 8, 9, 10, 11]
@@ -7747,6 +7825,9 @@ func _click_apt_dot(i: int) -> void:
 		armed_apt = i
 
 func _nav_step(delta: float) -> void:
+	if hero_level == 12 and ruin_stair_active:
+		_ruin_stair_step(delta)
+		return
 	if hero_level == 4 and office_node and office_node.stair_active:
 		office_node.stair_step(delta)
 		return
@@ -8186,7 +8267,7 @@ func _handle_click(screen_pos: Vector2) -> void:
 		for cd in click_dots:
 			if int(cd["level"]) != hero_level:
 				continue
-			if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
+			if not _dot_floor_ok(cd):
 				continue
 			if String(cd["action"]) == "office_loot" and office_loot.has(String(cd["id"])):
 				continue
@@ -9056,7 +9137,7 @@ func _update_opening(delta: float) -> void:
 	match opening_phase:
 		11:  # 起身走通行带去露台，映月靠栏（9句）
 			var stand_k := clampf(t / 0.8, 0.0, 1.0)
-			hero_custom_z = lerpf(-0.32, 0.9, stand_k * stand_k)
+			hero_custom_z = lerpf(-0.14, 0.9, stand_k * stand_k)
 			woman_z = lerpf(-0.32, 0.9, stand_k * stand_k)
 			hero_custom_y = 0.10 * (1.0 - stand_k)
 			var kh11 := clampf((t - 0.7) * 1.5 / (P13_MURAL_H - open_from_h), 0.0, 1.0)
@@ -9161,10 +9242,10 @@ func _update_opening(delta: float) -> void:
 		20:  # 餐桌对坐吃饭(12句)
 			hero_dir = 1
 			woman_flip = false
-			hero_x = APT_X + 5.32
-			woman_x = APT_X + 6.57
-			hero_custom_z = -0.32
-			woman_z = -0.32
+			hero_x = APT_X + 5.14
+			woman_x = APT_X + 6.74
+			hero_custom_z = -0.14
+			woman_z = -0.14
 			var idx20 := mini(open_line_idx, open_lines.size() - 1)
 			var eat_fr := int(t * 1.6) % 4
 			hero_custom = "hero-eat2-%d" % (eat_fr if open_lines[idx20][0] == "Hao" else 0)
@@ -9209,8 +9290,8 @@ func _next_opening(phase: int) -> void:
 		_start_open_lines(OPEN_LINES_MURAL_B)
 	if phase == 11:
 		hero_seated = false
-		open_from_h = (hero_x - APT_X) if hero_x > APT_X else 5.32
-		open_from_w = (woman_x - APT_X) if woman_x > APT_X else 6.57
+		open_from_h = (hero_x - APT_X) if hero_x > APT_X else 5.14
+		open_from_w = (woman_x - APT_X) if woman_x > APT_X else 6.74
 		_start_open_lines(OPEN_LINES_TERRACE)
 	if phase == 14:
 		hero_wounded = true  # 肩部擦伤+肋骨挫伤
@@ -10208,7 +10289,7 @@ func _stick_highlight() -> void:
 	for cd in click_dots:
 		if int(cd["level"]) != hero_level:
 			continue
-		if int(cd.get("floor", -1)) >= 0 and int(cd["floor"]) != office_floor:
+		if not _dot_floor_ok(cd):
 			continue
 		if String(cd["action"]) == "office_loot" and office_loot.has(String(cd["id"])):
 			continue
@@ -11442,6 +11523,19 @@ func _refresh_shop() -> void:
 		rb.disabled = rc <= 0 or p14_money < rc
 		rb.pressed.connect(func() -> void: _repair_weapon())
 		shop_box.add_child(rb)
+		var sell_items := _ruin_unsettled()
+		var sell_v := 0
+		for sen in sell_items:
+			sell_v += int(sen["value"])
+		var plain_scrap := maxi(int(p14_inv.get("scrap", 0)) - sell_items.size(), 0)
+		var sellb := Button.new()
+		sellb.text = "卖废楼旧件: 标记%d件€%d%s" % [sell_items.size(), sell_v,
+			" + 无标记%d件€%d" % [plain_scrap, plain_scrap * 5] if plain_scrap > 0 else ""]
+		sellb.custom_minimum_size = Vector2(316, 26)
+		sellb.add_theme_font_size_override("font_size", 13)
+		sellb.disabled = sell_items.size() + plain_scrap <= 0
+		sellb.pressed.connect(func() -> void: _sell_ruin_scrap())
+		shop_box.add_child(sellb)
 		# 表层服务: 修手机/电器/义肢(普通客件); 主角义肢维护改装
 		# 第一章后开放, 提前不解锁(编号伏笔只预留接口)
 		for svc in [["phone", "修手机", 25], ["appliance", "修电器", 40],
@@ -11640,7 +11734,7 @@ func _p14_save() -> void:
 	cfg.set_value("p14", "office", office_node.save_dict() if office_node else {})
 	cfg.set_value("p14", "ext", _ext())
 	cfg.set_value("p14", "ruin_floor", ruin_floor)
-	cfg.set_value("p14", "version", 28)
+	cfg.set_value("p14", "version", SAVE_VERSION)
 	cfg.save("user://nightingale_p14.cfg")
 	_refresh_load_btn()
 
@@ -11648,6 +11742,10 @@ func _p14_load() -> bool:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://nightingale_p14.cfg") != OK:
 		return false
+	var save_ver := int(cfg.get_value("p14", "version", 0))
+	if save_ver > SAVE_VERSION:
+		push_warning("存档版本 %d 高于当前 %d, 按兼容默认值读取" % [save_ver, SAVE_VERSION])
+	# 旧档(version<当前)缺字段由下方 get_value 默认值 + _ext() 迁移补齐, 不丢进度
 	p14_stage = int(cfg.get_value("p14", "stage", 0))
 	p14_hp = float(cfg.get_value("p14", "hp", 72.0))
 	p14_hunger = float(cfg.get_value("p14", "hunger", 38.0))
@@ -11707,8 +11805,14 @@ func _p14_load() -> bool:
 	may_debt = int(cfg.get_value("p14", "may_debt", 0))
 	battle_done = bool(cfg.get_value("p14", "battle_done", false))
 	ext = cfg.get_value("p14", "ext", {})
-	ruin_floor = int(cfg.get_value("p14", "ruin_floor", 1))
+	_ext()  # 账本等新字段迁移
+	ruin_floor = clampi(int(cfg.get_value("p14", "ruin_floor", 1)), 0, 3)
+	ruin_stair_active = false
+	ruin_hero_y = -999.0
+	ruin_hero_z = 0.2
 	if hero_level == 12 and ruin_root: ruin_root.visible = true
+	if not (_ext()["ruin_enemies"] as Array).is_empty():
+		_ruin_refresh_enemies()  # 已清敌人读档后不复活点/对象
 	p14_weapon_tier = clampi(int(cfg.get_value("p14", "weapon_tier", 0)), 0, 2)
 	p14_armor_tier = clampi(int(cfg.get_value("p14", "armor_tier", 0)), 0, 2)
 	p14_weapon_dur = clampf(float(cfg.get_value("p14", "weapon_dur", 100.0)), 0.0, 100.0)
@@ -12739,6 +12843,14 @@ func _start_group_battle(sc: String, w := "", boss := false,
 		members: Array = []) -> void:
 	# P2 入口（剧情默认1V1；单对多1V2/1V3；多对多暂停，队友不参战）
 	# P2-2: context=office 时在办公楼当前楼层原地开打, 战后回原位
+	if not members.is_empty() and group_battle:
+		var any_valid := false
+		for mid in members:
+			if group_battle.ENEMY_PROFILES.has(String(mid)):
+				any_valid = true
+		if not any_valid:
+			push_error("battle entry: 敌人ID全部未知 %s, 拒绝开战" % str(members))
+			return  # 调用方保证至少一有效; 全未知入口拒绝不进战斗
 	battle_active = true
 	bt_settled = false
 	_hide_interact_dots()  # 战斗全程不显街道白点/橙点, 战后_set_state按原规则恢复
@@ -18898,6 +19010,7 @@ func _run_reptest() -> void:
 
 # ================= 扩展批次: 六NPC/家中电视/废楼/24新闻支线 =================
 # Hao 2026-12-25 队列顺序接入; 不重做办公楼/开场/BOSS/卡牌/已有店铺剧情。
+const SAVE_VERSION := 29  # 存档结构版本: 旧档缺字段走默认值迁移, 未来变更在此递增
 const RUIN_X := 600.0
 const RUIN_W := 28.0
 const RUIN_FLOOR_Y := [-3.4, 0.0, 3.4, 6.8]  # 地下室/1F/2F/3F
@@ -18906,7 +19019,34 @@ var ext: Dictionary = {}
 var ext_npcs: Array = []
 var ruin_root: Node3D
 var ruin_floor := 1
-var ruin_enemy_sprs: Dictionary = {}
+var ruin_enemy_sprs: Dictionary = {}  # id -> {spr, floor}
+# 废楼灰盒修正(Hao 2026-12-25 11:00): 成对楼梯西/东/西, 上下同X真梯口
+const RUIN_STAIR_Z := -1.5
+const RUIN_STAIR_STEPS := 11
+# pair: [下层, dir(+1向东上), 底平台x, 顶平台x] B1↔1F西 / 1F↔2F东 / 2F↔3F西
+const RUIN_STAIR_PAIRS := [[0, 1.0, 1.1, 4.2], [1, 1.0, 23.8, 26.9], [2, 1.0, 1.1, 4.2]]
+var ruin_floor_roots: Array = []
+var ruin_dim_quads: Array = []
+var ruin_lights: Array = []
+var ruin_slab_openings: Dictionary = {}  # floor -> [x0,x1]
+var ruin_stair_active := false
+var ruin_stair_pts: Array = []
+var ruin_stair_i := 0
+var ruin_stair_from := 1
+var ruin_stair_to := 1
+var ruin_stair_say: Array = []
+var ruin_stair_path_len := 0.0
+var ruin_hero_y := -999.0
+var ruin_hero_z := 0.2
+var ruin_section := false  # 四层剖面截图机位
+var ruin_alley_door: Node3D  # 后巷暗门外部真实入口(内部解锁后永久可用)
+var ruin_alley_leaf: MeshInstance3D
+var ruindemo := false
+var ruindemo_frame := 0
+var ruindemo_step := 0
+var ruindemo_wait := 0
+var chatterdemo := false
+var chattertest := false
 var ext_test := false
 var npc6demo := false
 var extdemo := false
@@ -18950,7 +19090,12 @@ func _ext() -> Dictionary:
 			"npc_rel": {}, "ruin_day": -1, "ruin_seed": 0,
 			"ruin_enemies": [], "ruin_cleared": {}, "ruin_looted": {},
 			"ruin_budget": 70, "ruin_shortcut": false, "tv_last": "",
+			"ruin_ledger": [], "ruin_ledger_seq": 0, "chatter_seen": {},
 			"followup": {}, "buff": "", "buff_until": -1}
+	# 旧存档迁移: 账本/闲聊证词缺字段补默认, 不丢已有进度
+	if not ext.has("ruin_ledger"): ext["ruin_ledger"] = []
+	if not ext.has("ruin_ledger_seq"): ext["ruin_ledger_seq"] = 0
+	if not ext.has("chatter_seen"): ext["chatter_seen"] = {}
 	return ext
 
 func _ext_day() -> int:
@@ -18988,59 +19133,236 @@ func _ext_build() -> void:
 		_add_dot("ext_q_" + String(q[0]), 0,
 			Vector3(float(q[4]), 1.45, -1.2), float(q[4]) - 0.6,
 			"ext_q_" + String(q[0]), float(i))
+	# 地下暗门外部真实入口: 后巷东侧铁门, 内部首次解锁前锁闭, 解锁后永久双向
+	ruin_alley_door = Node3D.new()
+	ruin_alley_door.name = "RuinAlleyDoor"
+	add_child(ruin_alley_door)
+	box(ruin_alley_door, Vector3(7.35, 1.15, -4.32), Vector3(1.0, 2.3, 0.16),
+		mat_color(Color(0.13, 0.14, 0.16), 0.55, 0.55))
+	ruin_alley_leaf = box(ruin_alley_door, Vector3(7.35, 1.05, -4.20),
+		Vector3(0.82, 2.1, 0.07), mat_color(Color(0.20, 0.22, 0.24), 0.45, 0.65))
+	box(ruin_alley_door, Vector3(7.02, 1.05, -4.14), Vector3(0.07, 0.28, 0.05),
+		mat_color(Color(0.55, 0.48, 0.30), 0.4, 0.7))
+	_ruin_label(ruin_alley_door, "排水道", Vector3(7.35, 2.48, -4.18),
+		Color(0.62, 0.66, 0.70))
+	_add_dot("ext_ruin_alley_in", 0, Vector3(7.35, 1.45, -4.1), 7.35,
+		"ext_ruin_alley_in")
+	_chatter_build()
 	_build_ruin()
 
+func _ruin_label(parent: Node, text: String, pos: Vector3,
+		col := Color(0.85, 0.87, 0.90)) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.position = pos
+	l.font_size = 64
+	l.pixel_size = 0.0048
+	l.modulate = col
+	l.outline_size = 8
+	l.outline_modulate = Color(0.02, 0.02, 0.03, 0.9)
+	l.no_depth_test = false
+	l.render_priority = 10
+	parent.add_child(l)
+
+func _ruin_stair_run(pair: Array) -> Vector2:
+	var dir := float(pair[1])
+	return Vector2(float(pair[2]) + dir * 0.4, float(pair[3]) - dir * 0.25)
+
+func _ruin_stairwell(pair: Array) -> void:
+	# 成对楼梯实体: 底/顶平台+11级踏步+斜梁扶手+开口护栏边梁+方向牌
+	# 上下层共享同一X区段, 梯口为上层楼板真开口(见 _build_ruin 分段楼板)
+	var f := int(pair[0])
+	var dir := float(pair[1])
+	var bx := float(pair[2])
+	var tx := float(pair[3])
+	var run := _ruin_stair_run(pair)
+	var y0 := float(RUIN_FLOOR_Y[f])
+	var y1 := float(RUIN_FLOOR_Y[f + 1])
+	var conc := mat_color(Color(0.34, 0.33, 0.32), 0.88)
+	var conc_d := mat_color(Color(0.22, 0.22, 0.23), 0.9)
+	var steel := mat_color(Color(0.48, 0.50, 0.52), 0.42, 0.65)
+	var nosing := mat_color(Color(0.70, 0.60, 0.34), 0.65, 0.25)
+	var g := Node3D.new()
+	g.name = "RuinStairPair%d" % f
+	ruin_floor_roots[f].add_child(g)
+	box(g, Vector3(RUIN_X + bx, y0 - 0.09, -0.85), Vector3(0.85, 0.18, 2.5), conc)
+	box(g, Vector3(RUIN_X + bx, y0 + 0.012, 0.32), Vector3(0.85, 0.025, 0.07), nosing)
+	var rise := (y1 - y0) / float(RUIN_STAIR_STEPS)
+	var tread := absf(run.y - run.x) / float(RUIN_STAIR_STEPS)
+	for i in RUIN_STAIR_STEPS:
+		var cx := run.x + dir * tread * (float(i) + 0.5)
+		var top_y := y0 + rise * float(i + 1)
+		var st := box(g, Vector3(RUIN_X + cx, top_y - 0.09, RUIN_STAIR_Z),
+			Vector3(tread + 0.05, 0.18, 1.16), conc)
+		st.name = "Step%d" % i
+		box(g, Vector3(RUIN_X + cx - dir * tread * 0.42, top_y + 0.008, RUIN_STAIR_Z),
+			Vector3(0.045, 0.016, 1.10), nosing)
+	var ang := atan2(y1 - y0, absf(run.y - run.x))
+	var blen := sqrt(pow(y1 - y0, 2.0) + pow(run.y - run.x, 2.0)) + 0.3
+	var mid_x := (run.x + run.y) * 0.5
+	for bz in [-0.94, -2.06]:
+		box(g, Vector3(RUIN_X + mid_x, (y0 + y1) * 0.5 - 0.28, bz),
+			Vector3(blen, 0.30, 0.09), conc_d, L_WORLD, Vector3(0, 0, dir * ang))
+	box(g, Vector3(RUIN_X + mid_x, y0 + (y1 - y0) * 0.25 - 0.1, -0.94),
+		Vector3(0.14, (y1 - y0) * 0.5, 0.14), conc_d)
+	box(g, Vector3(RUIN_X + mid_x, (y0 + y1) * 0.5 + 0.82, -0.94),
+		Vector3(blen, 0.07, 0.07), steel, L_WORLD, Vector3(0, 0, dir * ang))
+	for i in [0, 3, 6, 10]:
+		var px := run.x + dir * tread * (float(i) + 0.5)
+		var py := y0 + rise * float(i + 1)
+		box(g, Vector3(RUIN_X + px, py + 0.42, -0.94), Vector3(0.06, 0.85, 0.06), steel)
+	var up_name: String = ["↑ 1F", "↑ 2F", "↑ 3F"][f]
+	box(g, Vector3(RUIN_X + bx + dir * 0.30, y0 + 1.02, -0.92),
+		Vector3(0.52, 0.30, 0.04), mat_color(Color(0.13, 0.14, 0.16), 0.45, 0.55))
+	_ruin_label(g, up_name, Vector3(RUIN_X + bx + dir * 0.30, y0 + 1.02, -0.89),
+		Color(0.88, 0.90, 0.92))
+	# 上层顶平台+开口护栏+边梁+下行牌, 归上层根
+	var gu := Node3D.new()
+	gu.name = "RuinStairTop%d" % (f + 1)
+	ruin_floor_roots[f + 1].add_child(gu)
+	box(gu, Vector3(RUIN_X + tx, y1 - 0.09, -0.85), Vector3(0.95, 0.18, 2.5), conc)
+	box(gu, Vector3(RUIN_X + tx, y1 + 0.012, 0.32), Vector3(0.95, 0.025, 0.07), nosing)
+	for cz2 in [-1.95, 0.15]:
+		box(gu, Vector3(RUIN_X + tx + dir * 0.38, (y0 + y1) * 0.5, cz2),
+			Vector3(0.14, y1 - y0, 0.14), conc_d)
+	var ox0 := minf(run.x, run.y)
+	var ox1 := maxf(run.x, run.y)
+	box(gu, Vector3(RUIN_X + (ox0 + ox1) * 0.5, y1 + 0.52, -0.92),
+		Vector3(ox1 - ox0, 0.06, 0.06), steel)
+	box(gu, Vector3(RUIN_X + (ox0 + ox1) * 0.5, y1 + 0.28, -0.92),
+		Vector3(ox1 - ox0, 0.045, 0.045), steel)
+	for i in 5:
+		var px2 := ox0 + (ox1 - ox0) * float(i) / 4.0
+		box(gu, Vector3(RUIN_X + px2, y1 + 0.26, -0.92),
+			Vector3(0.06, 0.55, 0.06), steel)
+	for ez in [-2.14, -0.88]:
+		box(gu, Vector3(RUIN_X + (ox0 + ox1) * 0.5, y1 - 0.16, ez),
+			Vector3(ox1 - ox0 + 0.15, 0.34, 0.10), conc_d)
+	box(gu, Vector3(RUIN_X + run.x, y1 - 0.16, RUIN_STAIR_Z),
+		Vector3(0.10, 0.34, 1.36), conc_d)
+	var dn_name: String = ["↓ B1", "↓ 1F", "↓ 2F"][f]
+	box(gu, Vector3(RUIN_X + tx - dir * 0.30, y1 + 1.02, -0.92),
+		Vector3(0.52, 0.30, 0.04), mat_color(Color(0.13, 0.14, 0.16), 0.45, 0.55))
+	_ruin_label(gu, dn_name, Vector3(RUIN_X + tx - dir * 0.30, y1 + 1.02, -0.89),
+		Color(0.88, 0.90, 0.92))
+	ruin_slab_openings[f + 1] = [ox0, ox1]
+
+func _ruin_apply_dim() -> void:
+	for fi in ruin_dim_quads.size():
+		var on: bool = hero_level == 12 and not ruin_section and fi != ruin_floor
+		if ruin_stair_active and fi in [ruin_stair_from, ruin_stair_to]:
+			on = false  # 走梯中上下两层不压暗
+		(ruin_dim_quads[fi] as MeshInstance3D).visible = on
+
 func _build_ruin() -> void:
-	# 废楼灰盒: 固定四层剖面(地下/1F/2F/3F), 材质家具等Hao判灰盒
+	# 废楼灰盒修正: 28m宽四层固定, 分层根+非当前层压暗, 楼板真开口,
+	# 成对楼梯 B1↔1F西/1F↔2F东/2F↔3F西; 材质家具等Hao判通过再逐层装修
 	ruin_root = Node3D.new()
+	ruin_root.name = "RuinRoot"
 	add_child(ruin_root)
-	var wall := mat_color(Color(0.16, 0.17, 0.19), 0.92)
-	var floor_m := mat_color(Color(0.20, 0.19, 0.17), 0.9)
+	box(ruin_root, Vector3(RUIN_X + 14, 3.4, -6.5), Vector3(80, 34, 0.3),
+		mat_color(Color(0.03, 0.035, 0.045), 1.0))
+	var wall := mat_color(Color(0.30, 0.31, 0.34), 0.92)
+	var floor_m := mat_color(Color(0.34, 0.32, 0.29), 0.9)
 	var dark := mat_color(Color(0.10, 0.10, 0.12), 0.95)
 	for fi in 4:
+		var fr := Node3D.new()
+		fr.name = "RuinFloor%d" % fi
+		ruin_root.add_child(fr)
+		ruin_floor_roots.append(fr)
 		var y := float(RUIN_FLOOR_Y[fi])
-		box(ruin_root, Vector3(RUIN_X + RUIN_W / 2, y - 0.12, -1.2),
-			Vector3(RUIN_W, 0.24, 5.2), floor_m)
-		box(ruin_root, Vector3(RUIN_X + RUIN_W / 2, y + 1.7, -3.6),
+		# 楼板: 梯段上方真开口(z梯道-2.15..-0.85), 后条承家具/前条通行带不断
+		var opening: Array = []
+		for pair in RUIN_STAIR_PAIRS:
+			if int(pair[0]) + 1 == fi:
+				var run := _ruin_stair_run(pair)
+				opening = [minf(run.x, run.y), maxf(run.x, run.y)]
+		if opening.is_empty():
+			box(fr, Vector3(RUIN_X + RUIN_W / 2, y - 0.12, -1.2),
+				Vector3(RUIN_W, 0.24, 5.2), floor_m)
+		else:
+			box(fr, Vector3(RUIN_X + RUIN_W / 2, y - 0.12, -2.98),
+				Vector3(RUIN_W, 0.24, 1.65), floor_m)
+			box(fr, Vector3(RUIN_X + RUIN_W / 2, y - 0.12, 0.28),
+				Vector3(RUIN_W, 0.24, 2.25), floor_m)
+			var ox0 := float(opening[0]); var ox1 := float(opening[1])
+			if ox0 > 0.0:
+				box(fr, Vector3(RUIN_X + ox0 * 0.5, y - 0.12, -1.5),
+					Vector3(ox0, 0.24, 1.3), floor_m)
+			if ox1 < RUIN_W:
+				box(fr, Vector3(RUIN_X + (ox1 + RUIN_W) * 0.5, y - 0.12, -1.5),
+					Vector3(RUIN_W - ox1, 0.24, 1.3), floor_m)
+		box(fr, Vector3(RUIN_X + RUIN_W / 2, y + 1.7, -3.6),
 			Vector3(RUIN_W, 3.4, 0.3), wall)
-		box(ruin_root, Vector3(RUIN_X + 0.15, y + 1.7, -1.2),
+		box(fr, Vector3(RUIN_X + 0.15, y + 1.7, -1.2),
 			Vector3(0.3, 3.4, 5.2), dark)
-		box(ruin_root, Vector3(RUIN_X + RUIN_W - 0.15, y + 1.7, -1.2),
+		box(fr, Vector3(RUIN_X + RUIN_W - 0.15, y + 1.7, -1.2),
 			Vector3(0.3, 3.4, 5.2), dark)
-		# 隔墙(留门洞): 每层两道
 		for wx in [9.0, 18.0]:
-			box(ruin_root, Vector3(RUIN_X + wx, y + 1.7, -2.6),
+			box(fr, Vector3(RUIN_X + wx, y + 1.7, -2.6),
 				Vector3(0.25, 3.4, 2.0), wall)
-		# 灰盒家具占位(破损家具/货架/储藏箱, 等判灰盒再换材质)
+			box(fr, Vector3(RUIN_X + wx, y + 2.9, -1.15),
+				Vector3(0.22, 1.0, 0.9), wall)
 		for j in 4:
-			box(ruin_root, Vector3(RUIN_X + 3.5 + j * 6.5, y + 0.45, -2.9),
+			box(fr, Vector3(RUIN_X + 3.5 + j * 6.5, y + 0.45, -2.9),
 				Vector3(1.8, 0.9, 0.8), dark)
-		omni(ruin_root, Vector3(RUIN_X + 7, y + 2.8, -0.6),
-			Color(0.75, 0.82, 0.95), 1.1, 9.0, false, false)
-		omni(ruin_root, Vector3(RUIN_X + 21, y + 2.8, -0.6),
-			Color(1.0, 0.78, 0.55), 0.9, 9.0, false, false)
-		# 楼梯: 东侧上行/西侧下行(成对, 点击走梯切换楼层)
-		if fi < 3:
-			for s in 8:
-				box(ruin_root, Vector3(RUIN_X + 23.0 + s * 0.45,
-					y + 0.21 + s * 0.425, -1.5), Vector3(0.5, 0.12, 1.2), floor_m)
-			_add_dot("ext_ruin_up_%d" % fi, 12,
-				Vector3(RUIN_X + 23.2, y + 1.45, -1.5), RUIN_X + 22.6,
-				"ext_ruin_up", float(fi))
-		if fi > 0:
-			_add_dot("ext_ruin_down_%d" % fi, 12,
-				Vector3(RUIN_X + 4.8, y + 1.45, -1.5), RUIN_X + 5.4,
-				"ext_ruin_down", float(fi))
-		# 每层搜刮点2处
+		ruin_lights.append([omni(fr, Vector3(RUIN_X + 7, y + 2.8, -0.6),
+			Color(0.75, 0.82, 0.95), 2.4, 11.0, false, false), 2.4])
+		ruin_lights.append([omni(fr, Vector3(RUIN_X + 21, y + 2.8, -0.6),
+			Color(1.0, 0.78, 0.55), 2.0, 11.0, false, false), 2.0])
+		for lx in [7.0, 21.0]:  # 可见灯具对应局部光池
+			box(fr, Vector3(RUIN_X + lx, y + 3.24, -0.6), Vector3(2.2, 0.07, 0.32),
+				mat_color(Color(0.20, 0.21, 0.23), 0.5, 0.5))
+			var tube_m := mat_color(Color(0.92, 0.94, 0.96), 0.4)
+			tube_m.emission_enabled = true
+			tube_m.emission = Color(0.85, 0.90, 0.98) if lx < 14.0 else Color(1.0, 0.80, 0.58)
+			tube_m.emission_energy_multiplier = 1.3
+			box(fr, Vector3(RUIN_X + lx, y + 3.18, -0.6), Vector3(2.05, 0.035, 0.22), tube_m)
+		box(fr, Vector3(RUIN_X + 14, y + 3.34, 1.05), Vector3(RUIN_W, 0.22, 0.5),
+			mat_color(Color(0.10, 0.11, 0.13), 0.8))
+		_ruin_label(fr, RUIN_FLOOR_NAME[fi], Vector3(RUIN_X + 14, y + 3.02, -3.42),
+			Color(0.78, 0.80, 0.84))
+		var dm := StandardMaterial3D.new()
+		dm.albedo_color = Color(0.015, 0.018, 0.025, 0.74)
+		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 压暗罩非模型
+		var dq := quad(fr, Vector3(RUIN_X + 14, y + 1.7, 1.42),
+			Vector2(RUIN_W + 0.6, 3.55), dm)
+		dq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dq.visible = false
+		ruin_dim_quads.append(dq)
+	for pair in RUIN_STAIR_PAIRS:
+		_ruin_stairwell(pair)
+	# 楼梯点击站位: 两端同X区段, floor限定当前层; arg=pair*10+(1上/0下)
+	for pi in RUIN_STAIR_PAIRS.size():
+		var pair: Array = RUIN_STAIR_PAIRS[pi]
+		var f := int(pair[0])
+		_add_dot("ext_ruin_stair_%d_up" % pi, 12,
+			Vector3(RUIN_X + float(pair[2]), float(RUIN_FLOOR_Y[f]) + 1.5, -0.9),
+			RUIN_X + float(pair[2]), "ext_ruin_stair", float(pi * 10 + 1), f)
+		_add_dot("ext_ruin_stair_%d_down" % pi, 12,
+			Vector3(RUIN_X + float(pair[3]), float(RUIN_FLOOR_Y[f + 1]) + 1.5, -0.9),
+			RUIN_X + float(pair[3]), "ext_ruin_stair", float(pi * 10), f + 1)
+	for fi in 4:
+		var y := float(RUIN_FLOOR_Y[fi])
 		for j in 2:
 			_add_dot("ext_ruin_loot_%d_%d" % [fi, j], 12,
 				Vector3(RUIN_X + 6.0 + j * 13.0, y + 1.1, -2.6),
-				RUIN_X + 6.0 + j * 13.0, "ext_ruin_loot", float(fi * 2 + j))
+				RUIN_X + 6.0 + j * 13.0, "ext_ruin_loot", float(fi * 2 + j), fi)
+	# 正门出口(1F西) + 地下暗门(B1东, 接夜市后巷)
+	box(ruin_floor_roots[1], Vector3(RUIN_X + 1.6, 1.15, -3.45),
+		Vector3(1.1, 2.3, 0.14), mat_color(Color(0.18, 0.17, 0.16), 0.7, 0.3))
+	_ruin_label(ruin_floor_roots[1], "出口 → 夜市", Vector3(RUIN_X + 1.6, 2.55, -3.36),
+		Color(0.85, 0.82, 0.72))
 	_add_dot("ext_ruin_exit", 12, Vector3(RUIN_X + 1.6, 1.45, -1.2),
-		RUIN_X + 1.6, "ext_ruin_exit")
+		RUIN_X + 1.6, "ext_ruin_exit", 0.0, 1)
+	box(ruin_floor_roots[0], Vector3(RUIN_X + 26.4, -3.4 + 1.15, -3.45),
+		Vector3(1.1, 2.3, 0.14), mat_color(Color(0.14, 0.16, 0.17), 0.5, 0.6))
+	_ruin_label(ruin_floor_roots[0], "暗门 → 后巷", Vector3(RUIN_X + 26.4, -3.4 + 2.55, -3.36),
+		Color(0.70, 0.82, 0.80))
 	_add_dot("ext_ruin_shortcut", 12,
 		Vector3(RUIN_X + 26.4, -3.4 + 1.45, -1.2), RUIN_X + 25.8,
-		"ext_ruin_shortcut")
+		"ext_ruin_shortcut", 0.0, 0)
 	ruin_root.visible = false
 
 func _ruin_ensure_day() -> void:
@@ -19048,12 +19370,15 @@ func _ruin_ensure_day() -> void:
 	var e := _ext()
 	var day := _ext_day()
 	if int(e["ruin_day"]) == day:
+		if ruin_enemy_sprs.is_empty() and not (e["ruin_enemies"] as Array).is_empty():
+			_ruin_refresh_enemies()  # 读档后重建实体/点, 不刷新当日状态
 		return
 	e["ruin_day"] = day
 	e["ruin_seed"] = 20261225 + day * 7919
 	e["ruin_cleared"] = {}
 	e["ruin_looted"] = {}
 	e["ruin_budget"] = 70
+	# ruin_ledger 不清: 带标记物资跨日保留来源/价值/结算状态, 防隔日绕过
 	var r := RandomNumberGenerator.new()
 	r.seed = int(e["ruin_seed"])
 	var pool1 := ["ruinraider", "ruinraider", "enemy"]
@@ -19071,43 +19396,207 @@ func _ruin_ensure_day() -> void:
 	_ruin_refresh_enemies()
 	_p14_save()
 
+func _ruin_remove_enemy_dot(eid: String) -> void:
+	for i in range(click_dots.size() - 1, -1, -1):
+		if String(click_dots[i]["id"]) == "ext_ruin_en_" + eid:
+			(click_dots[i]["node"] as Node).queue_free()
+			click_dots.remove_at(i)
+	if armed_dot == "ext_ruin_en_" + eid: armed_dot = ""
+	if pending_dot == "ext_ruin_en_" + eid: pending_dot = ""
+
 func _ruin_refresh_enemies() -> void:
-	for k in ruin_enemy_sprs:
-		(ruin_enemy_sprs[k] as Node).queue_free()
+	# 清除敌人同步移除点与对象: 先全清旧点/旧精灵, 只重建未清敌人
+	for k in ruin_enemy_sprs.keys():
+		_ruin_remove_enemy_dot(String(k))
+		((ruin_enemy_sprs[k] as Dictionary)["spr"] as Node).queue_free()
 	ruin_enemy_sprs.clear()
-	# 敌人探索帧: 160x112/pixel.024/脚底Y104 -> 中心高(104-56)*.024=1.152
 	for en in _ext()["ruin_enemies"]:
-		if _ext()["ruin_cleared"].has(String(en["id"])):
+		var eid := String(en["id"])
+		if _ext()["ruin_cleared"].has(eid):
+			_ruin_remove_enemy_dot(eid)
 			continue
 		var who := String(en["who"])
 		var prefix := "btp-%s-key-idle" % who if who != "enemy" else "btp-enemy-idle"
 		var frames := [prefix + "-0", prefix + "-1"]
 		if who == "ruinforeman":
 			frames = ["btp-ruinforeman-v2-idle-0", "btp-ruinforeman-v2-idle-1"]
-		var y := float(RUIN_FLOOR_Y[int(en["floor"])]) + 1.152
-		var spr := sprite(ruin_root, frames,
+		var ef := int(en["floor"])
+		var y := float(RUIN_FLOOR_Y[ef]) + 1.152
+		var spr := sprite(ruin_floor_roots[ef], frames,
 			Vector3(RUIN_X + float(en["x"]), y, -0.85), 0.024,
 			Color(0.92, 0.93, 0.96))
-		spr.flip_h = true  # 面朝西(玩家来向)
-		ruin_enemy_sprs[String(en["id"])] = spr
-		_add_dot("ext_ruin_en_" + String(en["id"]), 12,
+		spr.flip_h = true
+		spr.visible = hero_level == 12 and ef == ruin_floor
+		ruin_enemy_sprs[eid] = {"spr": spr, "floor": ef}
+		_add_dot("ext_ruin_en_" + eid, 12,
 			Vector3(RUIN_X + float(en["x"]), y + 0.6, -0.85),
-			RUIN_X + float(en["x"]) - 1.6, "ext_ruin_en_" + String(en["id"]))
+			RUIN_X + float(en["x"]) - 1.6, "ext_ruin_en_" + eid, 0.0, ef)
 
-func _ext_enter_ruin() -> void:
+func _ruin_pair_pts(pair: Array, up: bool) -> Array:
+	var bx := float(pair[2]); var tx := float(pair[3])
+	var run := _ruin_stair_run(pair)
+	var y0 := float(RUIN_FLOOR_Y[int(pair[0])])
+	var y1 := float(RUIN_FLOOR_Y[int(pair[0]) + 1])
+	if up:
+		return [Vector3(bx, y0, RUIN_STAIR_Z),
+			Vector3(run.x, y0 + 0.06, RUIN_STAIR_Z),
+			Vector3(run.y, y1 + 0.02, RUIN_STAIR_Z),
+			Vector3(tx, y1, RUIN_STAIR_Z), Vector3(tx, y1, 0.2)]
+	return [Vector3(tx, y1, RUIN_STAIR_Z),
+		Vector3(run.y, y1 - 0.04, RUIN_STAIR_Z),
+		Vector3(run.x, y0 + 0.10, RUIN_STAIR_Z),
+		Vector3(bx, y0, RUIN_STAIR_Z), Vector3(bx, y0, 0.2)]
+
+func _ruin_start_stair(pair_i: int, up: bool) -> void:
+	if ruin_stair_active or hero_level != 12:
+		return
+	var pair: Array = RUIN_STAIR_PAIRS[pair_i]
+	var from_f := int(pair[0]) if up else int(pair[0]) + 1
+	if ruin_floor != from_f:
+		return  # 交互点限定当前楼层
+	ruin_stair_from = from_f
+	ruin_stair_to = int(pair[0]) + 1 if up else int(pair[0])
+	ruin_stair_pts = _ruin_pair_pts(pair, up)
+	ruin_stair_i = 0
+	ruin_stair_path_len = 0.0
+	ruin_stair_say = [["Hao", RUIN_FLOOR_NAME[ruin_stair_to] + "。"]]
+	ruin_hero_y = float(RUIN_FLOOR_Y[from_f])
+	ruin_hero_z = 0.2
+	_cancel_nav()
+	ruin_stair_active = true
+	_ruin_apply_dim()
+
+func _ruin_stair_step(delta: float) -> void:
+	if not ruin_stair_active or ruin_stair_i >= ruin_stair_pts.size():
+		return
+	var target: Vector3 = ruin_stair_pts[ruin_stair_i]
+	var cur := Vector3(hero_x - RUIN_X,
+		ruin_hero_y if ruin_hero_y > -100.0 else float(RUIN_FLOOR_Y[ruin_floor]),
+		ruin_hero_z)
+	var d := target - cur
+	var horiz := Vector2(d.x, d.z).length()
+	var speed := 3.4 if hero_running else 2.3
+	var step := speed * delta
+	if horiz <= step or horiz < 0.001:
+		ruin_stair_path_len += horiz
+		hero_dist += absf(d.z)
+		cur = target
+		ruin_stair_i += 1
+	else:
+		var k := step / horiz
+		ruin_stair_path_len += step
+		hero_dist += absf(d.z) * k
+		cur += d * k
+	if absf(d.x) > 0.01:
+		hero_dir = 1 if d.x > 0.0 else -1
+	hero_x = RUIN_X + cur.x
+	ruin_hero_z = cur.z
+	ruin_hero_y = cur.y
+	hero_floor = cur.y
+	var mid := (float(RUIN_FLOOR_Y[ruin_stair_from])
+		+ float(RUIN_FLOOR_Y[ruin_stair_to])) * 0.5
+	if (ruin_stair_to > ruin_stair_from and cur.y >= mid) or \
+			(ruin_stair_to < ruin_stair_from and cur.y <= mid):
+		if ruin_floor != ruin_stair_to:
+			ruin_floor = ruin_stair_to
+			_apply_level_visibility()
+	if ruin_stair_i >= ruin_stair_pts.size():
+		ruin_stair_active = false
+		ruin_floor = ruin_stair_to
+		ruin_hero_y = -999.0
+		ruin_hero_z = 0.2
+		hero_floor = float(RUIN_FLOOR_Y[ruin_floor])
+		_ruin_apply_dim()
+		_apply_level_visibility()
+		_p14_save()
+		if not ruin_stair_say.is_empty():
+			_p14_say(ruin_stair_say)
+			ruin_stair_say = []
+
+# ---- €70共享预算账本: 现金+可售物资价值共同计入 ----
+func _ruin_ledger_add(source: String, kind: String, value: int,
+		settled: bool) -> void:
+	var e := _ext()
+	e["ruin_ledger_seq"] = int(e["ruin_ledger_seq"]) + 1
+	(e["ruin_ledger"] as Array).append({
+		"id": "RL%d" % int(e["ruin_ledger_seq"]), "day": _ext_day(),
+		"source": source, "kind": kind, "value": value,
+		"settled": settled, "sold_day": _ext_day() if settled else -1})
+
+func _ruin_gain(source: String, total_want: int) -> Dictionary:
+	# 总额先扣当日预算, 再拆现金(立即结算)+带标记旧件(售出才结算);
+	# 旧件价值已在来源日计入预算, 隔日出售只兑现不重复占新日预算
+	var e := _ext()
+	var total := mini(maxi(int(e["ruin_budget"]), 0), total_want)
+	if total <= 0:
+		return {"total": 0, "cash": 0, "item": 0}
+	e["ruin_budget"] = int(e["ruin_budget"]) - total
+	var cash := total / 2
+	var item := total - cash
+	if cash > 0:
+		p14_money += cash
+		_ruin_ledger_add(source, "cash", cash, true)
+	if item > 0:
+		p14_inv["scrap"] = int(p14_inv.get("scrap", 0)) + 1
+		_ruin_ledger_add(source, "item", item, false)
+	return {"total": total, "cash": cash, "item": item}
+
+func _ruin_unsettled() -> Array:
+	var out: Array = []
+	for en in _ext()["ruin_ledger"]:
+		if String(en.get("kind", "")) == "item" and not bool(en.get("settled", true)):
+			out.append(en)
+	return out
+
+func _sell_ruin_scrap() -> void:
+	# 老周回收: 带标记旧件按账本价值兑现(来源日已扣预算, 今日预算不动);
+	# 无标记旧件(旧存档)每件€5, 不占废楼预算
+	var items := _ruin_unsettled()
+	var tagged_n := items.size()
+	var tagged_v := 0
+	for en in items:
+		tagged_v += int(en["value"])
+		en["settled"] = true
+		en["sold_day"] = _ext_day()
+	var scrap_n := int(p14_inv.get("scrap", 0))
+	var plain_n := maxi(scrap_n - tagged_n, 0)
+	var plain_v := plain_n * 5
+	if tagged_n + plain_n <= 0:
+		_p14_say([["老周", "没货就别占我柜台。废楼旧件拿来，我按标记价收。"]])
+		return
+	p14_inv["scrap"] = 0
+	p14_money += tagged_v + plain_v
+	_p14_say([["老周", "标记货%d件€%d%s。账对得上——哪天出的货哪天算，别想隔日钻空子。" % [
+		tagged_n, tagged_v, "，无标记%d件€%d" % [plain_n, plain_v] if plain_n > 0 else ""]]])
+	_refresh_shop(); _update_p14_hud(); _p14_save()
+
+func _ext_enter_ruin(via_alley := false) -> void:
 	_ruin_ensure_day()
 	var e := _ext()
-	_p14_say([["Hao", "废楼。今日预算还剩€%d，楼里什么样，进去才知道。随时能退，不用打完。" % int(e["ruin_budget"])]])
+	ruin_stair_active = false
+	ruin_hero_y = -999.0
+	ruin_hero_z = 0.2
 	hero_level = 12
-	ruin_floor = 1
-	hero_x = RUIN_X + 1.8
-	hero_floor = 0.0
-	cam_floor = 0.0
+	if via_alley:
+		ruin_floor = 0
+		hero_x = RUIN_X + 25.8
+		hero_floor = float(RUIN_FLOOR_Y[0])
+		_p14_say([["Hao", "排水道进地下室。暗门从里面开过，外面就一直能走。今日预算还剩€%d。" % int(e["ruin_budget"])]])
+	else:
+		ruin_floor = 1
+		hero_x = RUIN_X + 1.8
+		hero_floor = 0.0
+		_p14_say([["Hao", "废楼。今日预算还剩€%d，楼里什么样，进去才知道。随时能退，不用打完。" % int(e["ruin_budget"])]])
+	cam_floor = hero_floor
 	indoor_factor = 1.0
 	ruin_root.visible = true
+	_ruin_apply_dim()
 	_apply_level_visibility()
 
 func _ext_exit_ruin(to_street_x := 26.8) -> void:
+	ruin_stair_active = false
+	ruin_hero_y = -999.0
+	ruin_hero_z = 0.2
 	hero_level = 0
 	hero_x = to_street_x
 	hero_zoff = 0.0
@@ -19124,33 +19613,32 @@ func _ext_dot_action(cd: Dictionary) -> void:
 		if story_dead:
 			_ext_enter_ruin()
 		return
+	if act == "ext_ruin_alley_in":
+		if not story_dead:
+			return
+		if bool(_ext()["ruin_shortcut"]):
+			_ext_enter_ruin(true)  # 内部解锁后外部永久双向
+		else:
+			_p14_say([["Hao", "铁门从里面闩死了。外面撬不开——得先从废楼里面打开。"]])
+		return
 	if act == "ext_ruin_exit":
-		_ext_exit_ruin()
+		if ruin_floor == 1:
+			_ext_exit_ruin()
 		return
-	if act == "ext_ruin_up":
-		if int(cd["arg"]) == ruin_floor and ruin_floor < 3:
-			ruin_floor += 1
-			hero_x = RUIN_X + 26.6
-			hero_floor = float(RUIN_FLOOR_Y[ruin_floor])
-			cam_floor = hero_floor
-			_p14_say([["Hao", RUIN_FLOOR_NAME[ruin_floor] + "。"]])
-		return
-	if act == "ext_ruin_down":
-		if int(cd["arg"]) == ruin_floor and ruin_floor > 0:
-			ruin_floor -= 1
-			hero_x = RUIN_X + 2.2
-			hero_floor = float(RUIN_FLOOR_Y[ruin_floor])
-			cam_floor = hero_floor
-			_p14_say([["Hao", RUIN_FLOOR_NAME[ruin_floor] + "。"]])
+	if act == "ext_ruin_stair":
+		var code := int(cd["arg"])
+		_ruin_start_stair(code / 10, code % 10 == 1)
 		return
 	if act == "ext_ruin_shortcut":
+		if ruin_floor != 0:
+			return
 		var e := _ext()
 		if not bool(e["ruin_shortcut"]):
 			e["ruin_shortcut"] = true
-			_p14_say([["Hao", "暗门后是旧排水道。推开——通夜市。以后从里面走，永久通行。"]])
+			_p14_say([["Hao", "暗门后是旧排水道，通夜市后巷。门闩开了——以后从后巷也能直接进来，永久通行。"]])
 			_p14_save()
 		else:
-			_ext_exit_ruin(6.2)  # 捷径连回夜市后巷, 非办公楼
+			_ext_exit_ruin(7.35)  # 捷径连回夜市后巷暗门外, 非办公楼
 		return
 	if act == "ext_ruin_loot":
 		_ruin_loot(int(cd["arg"]))
@@ -19166,19 +19654,19 @@ func _ext_dot_action(cd: Dictionary) -> void:
 		return
 
 func _ruin_loot(idx: int) -> void:
+	if hero_level != 12 or idx / 2 != ruin_floor:
+		return  # 交互点限定当前楼层
 	var e := _ext()
 	var key := "%d_%d" % [_ext_day(), idx]
 	if e["ruin_looted"].has(key):
 		_p14_say([["Hao", "翻过了。剩下的都是不值钱的。"]])
 		return
 	e["ruin_looted"][key] = true
-	var budget := int(e["ruin_budget"])
-	var gain := mini(budget, [8, 12, 10, 14, 16, 18, 12, 20][idx % 8])
-	if gain > 0:
-		e["ruin_budget"] = budget - gain
-		p14_money += gain
-		p14_inv["scrap"] = int(p14_inv.get("scrap", 0)) + 1
-		_p14_say([["Hao", "旧件和现金€%d。今日废楼预算还剩€%d——带标记的货明天卖也不重复算。" % [gain, int(e["ruin_budget"])]]])
+	var g := _ruin_gain("loot_%d" % idx,
+		[8, 12, 10, 14, 16, 18, 12, 20][idx % 8])
+	if int(g["total"]) > 0:
+		_p14_say([["Hao", "现金€%d，带标记旧件估值€%d。今日废楼预算还剩€%d——旧件明天卖也按今天算。" % [
+			int(g["cash"]), int(g["item"]), int(e["ruin_budget"])]]])
 	else:
 		_p14_say([["Hao", "预算耗尽。今天再翻也只是练手，值钱的明天再来。"]])
 	_p14_save()
@@ -19186,6 +19674,10 @@ func _ruin_loot(idx: int) -> void:
 
 func _ruin_fight(eid: String) -> void:
 	var e := _ext()
+	if e["ruin_cleared"].has(eid):
+		_ruin_remove_enemy_dot(eid)
+		_p14_say([["Hao", "这层已经清过了。人不在了，别对着空气拔刀。"]])
+		return  # 战斗入口拒绝已清除ID: 不开打不发奖
 	for en in e["ruin_enemies"]:
 		if String(en["id"]) == eid and int(en["floor"]) == ruin_floor:
 			bt_return = {"ruin_id": eid, "floor": ruin_floor,
@@ -19200,11 +19692,10 @@ func _ext_settle_battle(res: String) -> void:
 	var e := _ext()
 	if bt_context == "ruin" and res == "win":
 		var eid := String(bt_return.get("ruin_id", ""))
-		e["ruin_cleared"][eid] = true
-		var gain := mini(int(e["ruin_budget"]), 15)
-		e["ruin_budget"] = int(e["ruin_budget"]) - gain
-		p14_money += gain
-		_ruin_refresh_enemies()
+		if not e["ruin_cleared"].has(eid):  # 防重复结算
+			e["ruin_cleared"][eid] = true
+			_ruin_gain("enemy_" + eid, 15)
+		_ruin_refresh_enemies()  # 同步移除该敌人点与对象
 	elif bt_context == "quest" and res == "win":
 		var qid := String(bt_return.get("quest_id", ""))
 		if qid != "":
@@ -19212,6 +19703,9 @@ func _ext_settle_battle(res: String) -> void:
 
 func _ext_leave_battle() -> void:
 	if bt_context == "ruin":
+		ruin_stair_active = false
+		ruin_hero_y = -999.0
+		ruin_hero_z = 0.2
 		hero_level = 12
 		ruin_floor = int(bt_return.get("floor", 1))
 		hero_x = float(bt_return.get("x", RUIN_X + 2.0))
@@ -19444,6 +19938,7 @@ func _ext_quest_finish(qid: String, branch: String) -> void:
 	_update_p14_hud()
 
 func _ext_tick(delta: float) -> void:
+	_chatter_tick(delta)
 	# NPC待机/交谈帧动画 + 可见性(街道) + 废楼根可见性
 	for n in ext_npcs:
 		var spr := n["spr"] as Sprite3D
@@ -19466,6 +19961,17 @@ func _ext_tick(delta: float) -> void:
 		spr.flip_h = bool(n["flip"]) and hero_x < float(n["x"])
 	if ruin_root:
 		ruin_root.visible = hero_level == 12
+		_ruin_apply_dim()
+		for k in ruin_enemy_sprs:
+			var rec: Dictionary = ruin_enemy_sprs[k]
+			(rec["spr"] as Sprite3D).visible = hero_level == 12 and \
+				(ruin_section or int(rec["floor"]) == ruin_floor or (ruin_stair_active and \
+				int(rec["floor"]) in [ruin_stair_from, ruin_stair_to]))
+	if ruin_alley_door:
+		ruin_alley_door.visible = hero_level == 0
+		if ruin_alley_leaf:
+			ruin_alley_leaf.rotation.y = lerpf(ruin_alley_leaf.rotation.y,
+				-0.55 if bool(_ext().get("ruin_shortcut", false)) else 0.0, 0.08)
 	# 增益过期
 	var e := _ext()
 	if int(e.get("buff_until", -1)) >= 0 and p14_clock > int(e["buff_until"]):
@@ -19585,10 +20091,155 @@ func _run_exttest() -> void:
 		if String(en["who"]) in ["boss", "citypatrol"]:
 			fails += 1; print("FAIL ruin pool ", en["who"])
 	var bud0 := int(e["ruin_budget"])
+	hero_level = 12; ruin_floor = 0; hero_x = RUIN_X + 6.0
 	_ruin_loot(0)
-	if int(e["ruin_budget"]) > bud0:
+	if int(e["ruin_budget"]) >= bud0:
 		fails += 1; print("FAIL ruin budget")
+	var bud1 := int(e["ruin_budget"])
 	_ruin_loot(0)  # 同日同点不重复
+	if int(e["ruin_budget"]) != bud1:
+		fails += 1; print("FAIL ruin loot double")
+	# ---- 废楼灰盒修正断言(Hao 11:00) ----
+	# 成对楼梯西/东/西 + 上下同X + 真梯口
+	if not (float(RUIN_STAIR_PAIRS[0][3]) < 7.0 and float(RUIN_STAIR_PAIRS[1][2]) > 21.0
+			and float(RUIN_STAIR_PAIRS[2][3]) < 7.0):
+		fails += 1; print("FAIL ruin stair sides")
+	for pi in 3:
+		var pr: Array = RUIN_STAIR_PAIRS[pi]
+		var rn := _ruin_stair_run(pr)
+		var op: Array = ruin_slab_openings.get(pi + 1, [])
+		if op.size() != 2 or absf(float(op[0]) - minf(rn.x, rn.y)) > 0.01:
+			fails += 1; print("FAIL ruin slab opening ", pi)
+	# 交互点限定当前楼层
+	ruin_floor = 1
+	if _dot_floor_ok(_find_dot("ext_ruin_loot_2_0")):
+		fails += 1; print("FAIL ruin dot other floor visible")
+	if not _dot_floor_ok(_find_dot("ext_ruin_loot_1_0")):
+		fails += 1; print("FAIL ruin dot same floor hidden")
+	var loot_bud := int(e["ruin_budget"])
+	_ruin_loot(4)  # 2F点在1F触发必须拒绝
+	if int(e["ruin_budget"]) != loot_bud:
+		fails += 1; print("FAIL ruin loot wrong floor")
+	# 四层上下往返: 真实走梯步进(非传送), 路程与落点同侧
+	var stair_route := [[0, false, 4.2, 0, 1.1], [0, true, 1.1, 1, 4.2],
+		[1, true, 23.8, 2, 26.9], [2, true, 1.1, 3, 4.2],
+		[2, false, 4.2, 2, 1.1], [1, false, 26.9, 1, 23.8]]
+	ruin_floor = 1
+	for sr in stair_route:
+		hero_level = 12
+		ruin_floor = int(sr[0]) if bool(sr[1]) else int(sr[0]) + 1
+		hero_x = RUIN_X + float(sr[2])
+		hero_floor = float(RUIN_FLOOR_Y[ruin_floor])
+		_ruin_start_stair(int(sr[0]), bool(sr[1]))
+		var guard := 0
+		while ruin_stair_active and guard < 900:
+			_ruin_stair_step(1.0 / 30.0)
+			guard += 1
+		if ruin_floor != int(sr[3]) or absf(hero_x - RUIN_X - float(sr[4])) > 0.05:
+			fails += 1; print("FAIL ruin stair walk ", sr, " floor=", ruin_floor,
+				" x=", hero_x - RUIN_X)
+		if ruin_stair_path_len < 3.0:
+			fails += 1; print("FAIL ruin stair path short ", ruin_stair_path_len)
+	# 两端捷径: 正门进出 + 暗门内部解锁前外部锁闭/解锁后永久双向
+	e["ruin_shortcut"] = false
+	hero_level = 0; hero_x = 7.35
+	_ext_dot_action(_find_dot("ext_ruin_alley_in"))
+	if hero_level != 0:
+		fails += 1; print("FAIL ruin alley locked")
+	hero_level = 12; ruin_floor = 0; hero_x = RUIN_X + 25.8
+	_ext_dot_action(_find_dot("ext_ruin_shortcut"))
+	if not bool(e["ruin_shortcut"]) or hero_level != 12:
+		fails += 1; print("FAIL ruin shortcut unlock")
+	_ext_dot_action(_find_dot("ext_ruin_shortcut"))
+	if hero_level != 0 or absf(hero_x - 7.35) > 0.01:
+		fails += 1; print("FAIL ruin shortcut exit alley")
+	_ext_dot_action(_find_dot("ext_ruin_alley_in"))
+	if hero_level != 12 or ruin_floor != 0:
+		fails += 1; print("FAIL ruin alley re-enter")
+	_ext_dot_action(_find_dot("ext_ruin_shortcut"))
+	if hero_level != 0:
+		fails += 1; print("FAIL ruin shortcut exit2")
+	hero_x = 27.0
+	_ext_dot_action(_find_dot("ext_ruin_in"))
+	if hero_level != 12 or ruin_floor != 1:
+		fails += 1; print("FAIL ruin front enter")
+	ruin_floor = 1; hero_x = RUIN_X + 1.6
+	_ext_dot_action(_find_dot("ext_ruin_exit"))
+	if hero_level != 0:
+		fails += 1; print("FAIL ruin front exit")
+	# 同日连续清怪: 点/对象同步移除 + 拒绝已清除ID + 账本
+	p14_clock += 1440
+	_ruin_ensure_day()
+	if int(e["ruin_budget"]) != 70 or not e["ruin_cleared"].is_empty():
+		fails += 1; print("FAIL ruin cross-day refresh")
+	hero_level = 12; ruin_floor = 1
+	var ledger0: int = (e["ruin_ledger"] as Array).size()
+	for eid in ["r1a", "r1b"]:
+		if _find_dot("ext_ruin_en_" + eid).is_empty() or not ruin_enemy_sprs.has(eid):
+			fails += 1; print("FAIL ruin enemy present ", eid)
+		bt_context = "ruin"
+		bt_return = {"ruin_id": eid, "floor": 1, "x": RUIN_X + 10.0}
+		_ext_settle_battle("win")
+		if not _find_dot("ext_ruin_en_" + eid).is_empty() or ruin_enemy_sprs.has(eid):
+			fails += 1; print("FAIL ruin enemy removed ", eid)
+	var money_cleared := p14_money
+	battle_active = false
+	_ruin_fight("r1a")
+	if battle_active or p14_money != money_cleared:
+		fails += 1; print("FAIL ruin fight cleared id")
+	if int(e["ruin_budget"]) != 40:
+		fails += 1; print("FAIL ruin budget after 2 kills ", e["ruin_budget"])
+	var led_sum := 0
+	for li in range(ledger0, (e["ruin_ledger"] as Array).size()):
+		var le: Dictionary = e["ruin_ledger"][li]
+		led_sum += int(le["value"])
+		if int(le["day"]) != _ext_day() or String(le["source"]) == "":
+			fails += 1; print("FAIL ruin ledger fields ", le)
+	if led_sum != 30:
+		fails += 1; print("FAIL ruin ledger sum ", led_sum)
+	# 重新进入同日不刷新已清/预算
+	_ext_exit_ruin()
+	_ext_enter_ruin()
+	if not e["ruin_cleared"].has("r1a") or int(e["ruin_budget"]) != 40:
+		fails += 1; print("FAIL ruin re-enter refresh")
+	if not _find_dot("ext_ruin_en_r1a").is_empty():
+		fails += 1; print("FAIL ruin re-enter enemy dot")
+	# 售卖结算: 标记货兑现, 当日预算不动
+	cur_shop = "-23.8"
+	var unsettled_v := 0
+	for ue in _ruin_unsettled():
+		unsettled_v += int(ue["value"])
+	var money_sell0 := p14_money
+	_sell_ruin_scrap()
+	if p14_money < money_sell0 + unsettled_v or not _ruin_unsettled().is_empty():
+		fails += 1; print("FAIL ruin sell settle")
+	if int(e["ruin_budget"]) != 40:
+		fails += 1; print("FAIL ruin sell budget touched")
+	# 隔日出售防绕过: 来源日扣预算, 次日卖只兑现不占新日预算
+	hero_level = 12; ruin_floor = 1; hero_x = RUIN_X + 6.0
+	_ruin_loot(2)
+	var cross_items := _ruin_unsettled()
+	if cross_items.is_empty():
+		fails += 1; print("FAIL ruin cross-day item")
+	var cross_v := 0
+	var cross_src_day := _ext_day()
+	for ce in cross_items:
+		cross_v += int(ce["value"])
+	p14_clock += 1440
+	_ruin_ensure_day()
+	if int(e["ruin_budget"]) != 70:
+		fails += 1; print("FAIL ruin new day budget")
+	var money_cross0 := p14_money
+	_sell_ruin_scrap()
+	if p14_money < money_cross0 + cross_v:
+		fails += 1; print("FAIL ruin cross-day sell cash")
+	if int(e["ruin_budget"]) != 70:
+		fails += 1; print("FAIL ruin cross-day sell bypass")
+	for ce2 in cross_items:
+		if int(ce2["day"]) != cross_src_day or not bool(ce2["settled"]) \
+				or int(ce2["sold_day"]) != _ext_day():
+			fails += 1; print("FAIL ruin cross-day ledger ", ce2)
+	hero_level = 0
 	# 家中: 冰箱存取/浇水防重复
 	p14_inv["raw_food"] = 2
 	_ext_fridge()
@@ -19701,4 +20352,643 @@ func _run_extdemo(delta: float) -> void:
 	_ext_tick(delta)
 	if ext_demo_frame > 1080:
 		print("EXTDEMO DONE budget=", _ext()["ruin_budget"])
+		get_tree().quit()
+
+
+var ruindemo_targets: Array = []
+func _run_ruindemo(delta: float) -> void:
+	# 真实连续行走录像: 正门进->西梯下B1->暗门解锁出后巷->外部入口再进
+	# ->西梯上1F->东梯上2F->西梯上3F->逐层下->正门出。全程点选两段式+
+	# 导航走近+逐级走梯, 无传送/改楼层冒充。
+	ruindemo_frame += 1
+	if ruindemo_frame == 1:
+		story_dead = true; p14_stage = 5; battle_done = true; opening = false
+		hero_level = 0; hero_x = 25.5; indoor_factor = 0.0
+		p14_clock = _ext_day() * 1440 + 20 * 60
+		_ext()["ruin_shortcut"] = false
+		_ruin_ensure_day()
+		_apply_level_visibility()
+		ruindemo_targets = ["ext_ruin_in", "ext_ruin_stair_0_down",
+			"ext_ruin_shortcut", "ext_ruin_shortcut", "ext_ruin_alley_in",
+			"ext_ruin_stair_0_up", "ext_ruin_stair_1_up", "ext_ruin_stair_2_up",
+			"ext_ruin_stair_2_down", "ext_ruin_stair_1_down", "ext_ruin_exit"]
+		ruindemo_step = 0
+		ruindemo_wait = 0
+	hero_running = true
+	if exam_active:
+		exam_active = false
+	if dlg_panel and ruindemo_frame % 90 == 0:
+		dlg_panel.visible = false
+	if ruindemo_step < ruindemo_targets.size():
+		var tid := String(ruindemo_targets[ruindemo_step])
+		var cd := _find_dot(tid)
+		if cd.is_empty():
+			print("RUINDEMO FAIL missing dot ", tid)
+			get_tree().quit()
+			return
+		if int(cd["level"]) == hero_level and _dot_floor_ok(cd):
+			if armed_dot == tid and not nav_has and not ruin_stair_active:
+				_click_dot(tid)
+				ruindemo_step += 1
+				ruindemo_wait = 0
+			elif pending_dot != tid and not nav_has and not ruin_stair_active:
+				_click_dot(tid)
+		ruindemo_wait += 1
+		if ruindemo_wait > 2400:
+			print("RUINDEMO FAIL timeout step ", ruindemo_step, " ", tid,
+				" level=", hero_level, " floor=", ruin_floor, " x=", hero_x)
+			get_tree().quit()
+			return
+	_nav_step(delta)
+	hero_floor = _floor_y()
+	cam_floor = lerpf(cam_floor, hero_floor, minf(delta * 3.0, 1.0))
+	if ruindemo_frame >= 20 and ruindemo_frame % 3 == 0:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/ruin_%04d.png" % (ruindemo_frame / 3))
+	_set_state(t_now + delta)
+	_ext_tick(delta)
+	if ruindemo_step >= ruindemo_targets.size() and hero_level == 0 \
+			and ruindemo_frame > 120:
+		print("RUINDEMO DONE frames=", ruindemo_frame,
+			" shortcut=", _ext()["ruin_shortcut"])
+		get_tree().quit()
+
+# ================= 街区动态闲聊与传闻(Hao 2026-12-25) =================
+# 保留室内客人气泡/主线对白气泡; 新增街道自主闲聊+四店独立话题库。
+# 规则: 距HAO 5m内显示/头顶贴合随人移动/半透明深灰底暖白小字;
+# 一屏最多2组, 每句2.5-4s轮流, 全局间隔8-15s, 单NPC冷却45s, 近期不重复;
+# 按时间天气场所任务进度关系筛选; 战斗剧情菜单重要对白暂停且不补发;
+# 普通/传闻/真实后续三类, 传闻可误传不当事实, 关键证词首次靠近记录不重复奖励。
+var chatter_topics: Array = []
+var chatter_groups: Array = []
+var chatter_bubbles: Array = []
+var chatter_next := 6.0
+var chatter_cooldown: Dictionary = {}
+var chatter_recent: Array = []
+var chatter_rng := RandomNumberGenerator.new()
+var chatter_demo_frame := 0
+
+func _chatter_parse() -> void:
+	if not chatter_topics.is_empty():
+		return
+	chatter_rng.seed = 20261225
+	var data = preload("res://scripts/chatter_data.gd").new()
+	for raw in data.TOPICS:
+		var parts := String(raw).split(";")
+		var lines: Array = []
+		for lr in String(parts[5]).split("~"):
+			var seg := String(lr).split(":")
+			var txt := String(seg[2])
+			var gloss := ""
+			if "|" in txt:
+				var tp := txt.split("|")
+				txt = tp[0]; gloss = tp[1]
+			lines.append({"who": int(seg[0]), "lang": String(seg[1]),
+				"text": txt, "gloss": gloss})
+		chatter_topics.append({"id": String(parts[0]), "place": String(parts[1]),
+			"kind": String(parts[2]), "cond": String(parts[3]),
+			"personas": String(parts[4]).split(","), "lines": lines})
+
+func _chatter_build() -> void:
+	_chatter_parse()
+	for i in 2:
+		var root := Node3D.new()
+		root.name = "ChatterBubble%d" % i
+		add_child(root)
+		var bm := StandardMaterial3D.new()
+		bm.albedo_color = Color(0.10, 0.11, 0.13, 0.72)
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: UI气泡非模型
+		bm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		bm.no_depth_test = false
+		bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		bm.render_priority = 14
+		var bg := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.6, 0.42)
+		qm.material = bm
+		bg.mesh = qm
+		bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bg.position = Vector3(0, 0, 0.01)
+		root.add_child(bg)
+		var lab := Label3D.new()
+		lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lab.no_depth_test = true  # UI气泡例外: 不被底框/货架深度裁切
+		lab.render_priority = 15
+		lab.pixel_size = 0.0068
+		lab.font_size = 48
+		lab.width = 2400.0  # 防默认500px宽把长句压扁
+		lab.font = load("res://assets/fonts/noto_sc_subset.ttf")
+		lab.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		lab.modulate = Color(0.96, 0.93, 0.86, 0.95)
+		lab.outline_size = 0
+		lab.outline_modulate = Color(0.05, 0.05, 0.06, 0.8)
+		lab.position = Vector3(0, 0.05, 0.02)
+		root.add_child(lab)
+		var gloss := Label3D.new()
+		gloss.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		gloss.no_depth_test = true
+		gloss.render_priority = 15
+		gloss.pixel_size = 0.0056
+		gloss.font_size = 40
+		gloss.width = 2400.0
+		gloss.font = load("res://assets/fonts/noto_sc_subset.ttf")
+		gloss.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		gloss.modulate = Color(0.78, 0.82, 0.86, 0.9)
+		gloss.outline_size = 0
+		gloss.outline_modulate = Color(0.05, 0.05, 0.06, 0.8)
+		gloss.position = Vector3(0, -0.16, 0.02)
+		root.add_child(gloss)
+		root.visible = false
+		chatter_bubbles.append({"root": root, "bg": bg, "label": lab,
+			"gloss": gloss})
+
+func _chatter_cond_ok(cond: String) -> bool:
+	var hour := fmod(float(p14_clock), 1440.0) / 60.0
+	match cond:
+		"": return true
+		"rain": return wx_rain_f > 0.35
+		"clear": return wx_rain_f <= 0.35
+		"night": return hour >= 21.0 or hour < 5.0
+		"morning": return hour >= 5.0 and hour < 11.0
+		"evening": return hour >= 17.0 and hour < 21.0
+		"news_seen": return not (_ext()["news_seen"] as Dictionary).is_empty()
+		"office_evidence": return office_evidence_count() >= 1
+		"ruin_shortcut": return bool(_ext().get("ruin_shortcut", false))
+		_:
+			if cond.ends_with("_done"):
+				var qid := cond.trim_suffix("_done")
+				var st: Dictionary = _ext()["news_state"].get(qid, {})
+				return bool(st.get("done", false))
+			return false
+	return false
+
+func _chatter_place() -> String:
+	match hero_level:
+		0: return "street"
+		5: return "bar"
+		6: return "clinic"
+		8: return "grocery"
+		9: return "repair"
+	return ""
+
+func _chatter_paused() -> bool:
+	if battle_active or opening or exam_active or act_kind != "":
+		return true
+	if dlg_panel and dlg_panel.visible:
+		return true
+	if shop_panel and shop_panel.visible:
+		return true
+	if char_panel and char_panel.visible:
+		return true
+	if bag_panel and bag_panel.visible:
+		return true
+	if _chatter_place() == "":
+		return true
+	return false
+
+func _chatter_guest_bubble_active() -> bool:
+	# 室内客人原气泡发言时不新刷闲聊(不取消已在说的组)
+	if hero_level not in [5, 6, 8, 9]:
+		return false
+	for g in [bar_guests, clinic_guests, ali_guests, rep_guests]:
+		if g and float(g.get("bubble_left")) > 0.0:
+			return true
+	return false
+
+func _chatter_candidates() -> Array:
+	var out: Array = []
+	var place := _chatter_place()
+	if place == "street":
+		for i in life_agents.size():
+			var a: Dictionary = life_agents[i]
+			var spr := a["spr"] as Sprite3D
+			if not spr.visible or float(a.get("wait", 0.0)) > 0.0:
+				continue
+			out.append({"key": "life%d" % i, "spr": spr,
+				"kind": String(a.get("kind", "man")),
+				"paused": String(a["state"]) == "pause"})
+			if String(a["state"]) == "pause" and float(a["tx"]) in [-21.3, -6.3, 8.3, 11.0, 20.6]:
+				out.append({"key": "life%d" % i, "spr": spr,
+					"kind": "clerk", "paused": true})
+		for i in npcs.size():
+			var n: Dictionary = npcs[i]
+			var spr2 := n["spr"] as Sprite3D
+			if spr2.visible:
+				out.append({"key": "npc%d" % i, "spr": spr2,
+					"kind": String(n.get("kind", "man")), "paused": false})
+		for n2 in ext_npcs:
+			var spr3 := n2["spr"] as Sprite3D
+			if spr3.visible:
+				out.append({"key": "ext_" + String(n2["id"]), "spr": spr3,
+					"kind": String(n2["id"]), "paused": true})
+	elif place in ["bar", "clinic", "grocery", "repair"]:
+		var guests_node: Node3D = {"bar": bar_guests, "clinic": clinic_guests,
+			"grocery": ali_guests, "repair": rep_guests}[place]
+		var clerk_spr: Sprite3D = {"bar": may_spr, "clinic": doctor_spr,
+			"grocery": lin_spr, "repair": zhou_spr}[place]
+		if clerk_spr and clerk_spr.visible:
+			out.append({"key": "clerk_" + place, "spr": clerk_spr,
+				"kind": "clerk", "paused": true})
+		if guests_node:
+			for gi in guests_node.guests.size():
+				var g: Dictionary = guests_node.guests[gi]
+				var gspr := g["spr"] as Sprite3D
+				if gspr.visible:
+					out.append({"key": place + "_guest%d" % gi, "spr": gspr,
+						"kind": "guest", "paused": true})
+					out.append({"key": place + "_guest%d" % gi, "spr": gspr,
+						"kind": String(g["kind"]).trim_prefix("amb_"),
+						"paused": true})
+	return out
+
+func _chatter_eligible(place: String) -> Array:
+	_chatter_parse()
+	var out: Array = []
+	for tp in chatter_topics:
+		var tp_place := String(tp["place"])
+		var place_ok := tp_place == place or (place == "street" and tp_place == "stall")
+		if not place_ok:
+			continue
+		if not _chatter_cond_ok(String(tp["cond"])):
+			continue
+		if String(tp["id"]) in chatter_recent:
+			continue
+		out.append(tp)
+	return out
+
+func _chatter_persona_ok(want: String, cand: Dictionary) -> bool:
+	return want == "any" or want == String(cand["kind"]) or \
+		(want == "guest" and String(cand["kind"]) in ["man", "woman", "old", "teen", "guest"])
+
+func _chatter_try_spawn() -> bool:
+	var place := _chatter_place()
+	var cands := _chatter_candidates()
+	var topics := _chatter_eligible(place)
+	if cands.is_empty() or topics.is_empty():
+		return false
+	# 两人相遇/驻足优先: 距离0.8-3.5m, 两人都在HAO 5m内, 冷却已过
+	var pairs: Array = []
+	for i in cands.size():
+		for j in range(i + 1, cands.size()):
+			var a: Dictionary = cands[i]
+			var b: Dictionary = cands[j]
+			if String(a["key"]) == String(b["key"]):
+				continue
+			var ax := (a["spr"] as Sprite3D).position.x
+			var bx := (b["spr"] as Sprite3D).position.x
+			if absf(ax - bx) < 0.8 or absf(ax - bx) > 3.5:
+				continue
+			if absf(ax - hero_x) > 5.0 or absf(bx - hero_x) > 5.0:
+				continue
+			if float(chatter_cooldown.get(String(a["key"]), 0.0)) > 0.0:
+				continue
+			if float(chatter_cooldown.get(String(b["key"]), 0.0)) > 0.0:
+				continue
+			pairs.append([a, b])
+	pairs.shuffle()
+	for pr in pairs:
+		var a2: Dictionary = pr[0]
+		var b2: Dictionary = pr[1]
+		var matching: Array = []
+		for tp in topics:
+			var ps: Array = tp["personas"]
+			if (_chatter_persona_ok(String(ps[0]), a2)
+					and _chatter_persona_ok(String(ps[1]), b2)) or \
+					(_chatter_persona_ok(String(ps[0]), b2)
+					and _chatter_persona_ok(String(ps[1]), a2)):
+				matching.append(tp)
+		if matching.is_empty():
+			continue
+		var topic: Dictionary = matching[chatter_rng.randi() % matching.size()]
+		var ps2: Array = topic["personas"]
+		var speakers := [a2, b2]
+		if not (_chatter_persona_ok(String(ps2[0]), a2)
+				and _chatter_persona_ok(String(ps2[1]), b2)):
+			speakers = [b2, a2]
+		_chatter_start(topic, speakers)
+		return true
+	# 单人嘀咕: 驻足者低概率自言自语一句
+	if chatter_rng.randf() < 0.35:
+		for cand in cands:
+			if not bool(cand["paused"]):
+				continue
+			var cx := (cand["spr"] as Sprite3D).position.x
+			if absf(cx - hero_x) > 5.0:
+				continue
+			if float(chatter_cooldown.get(String(cand["key"]), 0.0)) > 0.0:
+				continue
+			for tp2 in topics:
+				if _chatter_persona_ok(String(tp2["personas"][0]), cand):
+					_chatter_start(tp2, [cand, cand], true)
+					return true
+	return false
+
+func _chatter_start(topic: Dictionary, speakers: Array, mutter := false) -> void:
+	var lines: Array = (topic["lines"] as Array).duplicate()
+	if mutter:
+		lines = [lines[0]]
+	var grp := {"topic": topic, "lines": lines, "idx": 0, "t": 0.0,
+		"dur": 0.0, "speakers": speakers, "place": _chatter_place()}
+	chatter_groups.append(grp)
+	chatter_recent.append(String(topic["id"]))
+	while chatter_recent.size() > 24:
+		chatter_recent.pop_front()
+	for sp in speakers:
+		chatter_cooldown[String(sp.get("key", sp.get("kind", "?")))] = 45.0
+	_chatter_show_line(grp)
+
+func _chatter_show_line(grp: Dictionary) -> void:
+	var line: Dictionary = grp["lines"][int(grp["idx"])]
+	grp["t"] = 0.0
+	grp["dur"] = clampf(1.6 + float(String(line["text"]).length()) * 0.09, 2.5, 4.0)
+	# 关键证词/传闻首次靠近记录, 重复不重复奖励(本系统不发奖励)
+	var topic: Dictionary = grp["topic"]
+	if String(topic["kind"]) in ["rumor", "followup"]:
+		var seen: Dictionary = _ext()["chatter_seen"]
+		if not seen.has(String(topic["id"])):
+			seen[String(topic["id"])] = _ext_day()
+			_ext()["chatter_seen"] = seen
+
+func _chatter_force(topic_id: String, speakers: Array) -> bool:
+	_chatter_parse()
+	for tp in chatter_topics:
+		if String(tp["id"]) == topic_id:
+			chatter_groups.clear()
+			_chatter_start(tp, speakers)
+			return true
+	return false
+
+func _chatter_tick(delta: float) -> void:
+	if chatter_bubbles.is_empty():
+		return
+	for k in chatter_cooldown.keys():
+		chatter_cooldown[k] = maxf(float(chatter_cooldown[k]) - delta, 0.0)
+	if _chatter_paused():
+		# 战斗/剧情/菜单/重要对白暂停: 取消当前组, 恢复后重新计时不集中补发
+		if not chatter_groups.is_empty():
+			chatter_groups.clear()
+			chatter_next = chatter_rng.randf_range(8.0, 15.0)
+		for bb in chatter_bubbles:
+			(bb["root"] as Node3D).visible = false
+		return
+	chatter_next -= delta
+	if chatter_next <= 0.0 and chatter_groups.size() < 2 \
+			and not _chatter_guest_bubble_active():
+		if _chatter_try_spawn():
+			chatter_next = chatter_rng.randf_range(8.0, 15.0)
+		else:
+			chatter_next = 2.0  # 无合适相遇时短重试, 不强行刷
+	for gi in range(chatter_groups.size() - 1, -1, -1):
+		var grp: Dictionary = chatter_groups[gi]
+		grp["t"] = float(grp["t"]) + delta
+		if float(grp["t"]) >= float(grp["dur"]):
+			grp["idx"] = int(grp["idx"]) + 1
+			if int(grp["idx"]) >= (grp["lines"] as Array).size():
+				chatter_groups.remove_at(gi)
+				continue
+			_chatter_show_line(grp)
+	# 气泡渲染: 头顶贴合随人移动, 距HAO>5.5m隐藏
+	for bi in chatter_bubbles.size():
+		var bb2: Dictionary = chatter_bubbles[bi]
+		var root := bb2["root"] as Node3D
+		if bi >= chatter_groups.size():
+			root.visible = false
+			continue
+		var grp2: Dictionary = chatter_groups[bi]
+		var line2: Dictionary = grp2["lines"][int(grp2["idx"])]
+		var speaker: Dictionary = grp2["speakers"][int(line2["who"])]
+		var spr := speaker["spr"] as Sprite3D
+		if not is_instance_valid(spr) or not spr.visible:
+			root.visible = false
+			continue
+		var dist := absf(spr.position.x - hero_x)
+		root.visible = dist <= 5.5
+		if not root.visible:
+			continue
+		root.position = spr.position + Vector3(0, 1.28, 0.10)
+		var lab := bb2["label"] as Label3D
+		var gloss := bb2["gloss"] as Label3D
+		if lab.text != String(line2["text"]):
+			lab.text = String(line2["text"])  # 只在换句时写, 每帧写会重建字形网格致裁切
+		if gloss.text != String(line2["gloss"]):
+			gloss.text = String(line2["gloss"])
+		gloss.visible = String(line2["gloss"]) != ""
+		lab.position.y = 0.10 if gloss.visible else 0.0
+		var w := clampf(0.45 + float(lab.text.length()) * 0.115, 1.4, 4.2)
+		var h := 0.78 if gloss.visible else 0.52
+		((bb2["bg"] as MeshInstance3D).mesh as QuadMesh).size = Vector2(w, h)
+
+func _run_chattertest() -> void:
+	story_dead = true
+	p14_stage = 5
+	opening = false
+	_chatter_parse()
+	var fails := 0
+	var counts := {"ambient": 0, "place": 0, "rumor": 0, "followup": 0}
+	var lines_n := 0
+	var it_n := 0
+	var prof_n := 0
+	var prof_words := ["他妈", "操", "狗日", "混蛋", "王八蛋", "屁", "该死",
+		"cazzo", "merda", "porca", "stronzo", "vaffanculo", "che palle",
+		"dannazione", "stronzate"]
+	var persona_sets := {}
+	for tp in chatter_topics:
+		counts[String(tp["kind"])] = int(counts[String(tp["kind"])]) + 1
+		persona_sets[String(tp["personas"][0]) + "," + String(tp["personas"][1])] = true
+		for ln in tp["lines"]:
+			lines_n += 1
+			if String(ln["lang"]) == "it":
+				it_n += 1
+				if String(ln["gloss"]) == "":
+					fails += 1; print("FAIL chatter gloss ", tp["id"])
+			for pw in prof_words:
+				if pw in String(ln["text"]):
+					prof_n += 1
+					break
+	print("CHATTER topics=", chatter_topics.size(), " counts=", counts,
+		" lines=", lines_n, " italian=", it_n, " profanity=", prof_n,
+		" persona_sets=", persona_sets.size())
+	if int(counts["ambient"]) < 60:
+		fails += 1; print("FAIL chatter ambient <60")
+	if int(counts["place"]) < 15:
+		fails += 1; print("FAIL chatter place <15")
+	if int(counts["followup"]) < 10:
+		fails += 1; print("FAIL chatter followup <10")
+	var it_ratio := float(it_n) / float(maxi(lines_n, 1))
+	if it_ratio < 0.20 or it_ratio > 0.42:
+		fails += 1; print("FAIL chatter italian ratio ", it_ratio)
+	if float(prof_n) / float(maxi(lines_n, 1)) < 0.5:
+		fails += 1; print("FAIL chatter profanity not majority")
+	# 前置筛选: 只验证符合前置的台词会出现
+	wx_rain_f = 0.0
+	p14_clock = _ext_day() * 1440 + 14 * 60
+	_ext()["news_state"].erase("news09")
+	var elig := _chatter_eligible("street")
+	for tp2 in elig:
+		if String(tp2["cond"]) == "rain" or String(tp2["id"]) == "f01":
+			fails += 1; print("FAIL chatter cond leak ", tp2["id"])
+	wx_rain_f = 1.0
+	var rain_found := false
+	for tp3 in _chatter_eligible("street"):
+		if String(tp3["id"]) == "w01":
+			rain_found = true
+	if not rain_found:
+		fails += 1; print("FAIL chatter rain topic missing")
+	wx_rain_f = 0.0
+	_ext()["news_state"]["news09"] = {"stage": 3, "done": true, "branch": "a"}
+	var f01_found := false
+	for tp4 in _chatter_eligible("street"):
+		if String(tp4["id"]) == "f01":
+			f01_found = true
+	if not f01_found:
+		fails += 1; print("FAIL chatter followup after done missing")
+	# 四店话题独立
+	for place in ["bar", "clinic", "grocery", "repair"]:
+		var pool := _chatter_eligible(place)
+		if pool.size() < 3:
+			fails += 1; print("FAIL chatter place pool ", place, pool.size())
+		for tp5 in pool:
+			if String(tp5["place"]) != place:
+				fails += 1; print("FAIL chatter place leak ", place, tp5["id"])
+	# 调度: 两人相遇触发/轮流/冷却/距离/暂停恢复
+	hero_level = 0
+	hero_x = 0.0
+	indoor_factor = 0.0
+	_apply_level_visibility()
+	var a0: Dictionary = life_agents[0]
+	var a1: Dictionary = life_agents[1]
+	a0["x"] = -1.2; a0["state"] = "pause"; a0["pause_t"] = 999.0; a0["wait"] = 0.0
+	a1["x"] = 0.9; a1["state"] = "pause"; a1["pause_t"] = 999.0; a1["wait"] = 0.0
+	(a0["spr"] as Sprite3D).visible = true
+	(a0["spr"] as Sprite3D).position.x = -1.2
+	(a1["spr"] as Sprite3D).visible = true
+	(a1["spr"] as Sprite3D).position.x = 0.9
+	if dlg_panel: dlg_panel.visible = false
+	exam_active = false
+	chatter_groups.clear()
+	chatter_cooldown.clear()
+	chatter_recent.clear()
+	chatter_next = 0.0
+	_chatter_tick(0.016)
+	if chatter_groups.is_empty():
+		# 人物不匹配时单人嘀咕也算触发; 强制验证轮流逻辑
+		var sp := [{"key": "life0", "spr": a0["spr"], "kind": "woman", "paused": true},
+			{"key": "life1", "spr": a1["spr"], "kind": "man", "paused": true}]
+		if not _chatter_force("s01", sp):
+			fails += 1; print("FAIL chatter force")
+	if chatter_groups.size() > 2:
+		fails += 1; print("FAIL chatter max groups")
+	var grp0: Dictionary = chatter_groups[0]
+	if float(grp0["dur"]) < 2.5 or float(grp0["dur"]) > 4.0:
+		fails += 1; print("FAIL chatter line dur ", grp0["dur"])
+	chatter_next = 999.0
+	_chatter_tick(float(grp0["dur"]) + 0.1)
+	if not chatter_groups.is_empty() and int(chatter_groups[0]["idx"]) != 1:
+		fails += 1; print("FAIL chatter turn taking")
+	var any_cd := false
+	for ck in chatter_cooldown:
+		if float(chatter_cooldown[ck]) > 0.0:
+			any_cd = true
+	if not any_cd:
+		fails += 1; print("FAIL chatter cooldown")
+	# 距离>5.5隐藏
+	hero_x = 30.0
+	_chatter_tick(0.016)
+	for bb in chatter_bubbles:
+		if (bb["root"] as Node3D).visible:
+			fails += 1; print("FAIL chatter distance hide")
+	hero_x = 0.0
+	# 战斗暂停+恢复不补发
+	battle_active = true
+	_chatter_tick(0.016)
+	if not chatter_groups.is_empty():
+		fails += 1; print("FAIL chatter battle pause")
+	battle_active = false
+	if chatter_next < 8.0:
+		fails += 1; print("FAIL chatter resume burst ", chatter_next)
+	# 证词首次记录/重复不重复
+	_ext()["chatter_seen"].erase("u01")
+	_ext()["news_seen"]["news01"] = _ext_day()
+	var sp2 := [{"key": "life0", "spr": a0["spr"], "kind": "man", "paused": true},
+		{"key": "life1", "spr": a1["spr"], "kind": "woman", "paused": true}]
+	_chatter_force("u01", sp2)
+	if not _ext()["chatter_seen"].has("u01"):
+		fails += 1; print("FAIL chatter witness record")
+	var seen_day := int(_ext()["chatter_seen"]["u01"])
+	_chatter_force("u01", sp2)
+	if int(_ext()["chatter_seen"]["u01"]) != seen_day:
+		fails += 1; print("FAIL chatter witness repeat")
+	print("CHATTERTEST ", "PASS" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+func _run_chatterdemo(delta: float) -> void:
+	# 实机录像: 街道两人中文闲聊->意语字幕->酒吧室内话题->战斗暂停
+	delta = minf(delta, 0.05)
+	chatter_demo_frame += 1
+	exam_active = false
+	if dlg_panel: dlg_panel.visible = false
+	var f := chatter_demo_frame
+	if f == 1:
+		story_dead = true; p14_stage = 5; battle_done = true; opening = false
+		hero_level = 0; hero_x = 0.0; indoor_factor = 0.0
+		p14_clock = _ext_day() * 1440 + 20 * 60
+		wx_rain_f = 0.0
+		_apply_level_visibility()
+	var a0: Dictionary = life_agents[0]
+	var a1: Dictionary = life_agents[1]
+	if f < 255:
+		hero_level = 0; hero_x = 0.0
+		a0["x"] = -1.3; a0["state"] = "pause"; a0["pause_t"] = 999.0; a0["wait"] = 0.0
+		a1["x"] = 0.8; a1["state"] = "pause"; a1["pause_t"] = 999.0; a1["wait"] = 0.0
+		(a0["spr"] as Sprite3D).visible = true
+		(a1["spr"] as Sprite3D).visible = true
+	if f == 20:
+		_chatter_force("s01", [
+			{"key": "life0", "spr": a0["spr"], "kind": "man", "paused": true},
+			{"key": "life1", "spr": a1["spr"], "kind": "woman", "paused": true}])
+	if f == 140:
+		_chatter_force("s04", [
+			{"key": "life0", "spr": a0["spr"], "kind": "woman", "paused": true},
+			{"key": "life1", "spr": a1["spr"], "kind": "woman", "paused": true}])
+	if f == 255:
+		hero_level = 5; hero_x = BAR_X + 4.7; hero_bar_z = 0.95
+		indoor_factor = 1.0
+		if bar_guests:
+			bar_guests.populate_instant()
+		_apply_level_visibility()
+	if f == 275 and bar_guests and bar_guests.guests.size() >= 2:
+		var g0: Dictionary = bar_guests.guests[0]
+		var g1: Dictionary = bar_guests.guests[1]
+		hero_x = (g0["spr"] as Sprite3D).position.x + 1.5
+		_chatter_force("b03", [
+			{"key": "bar_guest0", "spr": g0["spr"], "kind": "guest", "paused": true},
+			{"key": "bar_guest1", "spr": g1["spr"], "kind": "guest", "paused": true}])
+	if f == 400:
+		hero_level = 0; hero_x = 0.0; indoor_factor = 0.0
+		_apply_level_visibility()
+		battle_test_mode = true
+		_chatter_force("s07", [
+			{"key": "life0", "spr": a0["spr"], "kind": "man", "paused": true},
+			{"key": "life1", "spr": a1["spr"], "kind": "man", "paused": true}])
+		_start_group_battle("encounter", "", false, BT_ARENA_X, 0.0, "street",
+			["ruinraider"])
+	if f > 400 and battle_active:
+		_update_battle(delta)
+	_chatter_tick(delta)
+	if f >= 20 and f % 3 == 0:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/chat_%04d.png" % (f / 3))
+	if f in [70, 190, 330, 520]:
+		var names := {70: "chatter-street", 190: "chatter-italian",
+			330: "chatter-bar", 520: "chatter-battle-pause"}
+		get_viewport().get_texture().get_image().save_png(
+			"res://%s.png" % names[f])
+	_set_state(t_now + delta)
+	_ext_tick(delta)
+	if f > 560:
+		print("CHATTERDEMO DONE groups=", chatter_groups.size(),
+			" battle=", battle_active)
 		get_tree().quit()
