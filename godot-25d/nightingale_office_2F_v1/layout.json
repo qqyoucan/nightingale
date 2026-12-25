@@ -1,0 +1,328 @@
+{
+  "version": "P2-2B2 props-only v1",
+  "source": "User-approved 2F graybox X diagram; exact depth / current stairs / walls not in synced repo",
+  "coordinate_note": "X local from diagram, positive depth inward; reference depth 4.8m, not verified in actual build. Root at actual floor origin. DO NOT change collision/door/level or use preview as geometry. TSCN does not add collisions.",
+  "levels": {
+    "2F": {
+      "height": 3.4,
+      "zones": [
+        0,
+        6,
+        15,
+        25,
+        34
+      ],
+      "items": [
+        {
+          "id": "M01",
+          "model": "m2_ppe_locker",
+          "description": "防护衣储物柜",
+          "x": 3.3,
+          "depth_inward_reference": 4.0,
+          "godot_local_position": [
+            3.3,
+            0,
+            -4.0
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            2.55,
+            3.649,
+            4.05,
+            4.315
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "M02",
+          "model": "m2_decon_wash_station",
+          "description": "消毒前室洗手台",
+          "x": 5.05,
+          "depth_inward_reference": 3.8,
+          "godot_local_position": [
+            5.05,
+            0,
+            -3.8
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            4.2,
+            3.455,
+            5.9,
+            4.145
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "M03",
+          "model": "m2_cold_drawer_bank",
+          "description": "编号冷藏柜 A",
+          "x": 7.45,
+          "depth_inward_reference": 3.95,
+          "godot_local_position": [
+            7.45,
+            0,
+            -3.95
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            6.35,
+            3.432,
+            8.55,
+            4.38
+          ],
+          "stand_candidate": [
+            7.45,
+            0,
+            -2.972
+          ],
+          "evidence_reservation": "冷藏编号（预留）"
+        },
+        {
+          "id": "M04",
+          "model": "m2_specimen_display_wall",
+          "description": "人体样本陈列柜",
+          "x": 9.8,
+          "depth_inward_reference": 3.9,
+          "godot_local_position": [
+            9.8,
+            0,
+            -3.9
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            8.8,
+            3.535,
+            10.8,
+            4.3
+          ],
+          "stand_candidate": [
+            9.8,
+            0,
+            -3.075
+          ],
+          "evidence_reservation": "人体组织与编号（预留）"
+        },
+        {
+          "id": "M05",
+          "model": "m2_cold_drawer_bank",
+          "description": "编号冷藏柜 B",
+          "x": 12.15,
+          "depth_inward_reference": 3.95,
+          "godot_local_position": [
+            12.15,
+            0,
+            -3.95
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            11.05,
+            3.432,
+            13.25,
+            4.38
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "M06",
+          "model": "m2_specimen_transfer_cart",
+          "description": "样本转运推车",
+          "x": 14.15,
+          "depth_inward_reference": 2.52,
+          "godot_local_position": [
+            14.15,
+            0,
+            -2.52
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            13.658,
+            2.24,
+            14.62,
+            2.8
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "M07",
+          "model": "m2_inventory_inspection_station",
+          "description": "库存核验站",
+          "x": 15.96,
+          "depth_inward_reference": 3.48,
+          "godot_local_position": [
+            15.96,
+            0,
+            -3.48
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            15.085,
+            3.068,
+            16.835,
+            3.875
+          ],
+          "stand_candidate": [
+            15.96,
+            0,
+            -2.608
+          ],
+          "evidence_reservation": "收货记录（预留）"
+        },
+        {
+          "id": "M08",
+          "model": "m2_prosthetic_assembly_bench",
+          "description": "义肢装配工作台",
+          "x": 18.05,
+          "depth_inward_reference": 3.98,
+          "godot_local_position": [
+            18.05,
+            0,
+            -3.98
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            16.95,
+            3.56,
+            19.15,
+            4.4
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "M09",
+          "model": "m2_prosthetic_test_station",
+          "description": "义肢检测台",
+          "x": 20.18,
+          "depth_inward_reference": 3.48,
+          "godot_local_position": [
+            20.18,
+            0,
+            -3.48
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            19.3,
+            3.055,
+            21.06,
+            3.905
+          ],
+          "stand_candidate": [
+            20.18,
+            0,
+            -2.595
+          ],
+          "evidence_reservation": "测试记录（预留）"
+        },
+        {
+          "id": "M10",
+          "model": "m2_finished_prosthesis_rack",
+          "description": "成品义肢陈列架",
+          "x": 22.08,
+          "depth_inward_reference": 4.08,
+          "godot_local_position": [
+            22.08,
+            0,
+            -4.08
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            21.252,
+            3.741,
+            22.908,
+            4.415
+          ],
+          "stand_candidate": [
+            22.08,
+            0,
+            -3.281
+          ],
+          "evidence_reservation": "成品序号（预留）"
+        },
+        {
+          "id": "M11",
+          "model": "m2_parts_bin_rack",
+          "description": "内部零件库",
+          "x": 24,
+          "depth_inward_reference": 4.08,
+          "godot_local_position": [
+            24,
+            0,
+            -4.08
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            23.12,
+            3.765,
+            24.88,
+            4.415
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "M12",
+          "model": "m2_supervisor_terminal",
+          "description": "管理室电脑与资料桌",
+          "x": 27.05,
+          "depth_inward_reference": 3.52,
+          "godot_local_position": [
+            27.05,
+            0,
+            -3.52
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            26.175,
+            3.114,
+            27.925,
+            3.905
+          ],
+          "stand_candidate": [
+            27.05,
+            0,
+            -2.654
+          ],
+          "evidence_reservation": "库存去向（预留）"
+        },
+        {
+          "id": "M13",
+          "model": "m2_secure_archive",
+          "description": "加锁档案柜",
+          "x": 29.6,
+          "depth_inward_reference": 4.0,
+          "godot_local_position": [
+            29.6,
+            0,
+            -4.0
+          ],
+          "yaw_degrees": 180,
+          "footprint_xz_inward": [
+            28.98,
+            3.579,
+            30.22,
+            4.36
+          ],
+          "stand_candidate": [
+            29.6,
+            0,
+            -3.119
+          ],
+          "evidence_reservation": "采购合同（预留）"
+        }
+      ]
+    }
+  },
+  "walk_band_reference": [
+    0.3,
+    1.6
+  ],
+  "reserved": [
+    "X0–2.5 existing west stairs, x30.4–34 east stairs, actual door locations, 2F width/height, existing 3F shortcut unchanged",
+    "Evidence markers are candidate positions only; no reward, no dialogue, no combat, no quest flags."
+  ]
+}

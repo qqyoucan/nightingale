@@ -1,0 +1,15 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+GLB OK m3_archive_terminal.glb meshes=1 AABB=[P: (-0.825, 0.0, -0.37), S: (1.65, 1.38, 0.74)]
+GLB OK m3_arena_rug_flat.glb meshes=1 AABB=[P: (-3.1, 0.0, -1.375), S: (6.2, 0.022, 2.75)]
+GLB OK m3_executive_credenza.glb meshes=1 AABB=[P: (-1.085, 0.0, -0.345), S: (2.17, 1.475, 0.69)]
+GLB OK m3_executive_desk_suite.glb meshes=1 AABB=[P: (-1.325, 0.0, -0.496), S: (2.65, 1.49, 1.606)]
+GLB OK m3_executive_plaque.glb meshes=1 AABB=[P: (-0.81, 0.01, -0.0672), S: (1.62, 0.54, 0.1072)]
+GLB OK m3_fire_exit_sign.glb meshes=1 AABB=[P: (-0.42, 0.015, -0.0672), S: (0.84, 0.31, 0.1047)]
+GLB OK m3_lounge_chair_side_table.glb meshes=1 AABB=[P: (-0.77, 0.0, -0.415), S: (1.65, 1.245, 0.835)]
+GLB OK m3_panorama_frame.glb meshes=1 AABB=[P: (-1.48, 0.002, -0.135), S: (2.96, 2.583, 0.28)]
+GLB OK m3_prototype_sculpture.glb meshes=1 AABB=[P: (-0.33, 0.04, -0.33), S: (0.66, 1.640865, 0.66)]
+GLB OK m3_record_index_rack.glb meshes=1 AABB=[P: (-0.4625, 0.03, -0.3662), S: (0.925, 2.0375, 0.7287)]
+GLB OK m3_secure_identity_cabinet.glb meshes=1 AABB=[P: (-0.77, 0.0, -0.374), S: (1.54, 1.98, 0.714)]
+ASSEMBLY 3F props=13
+OFFICE ASSET QA PASS models=11 errors=0

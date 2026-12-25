@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "note": "BGM cue index proposal. Do not merge into the existing 77-event audio_registry.json as SFX. Wire cues to existing AudioStreamPlayer state transitions.",
+  "cues": {
+    "market_day": {"file":"res://assets/audio/music/market_day.ogg","loop":true,"bus":"Music","when":"outside exploration, daylight","fallback":"res://assets/audio/music/street_lights_at_night.ogg"},
+    "market_night": {"file":"res://assets/audio/music/market_night.ogg","loop":true,"bus":"Music","when":"outside exploration, night","fallback":"res://assets/audio/music/street_lights_at_night.ogg"},
+    "bar_noir": {"file":"res://assets/audio/music/bar_noir.ogg","loop":true,"bus":"DiegeticMusic","when":"BAR physical source near interior","fallback":"res://assets/audio/music/bar_noir_piano.ogg"},
+    "safehouse": {"file":"res://assets/audio/music/safehouse.ogg","loop":true,"bus":"Music","when":"safe house; title optionally","fallback":"res://assets/audio/music/bar_noir_piano.ogg"},
+    "meditech": {"file":"res://assets/audio/music/meditech.ogg","loop":true,"bus":"Music","when":"office B1–3F outside combat","fallback":"res://assets/audio/music/restricted_zone_lawar.ogg"},
+    "combat_normal": {"file":"res://assets/audio/music/combat_normal.ogg","loop":true,"bus":"Music","when":"normal fight decision and execution, continuous","fallback":"res://assets/audio/battle/battle_music.ogg"},
+    "boss_sixarm": {"file":"res://assets/audio/music/boss_sixarm.ogg","loop":true,"bus":"Music","when":"E02 transformation complete, actual boss fight","fallback":"res://assets/audio/battle/battle_music.ogg"},
+    "chapter1_ending": {"file":"res://assets/audio/music/chapter1_ending.ogg","loop":false,"bus":"Music","when":"C3 epilogue, once-only playback","fallback":null}
+  }
+}

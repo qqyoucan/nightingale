@@ -1,0 +1,518 @@
+{
+  "count": 32,
+  "unique_key_images": 16,
+  "frames": {
+    "contractguard-idle-0.png": {
+      "character": "contractguard",
+      "action": "idle",
+      "slot": 0,
+      "key_pose": 1,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-idle-1.png": {
+      "character": "contractguard",
+      "action": "idle",
+      "slot": 1,
+      "key_pose": 1,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-idle-2.png": {
+      "character": "contractguard",
+      "action": "idle",
+      "slot": 2,
+      "key_pose": 2,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-idle-3.png": {
+      "character": "contractguard",
+      "action": "idle",
+      "slot": 3,
+      "key_pose": 2,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-idle-4.png": {
+      "character": "contractguard",
+      "action": "idle",
+      "slot": 4,
+      "key_pose": 3,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-idle-5.png": {
+      "character": "contractguard",
+      "action": "idle",
+      "slot": 5,
+      "key_pose": 3,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-idle-6.png": {
+      "character": "contractguard",
+      "action": "idle",
+      "slot": 6,
+      "key_pose": 4,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-idle-7.png": {
+      "character": "contractguard",
+      "action": "idle",
+      "slot": 7,
+      "key_pose": 4,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-walk-0.png": {
+      "character": "contractguard",
+      "action": "walk",
+      "slot": 0,
+      "key_pose": 5,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-walk-1.png": {
+      "character": "contractguard",
+      "action": "walk",
+      "slot": 1,
+      "key_pose": 5,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-walk-2.png": {
+      "character": "contractguard",
+      "action": "walk",
+      "slot": 2,
+      "key_pose": 6,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-walk-3.png": {
+      "character": "contractguard",
+      "action": "walk",
+      "slot": 3,
+      "key_pose": 6,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-walk-4.png": {
+      "character": "contractguard",
+      "action": "walk",
+      "slot": 4,
+      "key_pose": 7,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-walk-5.png": {
+      "character": "contractguard",
+      "action": "walk",
+      "slot": 5,
+      "key_pose": 7,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-walk-6.png": {
+      "character": "contractguard",
+      "action": "walk",
+      "slot": 6,
+      "key_pose": 8,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "contractguard-walk-7.png": {
+      "character": "contractguard",
+      "action": "walk",
+      "slot": 7,
+      "key_pose": 8,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-idle-0.png": {
+      "character": "reclaimworker",
+      "action": "idle",
+      "slot": 0,
+      "key_pose": 9,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-idle-1.png": {
+      "character": "reclaimworker",
+      "action": "idle",
+      "slot": 1,
+      "key_pose": 9,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-idle-2.png": {
+      "character": "reclaimworker",
+      "action": "idle",
+      "slot": 2,
+      "key_pose": 10,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-idle-3.png": {
+      "character": "reclaimworker",
+      "action": "idle",
+      "slot": 3,
+      "key_pose": 10,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-idle-4.png": {
+      "character": "reclaimworker",
+      "action": "idle",
+      "slot": 4,
+      "key_pose": 11,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-idle-5.png": {
+      "character": "reclaimworker",
+      "action": "idle",
+      "slot": 5,
+      "key_pose": 11,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-idle-6.png": {
+      "character": "reclaimworker",
+      "action": "idle",
+      "slot": 6,
+      "key_pose": 12,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-idle-7.png": {
+      "character": "reclaimworker",
+      "action": "idle",
+      "slot": 7,
+      "key_pose": 12,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-walk-0.png": {
+      "character": "reclaimworker",
+      "action": "walk",
+      "slot": 0,
+      "key_pose": 13,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-walk-1.png": {
+      "character": "reclaimworker",
+      "action": "walk",
+      "slot": 1,
+      "key_pose": 13,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-walk-2.png": {
+      "character": "reclaimworker",
+      "action": "walk",
+      "slot": 2,
+      "key_pose": 14,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-walk-3.png": {
+      "character": "reclaimworker",
+      "action": "walk",
+      "slot": 3,
+      "key_pose": 14,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-walk-4.png": {
+      "character": "reclaimworker",
+      "action": "walk",
+      "slot": 4,
+      "key_pose": 15,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-walk-5.png": {
+      "character": "reclaimworker",
+      "action": "walk",
+      "slot": 5,
+      "key_pose": 15,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-walk-6.png": {
+      "character": "reclaimworker",
+      "action": "walk",
+      "slot": 6,
+      "key_pose": 16,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    },
+    "reclaimworker-walk-7.png": {
+      "character": "reclaimworker",
+      "action": "walk",
+      "slot": 7,
+      "key_pose": 16,
+      "size": [
+        152,
+        168
+      ],
+      "feet_anchor": [
+        80,
+        166
+      ],
+      "pixel_size": 0.012,
+      "purpose": "exploration only, no combat"
+    }
+  }
+}

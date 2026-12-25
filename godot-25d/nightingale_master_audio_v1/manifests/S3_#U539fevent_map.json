@@ -1,0 +1,356 @@
+{
+  "version": "S3.1",
+  "events": {
+    "card_contact": {
+      "files": [
+        "audio/card_contact/card_contact_01.ogg",
+        "audio/card_contact/card_contact_02.ogg",
+        "audio/card_contact/card_contact_03.ogg"
+      ],
+      "loop": false,
+      "bus": "UI"
+    },
+    "card_shuffle": {
+      "files": [
+        "audio/card_shuffle/card_shuffle_01.ogg",
+        "audio/card_shuffle/card_shuffle_02.ogg"
+      ],
+      "loop": false,
+      "bus": "UI"
+    },
+    "door_lock": {
+      "files": [
+        "audio/door_lock/door_lock_01.ogg",
+        "audio/door_lock/door_lock_02.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "door_locked": {
+      "files": [
+        "audio/door_locked/door_locked_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "door_open": {
+      "files": [
+        "audio/door_open/door_open_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "door_iron": {
+      "files": [
+        "audio/door_iron/door_iron_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "door_misc": {
+      "files": [
+        "audio/door_misc/door_misc_01.ogg",
+        "audio/door_misc/door_misc_02.ogg",
+        "audio/door_misc/door_misc_03.ogg",
+        "audio/door_misc/door_misc_04.ogg",
+        "audio/door_misc/door_misc_05.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "steps_wood": {
+      "files": [
+        "audio/steps_wood/steps_wood_01.ogg",
+        "audio/steps_wood/steps_wood_02.ogg",
+        "audio/steps_wood/steps_wood_03.ogg",
+        "audio/steps_wood/steps_wood_04.ogg",
+        "audio/steps_wood/steps_wood_05.ogg",
+        "audio/steps_wood/steps_wood_06.ogg",
+        "audio/steps_wood/steps_wood_07.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "steps_wet": {
+      "files": [
+        "audio/steps_wet/steps_wet_01.ogg",
+        "audio/steps_wet/steps_wet_02.ogg",
+        "audio/steps_wet/steps_wet_03.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "steps_hard": {
+      "files": [
+        "audio/steps_hard/steps_hard_01.ogg",
+        "audio/steps_hard/steps_hard_02.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "steps_stone": {
+      "files": [
+        "audio/steps_stone/steps_stone_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "cash_purchase": {
+      "files": [
+        "audio/cash_purchase/cash_purchase_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "cash_coin": {
+      "files": [
+        "audio/cash_coin/cash_coin_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "bottle_open": {
+      "files": [
+        "audio/bottle_open/bottle_open_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "bottle_close": {
+      "files": [
+        "audio/bottle_close/bottle_close_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "item_handle": {
+      "files": [
+        "audio/item_handle/item_handle_01.ogg",
+        "audio/item_handle/item_handle_02.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "switch": {
+      "files": [
+        "audio/switch/switch_01.ogg",
+        "audio/switch/switch_02.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "glass_contact": {
+      "files": [
+        "audio/glass_contact/glass_contact_01.ogg",
+        "audio/glass_contact/glass_contact_02.ogg",
+        "audio/glass_contact/glass_contact_03.ogg",
+        "audio/glass_contact/glass_contact_04.ogg",
+        "audio/glass_contact/glass_contact_05.ogg",
+        "audio/glass_contact/glass_contact_06.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "glass_break": {
+      "files": [
+        "audio/glass_break/glass_break_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "metal_contact": {
+      "files": [
+        "audio/metal_contact/metal_contact_01.ogg",
+        "audio/metal_contact/metal_contact_02.ogg",
+        "audio/metal_contact/metal_contact_03.ogg",
+        "audio/metal_contact/metal_contact_04.ogg",
+        "audio/metal_contact/metal_contact_05.ogg",
+        "audio/metal_contact/metal_contact_06.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "metal_impact": {
+      "files": [
+        "audio/metal_impact/metal_impact_01.ogg",
+        "audio/metal_impact/metal_impact_02.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "physical_impact": {
+      "files": [
+        "audio/physical_impact/physical_impact_01.ogg",
+        "audio/physical_impact/physical_impact_02.ogg",
+        "audio/physical_impact/physical_impact_03.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "rain_outside": {
+      "files": [
+        "audio/rain_outside/rain_outside_01.ogg",
+        "audio/rain_outside/rain_outside_02.ogg",
+        "audio/rain_outside/rain_outside_03.ogg",
+        "audio/rain_outside/rain_outside_04.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "rain_window": {
+      "files": [
+        "audio/rain_window/rain_window_01.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "rain_gutter": {
+      "files": [
+        "audio/rain_gutter/rain_gutter_01.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "traffic_distant": {
+      "files": [
+        "audio/traffic_distant/traffic_distant_01.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "construction_distant": {
+      "files": [
+        "audio/construction_distant/construction_distant_01.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "device_hum": {
+      "files": [
+        "audio/device_hum/device_hum_01.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "broken_motor": {
+      "files": [
+        "audio/broken_motor/broken_motor_01.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "machinery_ambient": {
+      "files": [
+        "audio/machinery_ambient/machinery_ambient_01.ogg",
+        "audio/machinery_ambient/machinery_ambient_02.ogg",
+        "audio/machinery_ambient/machinery_ambient_03.ogg",
+        "audio/machinery_ambient/machinery_ambient_04.ogg",
+        "audio/machinery_ambient/machinery_ambient_05.ogg",
+        "audio/machinery_ambient/machinery_ambient_06.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "pump_ambient": {
+      "files": [
+        "audio/pump_ambient/pump_ambient_01.ogg",
+        "audio/pump_ambient/pump_ambient_02.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "warning_alarm": {
+      "files": [
+        "audio/warning_alarm/warning_alarm_01.ogg",
+        "audio/warning_alarm/warning_alarm_02.ogg",
+        "audio/warning_alarm/warning_alarm_03.ogg"
+      ],
+      "loop": true,
+      "bus": "SFX"
+    },
+    "boiling": {
+      "files": [
+        "audio/boiling/boiling_01.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "water_flow": {
+      "files": [
+        "audio/water_flow/water_flow_01.ogg"
+      ],
+      "loop": true,
+      "bus": "Ambience"
+    },
+    "servo_motion": {
+      "files": [
+        "audio/servo_motion/servo_motion_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "machine_power_off": {
+      "files": [
+        "audio/machine_power_off/machine_power_off_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "power_up": {
+      "files": [
+        "audio/power_up/power_up_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "power_down": {
+      "files": [
+        "audio/power_down/power_down_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "electric_crackle": {
+      "files": [
+        "audio/electric_crackle/electric_crackle_01.ogg"
+      ],
+      "loop": true,
+      "bus": "SFX"
+    },
+    "electric_snap": {
+      "files": [
+        "audio/electric_snap/electric_snap_01.ogg"
+      ],
+      "loop": true,
+      "bus": "SFX"
+    },
+    "electric_hit": {
+      "files": [
+        "audio/electric_hit/electric_hit_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "electric_shield_hit": {
+      "files": [
+        "audio/electric_shield_hit/electric_shield_hit_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "electric_ground_hit": {
+      "files": [
+        "audio/electric_ground_hit/electric_ground_hit_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    },
+    "electric_charge_start": {
+      "files": [
+        "audio/electric_charge_start/electric_charge_start_01.ogg"
+      ],
+      "loop": false,
+      "bus": "SFX"
+    }
+  }
+}

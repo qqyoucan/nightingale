@@ -1,0 +1,2035 @@
+{
+  "meta": {
+    "schema": "nightingale_ch01_dialogue_v1",
+    "chapter": "第一章《零件》",
+    "not_executable": true,
+    "source_baseline": "1955eedd text snapshot; latest local office build must be consulted",
+    "existing_original_opening": "retain existing P1-4 story and side quests; only extend from p14_done + corpse_handled",
+    "evidence_case": "fictional NIGHTINGALE identity accounting protocol, Y-17, K-23, MK-03-17; no real records",
+    "input": "existing dialogue UI manual/auto/skip. Skip may skip animation duration but must finalize intended action/event once, do not auto-select choices.",
+    "requires_note": "declarative adapter: flag/not_flag stored once; clear/not_clear actual encounter victory; existing/legacy/world/result/production_battle_win map actual persistent live code; money conditions before commit; stage gate and scene availability. any uses | to denote OR; all other rows AND. Actual latest source must map adapters; never invent satisfied flags.",
+    "reward_note": "only apply reward with unique once_key at node completion; fixed fight cash/XP from previous encounter registry only; no cash duplicated by script.",
+    "scene_note": "Only real-time in-engine actions in existing rooms and sprites. Generic scene IDs reused with current floor and speaker parameters; actual animation names validate against latest files."
+  },
+  "nodes": [
+    {
+      "id": "S1_00",
+      "location": "BAR 柜台",
+      "trigger": "《第三杯》：主线开始后与阿May交谈，主动选择问账本",
+      "requires": [
+        "flag:ch1_started",
+        "not_flag:s1_active",
+        "not_flag:s1_closed"
+      ],
+      "lines": [
+        {
+          "speaker": "阿May",
+          "text": "别碰那张小单。三杯咖啡，一杯酒，连坐都没坐够十分钟。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你还给死人留账？"
+        },
+        {
+          "speaker": "阿May",
+          "text": "谁跟你说是死人？一个姓陆的，晚上来喝三口，走之前总多付一杯。他说留给第二天的自己。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "真他妈浪漫。欠钱不还的人倒有一大把。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "他最后一次来说，系统里查不到他自己的医保号。领工资的账户也没了，可他还活蹦乱跳地骂银行。后来没来。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这种破事你也记？"
+        },
+        {
+          "speaker": "阿May",
+          "text": "我记每杯酒，记每个不来的客人。做生意不靠你那张脸，靠记性。你看办公楼收货单的时候，帮我瞧瞧这个编号。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "白帮？"
+        },
+        {
+          "speaker": "阿May",
+          "text": "你真是把自己当头牌了。回来再谈钱。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "记下账单编号",
+          "next": "S1_01"
+        },
+        {
+          "label": "不接这趟活",
+          "next": "S1_NO"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "Q01",
+      "repeat": "offer_until_accepted_or_closed"
+    },
+    {
+      "id": "S1_01",
+      "location": "BAR",
+      "trigger": "接受可选支线",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "阿May",
+          "text": "陆明，名字有在那张账单上。别在公司那边大声喊，喊了也不一定有人认。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "编号记下了。你欠我一次。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "你先把命带回来，coglione。"
+        }
+      ],
+      "set_flags": [
+        "s1_active"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S1_NO",
+      "location": "BAR",
+      "trigger": "暂不接受，可重新询问",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "没空。我要找的是我自己的事。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "那张账我不会扔。想起来再问，别到时候怪我没说。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "S1_02",
+      "location": "2F M03 冷藏柜标签／额外调查",
+      "trigger": "《第三杯》：已接任务，M01真胜后点击账单比对",
+      "requires": [
+        "flag:s1_active",
+        "clear:M01",
+        "flag:fact_cold_ledger"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "K-23旁边另一份记录写着“陆明：账户关闭”。备注却不是死亡证明，而是“因资格取消暂停随访”。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "陆明，原来你还不一定死了。"
+        },
+        {
+          "speaker": "终端",
+          "text": "最近一次医疗预约未完成。身份状态不可用。联系尝试失败。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "没有身份的人找不到医院，医院找不到人，人倒是能在这儿变成一个编号。真他妈会做生意。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这页账，阿May能卖多少钱？"
+        }
+      ],
+      "set_flags": [
+        "s1_proof"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A12",
+      "repeat": "once"
+    },
+    {
+      "id": "S1_03",
+      "location": "BAR",
+      "trigger": "带回陆明信息，选择结束方向",
+      "requires": [
+        "flag:s1_proof",
+        "not_flag:s1_closed"
+      ],
+      "lines": [
+        {
+          "speaker": "阿May",
+          "text": "……预约没完成，也没有尸体编号。他可能还活着。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "可能。也可能没人愿意花钱给他发一张死亡证明。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "你手里有内部记录。别拿整页东西给不认识的人看，其中还有别人的编号。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你就是想要独家，是吧？"
+        },
+        {
+          "speaker": "阿May",
+          "text": "我做生意。可有些东西卖出去，再想把人从黑名单里捞出来就没用了。你自己权衡。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "留匿名口讯给陆明；不卖资料",
+          "next": "S1_A"
+        },
+        {
+          "label": "把编号信息卖给May €35",
+          "next": "S1_B"
+        },
+        {
+          "label": "保留记录当筹码，结束调查",
+          "next": "S1_C"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "Q01",
+      "repeat": "once"
+    },
+    {
+      "id": "S1_A",
+      "location": "BAR",
+      "trigger": "第三杯结局：匿名提醒",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "我不帮他找医院。你要是再见他，就说别用旧身份证去挂号。别提我。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "好。那杯咖啡还留着。你不喝？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "他付过钱，我为什么要替他喝？"
+        },
+        {
+          "speaker": "阿May",
+          "text": "你这人真他妈奇怪。行，不加你账上。"
+        }
+      ],
+      "set_flags": [
+        "s1_closed",
+        "s1_outcome_warn"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": {
+        "type": "relationship_note_only",
+        "once_key": "s1_warn"
+      },
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S1_B",
+      "location": "BAR",
+      "trigger": "第三杯结局：出售有限资料",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "三十五。只给你陆明那条，不给整页。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "算你还有点脑子。拿着。我会找能处理这件事的人，别回头又说自己被出卖了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我卖的是编号，不是他这个人。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "嗯。这个区最早开始做这种买卖的人，也是这么说的。"
+        }
+      ],
+      "set_flags": [
+        "s1_closed",
+        "s1_outcome_sell"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": {
+        "type": "cash",
+        "eur": 35,
+        "once_key": "s1_sale"
+      },
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S1_C",
+      "location": "BAR",
+      "trigger": "第三杯结局：保留筹码",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "我什么都不给。知道这事的人越少，我这页纸越贵。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "那你就揣好，别掉进水里。咖啡我记着，哪天他回来了再说。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "随你。不是我的账。"
+        }
+      ],
+      "set_flags": [
+        "s1_closed",
+        "s1_outcome_keep"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S2_00",
+      "location": "B1 B01败后勤务员的工资袋／装卸区",
+      "trigger": "《最后一趟夜班》：调查遗落物品，非战斗自动奖励",
+      "requires": [
+        "clear:B01",
+        "not_flag:s2_closed",
+        "not_flag:s2_envelope_pending"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "一个没封好的牛皮纸袋，里面是三十六欧元加班费和一张被折皱的班次表。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "三十六块。刚才那混蛋差点把命搭上，就为了多干两个小时？"
+        },
+        {
+          "speaker": "工资单",
+          "text": "夜间勤务补偿：€36。延迟发放：两周。签收人：临聘工号 L-042。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "备注：“给小宁买生日蛋糕，别又拿去修车。”"
+        },
+        {
+          "speaker": "Hao",
+          "text": "啧。过个生日还得算这点钱。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "钱跟单子都在。要么我拿走，要么托May把它送过去。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "收下未签收工资 €36",
+          "next": "S2_A"
+        },
+        {
+          "label": "封好交给May转寄给家里",
+          "next": "S2_B"
+        },
+        {
+          "label": "只复制加班记录，纸袋留在原地",
+          "next": "S2_C"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "Q02",
+      "repeat": "once"
+    },
+    {
+      "id": "S2_A",
+      "location": "B1 装卸区",
+      "trigger": "工资袋结局：拿走",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "那家伙先对我动手的。算我的医药费。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "他点了一遍钱，把工作表留在货架旁。钱少得连一把好刀的刀柄都买不到。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "小宁，生日快乐啊。你爹今天真倒霉。"
+        }
+      ],
+      "set_flags": [
+        "s2_closed",
+        "s2_outcome_keep"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": {
+        "type": "cash",
+        "eur": 36,
+        "once_key": "s2_wage_envelope"
+      },
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S2_B",
+      "location": "B1 装卸区",
+      "trigger": "暂时将纸袋带出，非消耗品，回BAR递交",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "算了。拿这种钱，吃生日蛋糕的时候准他妈噎着。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我不找小孩。May认识街区的人，让她送。"
+        }
+      ],
+      "set_flags": [
+        "s2_envelope_pending",
+        "s2_outcome_return_pending"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S2_B2",
+      "location": "BAR",
+      "trigger": "递交原工资袋（不增加玩家现金）",
+      "requires": [
+        "flag:s2_envelope_pending",
+        "not_flag:s2_closed"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "拿去。一个勤务员的加班费，应该有家属联系方式。别让别人知道我来的。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "你捡了三十六块钱，还知道原样拿回来？太阳打西边出来？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你要是不想送，就还给我。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "我送。钱不是你的，我也不拿。至于那人今天还能不能上班，我没法替你保证。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我没让你保证。送到就行。"
+        }
+      ],
+      "set_flags": [
+        "s2_closed",
+        "s2_outcome_return"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": {
+        "type": "no_cash; narrative_receipt",
+        "once_key": "s2_returned"
+      },
+      "stage": "C2A",
+      "scene": "Q01",
+      "repeat": "once"
+    },
+    {
+      "id": "S2_C",
+      "location": "B1 装卸区",
+      "trigger": "工资袋结局：保存工时证据，不拿钱",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "两周发一次加班费，谁替你们发伤残费啊？"
+        },
+        {
+          "speaker": "旁白",
+          "text": "他拍下日期与工号，没有拿走纸袋。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这页倒可以留着。往后他们说自己很照顾员工，就给他们看自己写的字。"
+        }
+      ],
+      "set_flags": [
+        "s2_closed",
+        "s2_outcome_record"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S3_00",
+      "location": "1F 接待台",
+      "trigger": "《请别叫我名字》：F01之后接待员私下交谈",
+      "requires": [
+        "clear:F01",
+        "flag:reception_met",
+        "not_flag:s3_active",
+        "not_flag:s3_closed"
+      ],
+      "lines": [
+        {
+          "speaker": "接待员",
+          "text": "请问……您还要进入档案室吗？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你想再喊保安？"
+        },
+        {
+          "speaker": "接待员",
+          "text": "不是。我想请您帮一个忙。我叫苏宁。对外登记用的是员工代码N-44。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "怎么，真名也违规？"
+        },
+        {
+          "speaker": "接待员",
+          "text": "我的合同还有三个月。终止雇用的通知里有一项“家庭权益联动”。我父亲的药物补贴依附于我的员工账户。若他们标注我泄露信息……"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你就想让我替你把证据藏起来。想得挺美。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "如果您拿走通行记录，能不能……不要把我个人姓名与这次进入事件放在一起？我不是要求您修改系统。我想您在复制资料时不要把我名字公开。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们这种人一遇见事，就想找另外一个倒霉蛋替自己承担。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "……是。我承认。我怕。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "记下她的请求",
+          "next": "S3_ACCEPT"
+        },
+        {
+          "label": "不承诺，之后再说",
+          "next": "S3_DECLINE"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "Q03",
+      "repeat": "offer_until_accepted_or_closed"
+    },
+    {
+      "id": "S3_ACCEPT",
+      "location": "1F 接待台",
+      "trigger": "接任务",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "我没承诺帮你。你最好记清楚。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "我理解。谢谢您至少听到这里。"
+        }
+      ],
+      "set_flags": [
+        "s3_active"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S3_DECLINE",
+      "location": "1F 接待台",
+      "trigger": "不接任务，可重新询问",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "你的家庭补贴跟我没关系。别把自己说得太可怜。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "明白。请走员工办公室方向。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "S3_01",
+      "location": "3F E12档案终端",
+      "trigger": "E01真胜后，在已经能读取的档案终端查看接待员记录",
+      "requires": [
+        "flag:s3_active",
+        "clear:E01"
+      ],
+      "lines": [
+        {
+          "speaker": "文档",
+          "text": "N-44：接待权限；附属福利账户：家庭用药资格。异常访问记录归入内部审计。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "一张工资条，附带一条家属的命。难怪她坐那儿，不敢把嘴张大。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "她不是主管、不是清道夫。她只是上了班。但她每给人盖一次章，都让这玩意儿正常运转。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "好。现在我可以另存一个不含她姓名的副本，把原件自己留着。也可以告诉May这条人情线。或者当面跟她谈封口价。"
+        }
+      ],
+      "set_flags": [
+        "s3_proof"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A17",
+      "repeat": "once"
+    },
+    {
+      "id": "S3_02",
+      "location": "1F 接待台",
+      "trigger": "回访苏宁，选择结束；不改变已经通关的保安/门禁",
+      "requires": [
+        "flag:s3_proof",
+        "not_flag:s3_closed"
+      ],
+      "lines": [
+        {
+          "speaker": "接待员",
+          "text": "您回来了。您……看到了吗？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "看到了。你爸的药还真挂在你账户上。你要是丢了工作，他也跟着丢。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "请您不要公开我的姓名。我没有权限改变任何注销记录。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你也没权限把自己当成无辜的人。可你看着确实挺倒霉。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "……是。我知道。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "答应保留匿名；不出售姓名",
+          "next": "S3_A"
+        },
+        {
+          "label": "收她€35，承诺不透露",
+          "next": "S3_B"
+        },
+        {
+          "label": "保留资料，告知她不能保证其他渠道",
+          "next": "S3_C"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "Q03",
+      "repeat": "once"
+    },
+    {
+      "id": "S3_A",
+      "location": "1F 接待台",
+      "trigger": "接待员结局：匿名",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "我留个删掉你姓名的副本。公司的原始记录我可不替你作假。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "谢谢。我……不知道怎么报答您。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "不用。下次见到像我这样的人，别张嘴先喊保安。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "我会记得这句话。"
+        }
+      ],
+      "set_flags": [
+        "s3_closed",
+        "s3_outcome_redact"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S3_B",
+      "location": "1F 接待台",
+      "trigger": "接待员结局：索取封口费",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "三十五。你爸的药你继续领，我少说一句话。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "……好。我现在给您。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "别那副表情。我没拿你爸的药。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "您拿的是我的钱。请您确认，已经收到。"
+        }
+      ],
+      "set_flags": [
+        "s3_closed",
+        "s3_outcome_extort"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": {
+        "type": "cash",
+        "eur": 35,
+        "once_key": "s3_cash"
+      },
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S3_C",
+      "location": "1F 接待台",
+      "trigger": "接待员结局：保留选择权",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "我只说我不专门去卖你。其他人在档案室里看见什么，我不负责。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "明白。至少您没有骗我。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我骗你的时候，你看不出来。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "……那祝您平安。"
+        }
+      ],
+      "set_flags": [
+        "s3_closed",
+        "s3_outcome_keep"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S4_00",
+      "location": "2F R-09附近／装配记录末页",
+      "trigger": "《保修条款》：M02胜利后检查R-09工号",
+      "requires": [
+        "clear:M02",
+        "flag:r09_real_name",
+        "not_flag:s4_active",
+        "not_flag:s4_closed"
+      ],
+      "lines": [
+        {
+          "speaker": "合同",
+          "text": "阿诚，复健雇员 R-09。义肢维护权归医疗承包方；终止雇用时，维护服务自动结束。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "清单下用笔写着几个字：“我不想再欠费。我想有一天拿自己的名字领工资。”"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你居然还会写字。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "我以前修水管。家里没人愿意我来这儿。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你知道楼下那些货是怎么来的。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "知道一点。不敢问全。每次问，他们就说我欠的还没还清。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "操，你们这帮人真好管。给个欠费短信就老老实实干活。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "你把我打倒了，觉得自己比我自由？你要是没钱，你的手坏了，不也得回来？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……你嘴还挺硬。"
+        }
+      ],
+      "set_flags": [
+        "s4_contract"
+      ],
+      "next": null,
+      "options": [
+        {
+          "label": "复制合同，去问沈医生",
+          "next": "S4_ACCEPT"
+        },
+        {
+          "label": "把纸放回去，不继续",
+          "next": "S4_NO"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A14",
+      "repeat": "offer_until_accepted_or_closed"
+    },
+    {
+      "id": "S4_ACCEPT",
+      "location": "2F 装配记录",
+      "trigger": "接受R-09支线",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "有个医生以前干过这行。我问问他。你别先爬起来给我补一刀。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "我不动。谢谢也不说了。"
+        }
+      ],
+      "set_flags": [
+        "s4_active"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S4_NO",
+      "location": "2F 装配记录",
+      "trigger": "拒绝任务，可重查",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "我已经有一堆债了。你这份留给你自己吧。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "……我知道。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "S4_01",
+      "location": "诊所／沈医生",
+      "trigger": "将R-09合同带回询问，不要求原诊所支线结束",
+      "requires": [
+        "flag:s4_active",
+        "flag:s4_contract",
+        "not_flag:s4_closed",
+        "not_flag:s4_sell_pending"
+      ],
+      "lines": [
+        {
+          "speaker": "沈医生",
+          "text": "维护权跟雇用合同绑定……这不是正常的医疗协议。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你以前没签过这种玩意儿？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "签过。我当时说的是给受伤的人一个工作的机会。后来公司说，一个不受合同约束的患者会构成财务风险。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "所以越想活命，越得干活？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "对。你不用假装自己没明白。我见过一个人为了还装手的钱，在机器边多熬了二十四个钟头。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "那现在呢？我把这份东西拿回来，你给他白修？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "我没有他的设备，也不知道他能不能离开。至少我能给他解释一份他自己签了却不敢看的合同。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你说人话竟然也能说这么久。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "我不是让你当圣人。我是告诉你，这张纸对他有价，对其他人也有价。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "让医生留匿名医疗记录，帮助阿诚争取独立治疗",
+          "next": "S4_A"
+        },
+        {
+          "label": "把合同转交May换钱（需BAR回访）",
+          "next": "S4_B"
+        },
+        {
+          "label": "不交给任何人，自己保存",
+          "next": "S4_C"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "Q04",
+      "repeat": "once"
+    },
+    {
+      "id": "S4_A",
+      "location": "诊所",
+      "trigger": "保修条款结局：医生留副本",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "名字你自己留，别把我写进去。那人要是活着走出来，你给他讲清楚。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "我会尽力。你拿他的医疗资料回来，也不代表你救了他。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我知道。你别替我写感谢信。"
+        }
+      ],
+      "set_flags": [
+        "s4_closed",
+        "s4_outcome_doctor"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S4_B",
+      "location": "诊所",
+      "trigger": "选择卖信息，需真实BAR交付",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "我拿这份去找May。能换多少钱算多少。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "你可以不帮他。别让他付第二次账就行。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你给我付钱，我就留给你。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "……拿走吧。我不会买患者的名字。"
+        }
+      ],
+      "set_flags": [
+        "s4_sell_pending"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S4_B2",
+      "location": "BAR",
+      "trigger": "真实交付R-09合同的有限资料",
+      "requires": [
+        "flag:s4_sell_pending",
+        "not_flag:s4_closed"
+      ],
+      "lines": [
+        {
+          "speaker": "阿May",
+          "text": "医疗债务合同。原来他们连保修都拿来拴人。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "四十五。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "我给三十八。别给患者的完整姓名和医疗记录，编号和合同条款就够。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "三十八就三十八。妈的，你还真是一分钱不多给。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "买卖干净一点，免得你以后来找我赎人。"
+        }
+      ],
+      "set_flags": [
+        "s4_closed",
+        "s4_outcome_sell"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": {
+        "type": "cash",
+        "eur": 38,
+        "once_key": "s4_sale"
+      },
+      "stage": "C2B",
+      "scene": "Q01",
+      "repeat": "once"
+    },
+    {
+      "id": "S4_C",
+      "location": "诊所",
+      "trigger": "保修条款结局：私藏",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "我先留着。说不定哪天我也得签这种狗屁合同。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "那你最好记住今天看见的。不然到了柜台前，你也会和他一样没得选。"
+        }
+      ],
+      "set_flags": [
+        "s4_closed",
+        "s4_outcome_keep"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S5_00",
+      "location": "杂货店 柜台／林姨",
+      "trigger": "《退货窗口》：2F转运与冷藏证据已掌握，可询问杂货的奇怪退货单；不改原《多出来的一份》",
+      "requires": [
+        "flag:fact_cold_ledger",
+        "flag:fact_natural_tissue",
+        "not_flag:s5_closed",
+        "not_flag:s5_sale_pending"
+      ],
+      "lines": [
+        {
+          "speaker": "林姨",
+          "text": "哎，Hao，进来别踩箱子。我两眼看不过来，晚上还得数货。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这个纸箱上的标记跟办公楼一个样。你也给他们送货？"
+        },
+        {
+          "speaker": "林姨",
+          "text": "他们订瓶水、速食、咖啡。钱准，量大，司机从不进店。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "空箱子还给你吗？"
+        },
+        {
+          "speaker": "林姨",
+          "text": "退货单有几次写得怪，食品箱回来变成保温箱。上头贴了医疗公司的条码。后来我就让他们自己处理。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你难道一点不好奇？"
+        },
+        {
+          "speaker": "林姨",
+          "text": "好奇能换奶粉吗？我店里七八个欠账的，要吃饭。公司结钱快，就像恶心鬼也得买米，总不能只卖给清白的人。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你知道他们冷藏的是什么吗？"
+        },
+        {
+          "speaker": "林姨",
+          "text": "……你别在收银台说。街上全是嘴。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "看她留存的退货单",
+          "next": "S5_01"
+        },
+        {
+          "label": "不管这件事",
+          "next": "S5_NO"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "Q05",
+      "repeat": "offer_until_accepted_or_closed"
+    },
+    {
+      "id": "S5_01",
+      "location": "杂货店 柜台",
+      "trigger": "接受调查，看退货单",
+      "requires": [
+        "not_flag:s5_closed",
+        "not_flag:s5_sale_pending"
+      ],
+      "lines": [
+        {
+          "speaker": "林姨",
+          "text": "单子一直留着，不是怕他们，是怕货款少一分。我不能想起来它就没了。"
+        },
+        {
+          "speaker": "文档",
+          "text": "原食品配送箱标识 A-L/12；后续回收类别：临床转运用包装。回收方：MEDITECH。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "他们用平常人的配送车带东西出去。怪不得你们都没发现。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "……我知道你要说什么。我的店不是慈善会。我也没拿刀去楼上。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你倒挺会划清界限。车是他们的，箱子是你的，钱也进了你的口袋。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "所以呢？我要关门，让小孩饿着？你打工的钱有多少，够替我付一个月租？"
+        }
+      ],
+      "set_flags": [
+        "s5_proof"
+      ],
+      "next": null,
+      "options": [
+        {
+          "label": "劝她停止接收回收箱；保留普通供货",
+          "next": "S5_A"
+        },
+        {
+          "label": "让她继续生意，只把退货异常告诉我",
+          "next": "S5_B"
+        },
+        {
+          "label": "提议将退货单卖给May；需林姨同意",
+          "next": "S5_C"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "Q05",
+      "repeat": "once"
+    },
+    {
+      "id": "S5_NO",
+      "location": "杂货店",
+      "trigger": "暂不查可重新询问",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "算了。我买吃的，别把你那本账往我眼前放。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "好。今天的面包剩两袋，拿一袋就行。不要翻乱。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "S5_A",
+      "location": "杂货店",
+      "trigger": "退货窗口结局：减少与异常物流关联",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "正常咖啡钱你照挣。保温箱别再替他们收了。出了什么事，你是第一个被推出去的。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "……这个我想过。行，退的箱子一律不收。生意少就少点。你别指望我因为这事倒贴你。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我没那么傻。我也得吃饭。"
+        }
+      ],
+      "set_flags": [
+        "s5_closed",
+        "s5_outcome_refuse_returns"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S5_B",
+      "location": "杂货店",
+      "trigger": "退货窗口结局：为自己收集异常信息",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "别关门，照常做生意。以后再有这种单子你就记个日期，给我看。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "你是让我做眼线？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你会数货就行。说白了，不就是记账么。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "……我只记我店里的。多的我不问。你别害我。"
+        }
+      ],
+      "set_flags": [
+        "s5_closed",
+        "s5_outcome_watch"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S5_C",
+      "location": "杂货店",
+      "trigger": "退货窗口结局：讨论出售，不强取账本",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "May可能收这张单子。你肯拿出来，我给你换点现钱。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "不卖我的进货账本。你要卖信息，自己把回收字段抄下来，别把店名、客户和欠账额夹进去。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……行，这么护着你那几行字。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "我知道我卖了什么。不像你，总以为手里只有纸。"
+        }
+      ],
+      "set_flags": [
+        "s5_sale_pending"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S5_C2",
+      "location": "BAR",
+      "trigger": "真实交付匿名回收标识；不绕过主线",
+      "requires": [
+        "flag:s5_sale_pending",
+        "not_flag:s5_closed"
+      ],
+      "lines": [
+        {
+          "speaker": "阿May",
+          "text": "回收类别从食品改成临床转运。好，至少能确定公司用过哪些渠道。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "只给这行。林姨不肯卖账。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "三十。别多要。你们两个把东西谈清楚了，我不想又被她追着骂。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "三十。下次她涨价你负责啊。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "滚。"
+        }
+      ],
+      "set_flags": [
+        "s5_closed",
+        "s5_outcome_sell"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": {
+        "type": "cash",
+        "eur": 30,
+        "once_key": "s5_sale"
+      },
+      "stage": "C2B",
+      "scene": "Q01",
+      "repeat": "once"
+    },
+    {
+      "id": "S6_00",
+      "location": "安全屋 入户／电话",
+      "trigger": "《一扇没开的窗》：首章开始后，主角调查被打坏的窗户和邻居留言",
+      "requires": [
+        "flag:ch1_started",
+        "not_flag:s6_closed",
+        "not_flag:s6_repair_pending"
+      ],
+      "lines": [
+        {
+          "speaker": "邻居留言",
+          "text": "Ciao, Hao. 这里是楼下。昨晚响动很大，你家窗户碎了，有东西掉到我阳台。孩子一夜没睡。请给我打个电话。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "妈的。真他妈一件接一件。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "房东看到这张照片会把押金吞了。楼下那个再去报案，警察就来问昨晚有谁进我家。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我可不想现在跟警察解释映月为什么在我这里。"
+        },
+        {
+          "speaker": "邻居留言",
+          "text": "我不是查你私生活。玻璃落在晾衣服的地方，总得有人收拾。请回我。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "联系邻居，解释窗户事故",
+          "next": "S6_A"
+        },
+        {
+          "label": "问老周有没有便宜的临时修缮方案",
+          "next": "S6_B"
+        },
+        {
+          "label": "先不联系，离开公寓",
+          "next": "S6_C"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "Q06",
+      "repeat": "offer_until_accepted_or_closed"
+    },
+    {
+      "id": "S6_A",
+      "location": "安全屋 手机",
+      "trigger": "与楼下邻居电话，承认损坏但不暴露凶案细节",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "喂。昨晚有人砸东西，我家玻璃也没了。你家有谁伤着没？"
+        },
+        {
+          "speaker": "邻居",
+          "text": "没有，幸好。你上星期半夜弄得楼下睡不着，这周又砸玻璃。Porca miseria, Hao。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "知道了，知道了。我不需要你重播一遍我的生活。"
+        },
+        {
+          "speaker": "邻居",
+          "text": "那你能不能先把自己那边的玻璃固定好？有小孩下边经过。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我去问修理店。玻璃先别碰。抱歉。就这一句，别录音啊。"
+        },
+        {
+          "speaker": "邻居",
+          "text": "行吧。你肯接电话就不错了。"
+        }
+      ],
+      "set_flags": [
+        "s6_neighbor_informed",
+        "s6_closed"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S6_B",
+      "location": "安全屋 手机",
+      "trigger": "找老周修缮，去店内才交易；不是制作真实危险工具",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "老周",
+          "text": "（电话）窗框坏了？你昨晚踹门了？上午带张照片来。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我家遭贼。贼有钱有势，不赔我。你能不能便宜点？"
+        },
+        {
+          "speaker": "老周",
+          "text": "你先把断玻璃让人清理。临时修个能关上的窗不便宜也不贵。来店里再说，我不隔着电话估工。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "行了，老王八，你比银行还谨慎。"
+        },
+        {
+          "speaker": "老周",
+          "text": "银行不跟你讲价。挂了。"
+        }
+      ],
+      "set_flags": [
+        "s6_repair_pending"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "S6_B2",
+      "location": "维修铺",
+      "trigger": "向老周确认修缮安排，此次只预约话题，不建立新施工系统",
+      "requires": [
+        "flag:s6_repair_pending",
+        "not_flag:s6_closed"
+      ],
+      "lines": [
+        {
+          "speaker": "老周",
+          "text": "我先看看，真正的窗玻璃要订货。你要临时遮挡就先用你屋里现有的窗帘，别把手往玻璃边上伸。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "多少钱？"
+        },
+        {
+          "speaker": "老周",
+          "text": "等我有实际料价再说，不是所有事都得现在收钱。你先顾自己。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "行。别把我昨晚的事跟楼下说。"
+        },
+        {
+          "speaker": "老周",
+          "text": "爱说的人不是我。你自己少说几句。"
+        }
+      ],
+      "set_flags": [
+        "s6_closed",
+        "s6_repair_discussed"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "Q04",
+      "repeat": "once"
+    },
+    {
+      "id": "S6_C",
+      "location": "安全屋",
+      "trigger": "无强制交易，日后可回访",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "先让他骂吧。我缺钱，不缺抱怨。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "手机屏幕暗下去。窗那边风声没有变小。"
+        }
+      ],
+      "set_flags": [
+        "s6_ignored_pending"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "repeatable"
+    }
+  ],
+  "legacy_echoes": [
+    {
+      "id": "T1_REVEAL",
+      "location": "诊所",
+      "trigger": "原《两个名字》已结束、clinic_choice=reveal，且主线已见冷库",
+      "requires": [
+        "legacy:clinic_choice=reveal",
+        "flag:fact_cold_ledger"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "上次那个拿陈国强名字领药的阿婆。你后来怎么样了？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "你让我把补助交回去。我交了。现在药我先垫着，不知道垫得起多久。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我看过公司的冷柜。从他们那儿拿钱不算多干净。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "是啊。你把一笔不干净的钱挡住了，却没给她找另一笔干净的。你明白我的意思吗？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我明白。你别他妈拿我当救世主。"
+        }
+      ],
+      "set_flags": [
+        "legacy_clinic_echo_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "T1_HIDE",
+      "location": "诊所",
+      "trigger": "原《两个名字》clinic_choice=hide",
+      "requires": [
+        "legacy:clinic_choice=hide",
+        "flag:fact_cold_ledger"
+      ],
+      "lines": [
+        {
+          "speaker": "沈医生",
+          "text": "阿婆还领药。上次那四十块你已经收了，我没打算再谢第二遍。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你这老家伙还记得挺牢。我的钱早花完了。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "我记的是一个人还在吃药。你记的是四十块。我们各取所需。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……少给我讲大道理。先看看我这个伤。"
+        }
+      ],
+      "set_flags": [
+        "legacy_clinic_echo_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "T1_EXTORT",
+      "location": "诊所",
+      "trigger": "原《两个名字》clinic_choice=extort",
+      "requires": [
+        "legacy:clinic_choice=extort",
+        "flag:fact_cold_ledger"
+      ],
+      "lines": [
+        {
+          "speaker": "沈医生",
+          "text": "来找我？上次的钱不够用？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "够不够跟你没关系。我看见公司冷藏的东西了，你有多少只手是从那买的？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "你先想想，那天你从我身上拿走的钱，原本准备给谁付药费。公司拿别人的身体赚钱，你拿我怕出事的心赚钱。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我又没拿他们的手。别把我跟这帮狗日的算在一块。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "那你就继续保持区别。"
+        }
+      ],
+      "set_flags": [
+        "legacy_clinic_echo_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "T2_HELP",
+      "location": "杂货店",
+      "trigger": "原《多出来的一份》ali_choice=help，已解决",
+      "requires": [
+        "legacy:ali_choice=help",
+        "flag:fact_cold_ledger"
+      ],
+      "lines": [
+        {
+          "speaker": "林姨",
+          "text": "那份多出来的饭，最近没再预留。他走了。是他自己想走的。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "活着？"
+        },
+        {
+          "speaker": "林姨",
+          "text": "没回来也没收到坏消息。我就当活着。哎，你买米还是面？不要拿手指 poke 我的番茄。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我还以为你又要给我便宜两块钱。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "你已经有优惠了。你当我家冰箱还会自己长出牛肉？"
+        }
+      ],
+      "set_flags": [
+        "legacy_ali_echo_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "T2_DEBT",
+      "location": "杂货店",
+      "trigger": "原《多出来的一份》ali_choice=debt_collect",
+      "requires": [
+        "legacy:ali_choice=debt_collect",
+        "flag:fact_cold_ledger"
+      ],
+      "lines": [
+        {
+          "speaker": "林姨",
+          "text": "你上次替我去收账，先拿了跑腿费。后来那个人没敢再赊饭。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "欠钱的都这样。我又不是福利机构。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "你当然不是。你只是让我知道，让另一个人催钱，受不了的还是那个饿肚子的人。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "那以后你自己去收。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "我会。今天你买什么？我不想吵了。"
+        }
+      ],
+      "set_flags": [
+        "legacy_ali_echo_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "T2_SELL",
+      "location": "杂货店",
+      "trigger": "原《多出来的一份》ali_choice=sell",
+      "requires": [
+        "legacy:ali_choice=sell",
+        "flag:fact_cold_ledger"
+      ],
+      "lines": [
+        {
+          "speaker": "林姨",
+          "text": "May来问过我那本账。你以前话没这么多。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我只是换了点现钱，你那边又没少块肉。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "没少肉？来这喝口水的两个人不来了。别人以为我店里买东西还要登记名字。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我没跟她说是你让卖的。"
+        },
+        {
+          "speaker": "林姨",
+          "text": "我知道。我不问你赚多少。货架价签在那儿，别再跟我讨价还价。"
+        }
+      ],
+      "set_flags": [
+        "legacy_ali_echo_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "T3_FAMILY",
+      "location": "维修铺",
+      "trigger": "原《二手货》rep_choice=family",
+      "requires": [
+        "legacy:rep_choice=family",
+        "flag:fact_prosthetic_chain"
+      ],
+      "lines": [
+        {
+          "speaker": "老周",
+          "text": "那家属后来给我发过一条消息。说谢我，我没回。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你明明什么都没交，还好意思接谢谢？"
+        },
+        {
+          "speaker": "老周",
+          "text": "所以没回。那只手最后也没退回去，只有位置记录。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "公司那批货跟这类东西有关系。我看见编号了。"
+        },
+        {
+          "speaker": "老周",
+          "text": "知道就好。以后看序号别只看价签。没了，拿刀过来。"
+        }
+      ],
+      "set_flags": [
+        "legacy_rep_echo_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "T3_SELL",
+      "location": "维修铺",
+      "trigger": "原《二手货》rep_choice=sell",
+      "requires": [
+        "legacy:rep_choice=sell",
+        "flag:fact_prosthetic_chain"
+      ],
+      "lines": [
+        {
+          "speaker": "老周",
+          "text": "你把线卖给May之后，有人敲过工房的门。我没开。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你这是怪我？"
+        },
+        {
+          "speaker": "老周",
+          "text": "我没说怪你。你的选择，你的钱。我换了个电话，维修现在照价算。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "操，我就知道你记仇。"
+        },
+        {
+          "speaker": "老周",
+          "text": "记性好，修东西才不返工。"
+        }
+      ],
+      "set_flags": [
+        "legacy_rep_echo_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "T3_EXTORT",
+      "location": "维修铺",
+      "trigger": "原《二手货》rep_choice=extort",
+      "requires": [
+        "legacy:rep_choice=extort",
+        "flag:fact_prosthetic_chain"
+      ],
+      "lines": [
+        {
+          "speaker": "老周",
+          "text": "下次拿零件来，别把你那张勒索我的脸放柜台上。东西照修，折扣也照给。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你主动打折，别老说成我抢你。"
+        },
+        {
+          "speaker": "老周",
+          "text": "是吗？上次那六十块倒像自己从我兜里跑出去的。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我在办公楼看见了编号机。他们把手和人账记在一起。"
+        },
+        {
+          "speaker": "老周",
+          "text": "你终于看见了。别高兴太早。你哪天也有个编号的时候，就知道一口价是什么意思。"
+        }
+      ],
+      "set_flags": [
+        "legacy_rep_echo_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    }
+  ]
+}

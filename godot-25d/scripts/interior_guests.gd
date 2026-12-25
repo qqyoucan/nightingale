@@ -40,6 +40,12 @@ func target_count() -> int:
 				(hour - h0) / maxf(h1 - h0, 0.01))
 			break
 	n *= 1.0 + float(cfg.get("rain_factor", 0.0)) * float(host.wx_rain_f)
+	# P4-A 作息: 关门/备货/清洁时段无客人, 雨天系数由 schedule 统一
+	if cfg.has("shop_id") and host.sched_node:
+		var gf: float = host.sched_node.guest_factor(String(cfg["shop_id"]))
+		if gf <= 0.0:
+			return 0
+		n *= gf / (1.0 + float(cfg.get("rain_factor", 0.0)) * float(host.wx_rain_f))
 	return clampi(int(round(n)), 0, int(cfg.get("max_guests", 8)))
 
 func active_count() -> int:
@@ -186,7 +192,7 @@ func _apply_pose(g: Dictionary, t: float) -> void:
 		spr.rotation.z = sin(t * 0.9 + float(g["phase"])) * 0.015 \
 			if g["state"] == "seated" else 0.0
 		spr.position.y = 0.95 * float(g["h"]) + bob
-	g["blob"].position = Vector3(spr.position.x, 0.02, spr.position.z + 0.05)
+	g["blob"].position = Vector3(spr.position.x, 0.02, spr.position.z + 0.02)
 
 func force_bubble(g: Dictionary, text: String, dur := 4.0) -> void:
 	bubble_guest = g
@@ -237,3 +243,10 @@ func update_guests(dt: float, t: float, hero_local: Vector2, hero_here: bool) ->
 			var g2: Dictionary = guests[rng.randi() % guests.size()]
 			var lines: Array = cfg.get("bubble_lines", BUBBLE_LINES)
 			force_bubble(g2, String(lines[rng.randi() % lines.size()]), 3.6)
+
+func clear_guests() -> void:
+	# P4-A 打烊清洁: 客人整组撤下(固定座位规矩, 不走动穿模)
+	while not guests.is_empty():
+		_despawn(guests[0])
+	bubble_guest = {}
+	bubble_left = 0.0

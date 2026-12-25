@@ -1,0 +1,786 @@
+{
+ "btp-contractguard-key28-break0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   43,
+   34,
+   118,
+   104
+  ]
+ },
+ "btp-contractguard-key28-break1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   43,
+   34,
+   118,
+   104
+  ]
+ },
+ "btp-contractguard-key28-break2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   53,
+   34,
+   107,
+   104
+  ]
+ },
+ "btp-contractguard-key28-break3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   61,
+   34,
+   99,
+   104
+  ]
+ },
+ "btp-contractguard-key28-dodge0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   49,
+   34,
+   112,
+   104
+  ]
+ },
+ "btp-contractguard-key28-dodge1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   51,
+   34,
+   109,
+   104
+  ]
+ },
+ "btp-contractguard-key28-dodge2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   49,
+   34,
+   112,
+   104
+  ]
+ },
+ "btp-contractguard-key28-dodge3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   58,
+   34,
+   103,
+   104
+  ]
+ },
+ "btp-contractguard-key28-guard0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   58,
+   34,
+   102,
+   104
+  ]
+ },
+ "btp-contractguard-key28-guard1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   56,
+   34,
+   104,
+   104
+  ]
+ },
+ "btp-contractguard-key28-guard2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   59,
+   34,
+   102,
+   104
+  ]
+ },
+ "btp-contractguard-key28-guard3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   66,
+   34,
+   95,
+   104
+  ]
+ },
+ "btp-contractguard-key28-heavy0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   60,
+   34,
+   100,
+   104
+  ]
+ },
+ "btp-contractguard-key28-heavy1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   53,
+   34,
+   107,
+   104
+  ]
+ },
+ "btp-contractguard-key28-heavy2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   47,
+   34,
+   115,
+   104
+  ]
+ },
+ "btp-contractguard-key28-heavy3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   32,
+   34,
+   128,
+   104
+  ]
+ },
+ "btp-contractguard-key28-heavy4.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   36,
+   34,
+   124,
+   104
+  ]
+ },
+ "btp-contractguard-key28-heavy5.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   63,
+   34,
+   97,
+   104
+  ]
+ },
+ "btp-contractguard-key28-hit0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   47,
+   34,
+   114,
+   104
+  ]
+ },
+ "btp-contractguard-key28-hit1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   38,
+   34,
+   122,
+   104
+  ]
+ },
+ "btp-contractguard-key28-hit2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   50,
+   34,
+   110,
+   104
+  ]
+ },
+ "btp-contractguard-key28-hit3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   55,
+   34,
+   106,
+   104
+  ]
+ },
+ "btp-contractguard-key28-slash0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   63,
+   34,
+   98,
+   104
+  ]
+ },
+ "btp-contractguard-key28-slash1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   56,
+   34,
+   105,
+   104
+  ]
+ },
+ "btp-contractguard-key28-slash2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   50,
+   34,
+   110,
+   104
+  ]
+ },
+ "btp-contractguard-key28-slash3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   35,
+   34,
+   125,
+   104
+  ]
+ },
+ "btp-contractguard-key28-slash4.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   34,
+   34,
+   126,
+   104
+  ]
+ },
+ "btp-contractguard-key28-slash5.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   64,
+   34,
+   97,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-break0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   41,
+   36,
+   119,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-break1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   51,
+   34,
+   109,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-break2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   45,
+   49,
+   115,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-break3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   48,
+   36,
+   73,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-dodge0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   37,
+   43,
+   96,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-dodge1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   64,
+   33,
+   117,
+   98
+  ]
+ },
+ "btp-reclaimworker-key28-dodge2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   54,
+   41,
+   106,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-dodge3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   66,
+   34,
+   94,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-guard0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   45,
+   34,
+   90,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-guard1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   39,
+   35,
+   94,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-guard2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   52,
+   35,
+   97,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-guard3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   66,
+   34,
+   95,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-heavy0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   40,
+   36,
+   90,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-heavy1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   62,
+   35,
+   114,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-heavy2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   42,
+   37,
+   117,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-heavy3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   39,
+   48,
+   121,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-heavy4.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   39,
+   47,
+   120,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-heavy5.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   55,
+   34,
+   104,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-hit0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   63,
+   34,
+   118,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-hit1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   47,
+   34,
+   114,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-hit2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   49,
+   35,
+   111,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-hit3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   42,
+   34,
+   118,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-slash0.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   70,
+   34,
+   96,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-slash1.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   66,
+   34,
+   95,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-slash2.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   55,
+   34,
+   106,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-slash3.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   45,
+   34,
+   115,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-slash4.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   44,
+   34,
+   117,
+   104
+  ]
+ },
+ "btp-reclaimworker-key28-slash5.png": {
+  "canvas": [
+   160,
+   112
+  ],
+  "ground_y": 104,
+  "root_x": 80,
+  "bbox": [
+   56,
+   34,
+   104,
+   104
+  ]
+ }
+}

@@ -1,0 +1,93 @@
+{
+  "blade_light": [
+    "audio/blade_light/blade_light_01.ogg",
+    "audio/blade_light/blade_light_02.ogg",
+    "audio/blade_light/blade_light_03.ogg",
+    "audio/blade_light/blade_light_04.ogg"
+  ],
+  "blade_heavy": [
+    "audio/blade_heavy/blade_heavy_01.ogg",
+    "audio/blade_heavy/blade_heavy_02.ogg",
+    "audio/blade_heavy/blade_heavy_03.ogg",
+    "audio/blade_heavy/blade_heavy_04.ogg"
+  ],
+  "block": [
+    "audio/block/block_01.ogg",
+    "audio/block/block_02.ogg",
+    "audio/block/block_03.ogg",
+    "audio/block/block_04.ogg"
+  ],
+  "parry": [
+    "audio/parry/parry_01.ogg",
+    "audio/parry/parry_02.ogg",
+    "audio/parry/parry_03.ogg",
+    "audio/parry/parry_04.ogg",
+    "audio/parry/parry_05.ogg"
+  ],
+  "dodge_whoosh": [
+    "audio/dodge_whoosh/dodge_whoosh_01.ogg",
+    "audio/dodge_whoosh/dodge_whoosh_02.ogg",
+    "audio/dodge_whoosh/dodge_whoosh_03.ogg",
+    "audio/dodge_whoosh/dodge_whoosh_04.ogg"
+  ],
+  "heavy_whoosh": [
+    "audio/heavy_whoosh/heavy_whoosh_01.ogg",
+    "audio/heavy_whoosh/heavy_whoosh_02.ogg",
+    "audio/heavy_whoosh/heavy_whoosh_03.ogg",
+    "audio/heavy_whoosh/heavy_whoosh_04.ogg",
+    "audio/heavy_whoosh/heavy_whoosh_05.ogg"
+  ],
+  "hit_flesh": [
+    "audio/hit_flesh/hit_flesh_01.ogg",
+    "audio/hit_flesh/hit_flesh_02.ogg",
+    "audio/hit_flesh/hit_flesh_03.ogg",
+    "audio/hit_flesh/hit_flesh_04.ogg",
+    "audio/hit_flesh/hit_flesh_05.ogg",
+    "audio/hit_flesh/hit_flesh_06.ogg"
+  ],
+  "hit_heavy": [
+    "audio/hit_heavy/hit_heavy_01.ogg",
+    "audio/hit_heavy/hit_heavy_02.ogg",
+    "audio/hit_heavy/hit_heavy_03.ogg",
+    "audio/hit_heavy/hit_heavy_04.ogg"
+  ],
+  "hit_armor": [
+    "audio/hit_armor/hit_armor_01.ogg",
+    "audio/hit_armor/hit_armor_02.ogg",
+    "audio/hit_armor/hit_armor_03.ogg"
+  ],
+  "guard_break": [
+    "audio/guard_break/guard_break_01.ogg",
+    "audio/guard_break/guard_break_02.ogg",
+    "audio/guard_break/guard_break_03.ogg"
+  ],
+  "fall": [
+    "audio/fall/fall_01.ogg",
+    "audio/fall/fall_02.ogg",
+    "audio/fall/fall_03.ogg",
+    "audio/fall/fall_04.ogg"
+  ],
+  "footstep_stone": [
+    "audio/footstep_stone/footstep_stone_01.ogg",
+    "audio/footstep_stone/footstep_stone_02.ogg",
+    "audio/footstep_stone/footstep_stone_03.ogg",
+    "audio/footstep_stone/footstep_stone_04.ogg",
+    "audio/footstep_stone/footstep_stone_05.ogg",
+    "audio/footstep_stone/footstep_stone_06.ogg"
+  ],
+  "cloth": [
+    "audio/cloth/cloth_01.ogg",
+    "audio/cloth/cloth_02.ogg",
+    "audio/cloth/cloth_03.ogg",
+    "audio/cloth/cloth_04.ogg"
+  ],
+  "footstep_wet": [
+    "audio/footstep_wet/footstep_wet_01.ogg",
+    "audio/footstep_wet/footstep_wet_02.ogg"
+  ],
+  "weapon_handling": [
+    "audio/weapon_handling/weapon_handling_01.ogg",
+    "audio/weapon_handling/weapon_handling_02.ogg",
+    "audio/weapon_handling/weapon_handling_03.ogg"
+  ]
+}

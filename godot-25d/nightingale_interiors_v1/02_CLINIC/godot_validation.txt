@@ -1,0 +1,24 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS models/reception_desk.glb nodes=13
+PASS models/waiting_bench.glb nodes=17
+PASS models/medicine_cabinet.glb nodes=20
+PASS models/exam_cot.glb nodes=19
+PASS models/privacy_screen.glb nodes=40
+PASS models/handwash_sink.glb nodes=14
+PASS models/medical_trolley.glb nodes=27
+PASS models/supply_shelf.glb nodes=39
+PASS models/medical_waste_bin.glb nodes=6
+GODOT GLTF IMPORT 9/9 PASS
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS C01 actual size (1.66, 1.365, 0.78) base y=0.0
+PASS C02 actual size (1.678, 0.92, 0.58) base y=0.0
+PASS C03 actual size (1.02, 1.77, 0.6013) base y=0.0
+PASS C04 actual size (2.08, 0.9375, 0.85) base y=0.0
+PASS C05 actual size (2.46, 2.045, 0.31) base y=0.0
+PASS C06 actual size (0.84, 1.202, 0.5855) base y=0.0
+PASS C07 actual size (0.674, 1.137, 0.515) base y=0.0
+PASS C08 actual size (0.92, 1.82, 0.44) base y=0.0
+PASS C09 actual size (0.38, 0.625, 0.445) base y=0.0
+GODOT BOUNDS/PIVOT 9/9 PASS

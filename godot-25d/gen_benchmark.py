@@ -35,10 +35,10 @@ for y in range(0, H, 86):
     d.line([(0, y + 3), (W, y + 3)], fill=(96, 94, 90), width=1)
 for x in range(64, W, 128):
     d.line([(x, 0), (x, H)], fill=(52, 52, 54), width=2)
-# 墙皮脱落斑块：不规则多边形，内露红砖层
-for _ in range(16):
+# 墙皮脱落斑块：少量小斑块(旧版16个大斑+22条粗黑水渍, 上墙像巨型黑条)
+for _ in range(7):
     cx, cy = random.randint(20, W - 20), random.randint(20, H - 20)
-    r = random.randint(18, 58)
+    r = random.randint(10, 30)
     pts = []
     for a in range(9):
         ang = a / 9 * 6.283
@@ -51,12 +51,12 @@ for _ in range(16):
     for xx in range(int(cx - r), int(cx + r), 22):
         d.line([(xx, cy - r * 0.6), (xx, cy + r * 0.6)], fill=(70, 40, 30), width=2)
     d.polygon(pts, outline=(120, 116, 108), width=3)  # 脱落边缘高光
-# 水渍自上而下
-for _ in range(22):
+# 水渍自上而下: 细而淡, 不画粗黑竖条
+for _ in range(14):
     stain(d, random.randint(0, W), random.randint(0, H // 2),
-          random.randint(60, 240), random.randint(6, 22), (38, 42, 44))
+          random.randint(40, 130), random.randint(3, 8), (56, 58, 58))
 # 裂缝折线
-for _ in range(10):
+for _ in range(6):
     x, y = random.randint(0, W), random.randint(0, H // 2)
     for _ in range(random.randint(5, 11)):
         nx, ny = x + random.randint(-16, 16), y + random.randint(14, 34)

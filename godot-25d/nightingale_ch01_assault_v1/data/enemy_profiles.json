@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "source_commit": "1955eedd9e81e538b205860044871198af4372fd",
+  "frame_counts_existing": {
+    "idle": 2,
+    "stance": 12,
+    "slash": 12,
+    "heavy": 12,
+    "heavyhit": 12,
+    "heavymiss": 12,
+    "heavyparried": 12,
+    "parry": 12,
+    "sidestep": 12,
+    "thrust": 6,
+    "counter": 8,
+    "guard": 5,
+    "break": 8,
+    "walk": 8,
+    "hit": 4,
+    "down": 4,
+    "getup": 4
+  },
+  "profiles": {
+    "contractguard": {
+      "name": "夜班勤务员",
+      "status": "new_appearance_only; combat frames required",
+      "frame_who": "contractguard",
+      "weapon": "contractbaton",
+      "hp": 72,
+      "stamina": 88,
+      "prof": 20,
+      "armor_mult": 1.0,
+      "rank": 1,
+      "weapon_profile": {
+        "dmg_mult": 0.72,
+        "cost_mult": 1.08,
+        "dur_mult": 1.05,
+        "wear_mult": 1.1
+      }
+    },
+    "enemy": {
+      "name": "清道夫",
+      "status": "existing",
+      "frame_who": "enemy",
+      "weapon": "tanto",
+      "hp": 130,
+      "stamina": 115,
+      "prof": 42,
+      "armor_mult": 1.0,
+      "rank": 2
+    },
+    "scavshield": {
+      "name": "公司白甲盾",
+      "status": "existing",
+      "frame_who": "scavshield",
+      "weapon": "shieldbaton",
+      "hp": 185,
+      "stamina": 125,
+      "prof": 44,
+      "rank": 3
+    },
+    "scavpulse": {
+      "name": "公司脉冲手",
+      "status": "existing",
+      "frame_who": "scavpulse",
+      "weapon": "pulsegun",
+      "hp": 105,
+      "stamina": 110,
+      "prof": 46,
+      "rank": 4
+    },
+    "reclaimworker": {
+      "name": "R-09义肢回收员",
+      "status": "new_appearance_only; combat frames required",
+      "frame_who": "reclaimworker",
+      "weapon": "reclaimarm",
+      "hp": 158,
+      "stamina": 118,
+      "prof": 42,
+      "armor_mult": 1.0,
+      "rank": 5,
+      "weapon_profile": {
+        "dmg_mult": 1.15,
+        "cost_mult": 1.2,
+        "dur_mult": 1.15,
+        "wear_mult": 0
+      },
+      "ai": "after_executed_heavy_next_decision_low_cost_defense_or_dodge"
+    },
+    "scavarc": {
+      "name": "公司电弧枪",
+      "status": "existing",
+      "frame_who": "scavarc",
+      "weapon": "arcspear",
+      "hp": 100,
+      "stamina": 125,
+      "prof": 50,
+      "rank": 6
+    },
+    "boss": {
+      "name": "六臂职员",
+      "status": "existing",
+      "frame_who": "boss",
+      "weapon": "sixblades",
+      "hp": 320,
+      "stamina": 145,
+      "prof": 55,
+      "rank": 7,
+      "canvas_cx": 96,
+      "canvas_cy": 64,
+      "ground_px": 118,
+      "marker_y": 2.62,
+      "no_escape": true
+    }
+  }
+}

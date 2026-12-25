@@ -1,0 +1,51 @@
+[gd_scene load_steps=7 format=3]
+[ext_resource type="PackedScene" path="res://nightingale_office_B1_1F_v1/models/office_archive_unit.glb" id="1"]
+[ext_resource type="PackedScene" path="res://nightingale_office_B1_1F_v1/models/office_corporate_display.glb" id="2"]
+[ext_resource type="PackedScene" path="res://nightingale_office_B1_1F_v1/models/office_lobby_sofa.glb" id="3"]
+[ext_resource type="PackedScene" path="res://nightingale_office_B1_1F_v1/models/office_meeting_set.glb" id="4"]
+[ext_resource type="PackedScene" path="res://nightingale_office_B1_1F_v1/models/office_reception_counter.glb" id="5"]
+[ext_resource type="PackedScene" path="res://nightingale_office_B1_1F_v1/models/office_staff_workstation.glb" id="6"]
+
+[node name="Office_1F_PropsOnly" type="Node3D"]
+
+[node name="F01_office_staff_workstation" parent="." instance=ExtResource("6")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,5.15,0,-3.5)
+
+[node name="F01_stand_candidate" type="Marker3D" parent="."]
+position = Vector3(5.15,0,-2.174)
+
+[node name="F02_office_staff_workstation" parent="." instance=ExtResource("6")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,7.05,0,-3.5)
+
+[node name="F02_stand_candidate" type="Marker3D" parent="."]
+position = Vector3(7.05,0,-2.174)
+
+[node name="F03_office_meeting_set" parent="." instance=ExtResource("4")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,10.1,0,-3.4)
+
+[node name="F03_stand_candidate" type="Marker3D" parent="."]
+position = Vector3(10.1,0,-2.48)
+
+[node name="F04_office_reception_counter" parent="." instance=ExtResource("5")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,14.6,0,-3.68)
+
+[node name="F04_stand_candidate" type="Marker3D" parent="."]
+position = Vector3(14.6,0,-2.79)
+
+[node name="F05_office_lobby_sofa" parent="." instance=ExtResource("3")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,18.1,0,-3.75)
+
+[node name="F06_office_corporate_display" parent="." instance=ExtResource("2")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,20.15,0,-3.88)
+
+[node name="F06_stand_candidate" type="Marker3D" parent="."]
+position = Vector3(20.15,0,-3.18)
+
+[node name="F07_office_lobby_sofa" parent="." instance=ExtResource("3")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,22.35,0,-3.75)
+
+[node name="F08_office_archive_unit" parent="." instance=ExtResource("1")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,27.65,0,-4.0)
+
+[node name="F08_stand_candidate" type="Marker3D" parent="."]
+position = Vector3(27.65,0,-3.223)

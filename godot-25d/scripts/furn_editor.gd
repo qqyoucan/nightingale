@@ -53,8 +53,12 @@ func _collect() -> void:
 const STORY_IDS := ["apt_table_dine", "apt_chair_e", "apt_chair_w", "apt_doorway"]
 const FUNCTIONAL_IDS := ["apt_sofa", "apt_bed", "apt_stove", "apt_fridge",
 	"apt_sink_k", "apt_tv", "apt_wardrobe", "apt_shower", "apt_toilet",
-	"apt_sink_bath", "bar_coffee_counter", "bar_register_counter",
-	"bar_pastry_counter", "bar_table_set", "bar_booth_set"]
+	"apt_sink_bath", "apt_desk", "apt_screen", "apt_keyboard", "apt_pillow",
+	"apt_mirror", "apt_lamp_table", "apt_cabinet_bed", "apt_coat", "apt_shoe",
+	"bar_coffee_counter", "bar_register_counter",
+	"bar_pastry_counter", "bar_table_set", "bar_booth_set",
+	"bar_bottle_wall", "bar_drinks_fridge", "bar_sink_counter",
+	"bar_pedal_bin", "bar_menu_board"]
 
 func _class_of(id: String) -> String:
 	if id in STORY_IDS:
@@ -64,10 +68,12 @@ func _class_of(id: String) -> String:
 	return "decor"
 
 func _rec(id: String, room: String, n: Node3D, asset: String) -> Dictionary:
+	var def: Dictionary = m.furn_defaults.get(id, {})
 	return {"id": id, "room": room, "node": n, "asset": asset,
 		"cls": _class_of(id), "locked": _class_of(id) == "story",
-		"def_pos": n.position, "def_rot": n.rotation.y,
-		"def_scale": n.scale, "added": false}
+		"def_pos": def.get("pos", n.position),
+		"def_rot": def.get("rot", n.rotation.y),
+		"def_scale": def.get("scale", n.scale), "added": false}
 
 func _build_marker() -> void:
 	marker = MeshInstance3D.new()
@@ -162,6 +168,8 @@ func _select(i: int) -> void:
 	_set_spin("z", n.position.z)
 	_set_spin("rot", rad_to_deg(n.rotation.y))
 	_set_spin("scale", n.scale.y)
+	for key in spins:
+		(spins[key] as SpinBox).editable = not bool(items[sel].get("locked", false))
 	title_lab.text = "编辑: " + String(items[sel]["id"])
 	_update_marker()
 	_status("类别:%s%s 碰撞/交互/站位/坐姿锚点随变换同步" % [
@@ -183,6 +191,10 @@ func _push_undo() -> void:
 func _apply_spins() -> void:
 	if sel < 0:
 		return
+	if bool(items[sel].get("locked", false)):
+		_status("剧情关键家具已锁定, 禁止变换: " + String(items[sel]["id"]))
+		_select(sel)  # 数字框回滚到实体值, 不先写后判(P0-1验收)
+		return
 	_push_undo()
 	var n: Node3D = items[sel]["node"]
 	var old := n.position
@@ -194,10 +206,6 @@ func _apply_spins() -> void:
 		var def_sc: float = (items[sel]["def_scale"] as Vector3).y
 		sc = clampf(sc, def_sc * 0.8, def_sc * 1.25)  # 功能家具禁过度缩放
 		_set_spin("scale", sc)
-	if bool(items[sel].get("locked", false)):
-		_status("剧情关键家具已锁定, 禁止变换")
-		_select(sel)
-		return
 	if sc > 0.05:
 		var ratio := sc / maxf(n.scale.y, 0.001)
 		n.scale = n.scale * ratio
@@ -310,10 +318,21 @@ func restore(json_text: String) -> void:
 
 func apply_data(data: Dictionary) -> void:
 	var saved: Dictionary = data.get("items", {})
+	# 撤销复制/添加: 快照里不存在的新增实体必须移除, 不残留可见副本
+	for i in range(items.size() - 1, -1, -1):
+		var it0: Dictionary = items[i]
+		if bool(it0.get("added", false)) and not saved.has(it0["id"]):
+			(it0["node"] as Node3D).visible = false
+			(it0["node"] as Node3D).queue_free()
+			items.remove_at(i)
+	if sel >= items.size():
+		sel = items.size() - 1
 	for it in items:
 		if not saved.has(it["id"]):
 			continue
 		var s: Dictionary = saved[it["id"]]
+		if bool(it.get("locked", false)):
+			continue  # JSON恢复同样验证锁定: 剧情家具不接受外部变换
 		var n: Node3D = it["node"]
 		var old := n.position
 		var p: Array = s["pos"]
@@ -400,6 +419,10 @@ func validate() -> String:
 			if pair in ["apt_sink_bath|apt_mirror", "apt_screen|apt_keyboard",
 					"apt_bed|apt_pillow", "apt_lamp_table|apt_cabinet_bed"]:
 				continue
+			var da: Vector3 = a["def_pos"]
+			var db: Vector3 = b["def_pos"]
+			if absf(da.x - db.x) < 0.18 and absf(da.z - db.z) < 0.18:
+				continue  # 默认布局本就相邻(床头柜/台灯等), 非编辑冲突
 			if absf(pa.x - pb.x) < 0.18 and absf(pa.z - pb.z) < 0.18:
 				return "冲突: %s 与 %s 重叠" % [a["id"], b["id"]]
 	return ""

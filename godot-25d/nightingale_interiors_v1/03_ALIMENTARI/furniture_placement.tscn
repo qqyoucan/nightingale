@@ -1,0 +1,65 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/03_ALIMENTARI/models/asian_food_shelf.glb" id="1"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/03_ALIMENTARI/models/basket_stack.glb" id="2"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/03_ALIMENTARI/models/checkout_counter.glb" id="3"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/03_ALIMENTARI/models/italian_food_shelf.glb" id="4"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/03_ALIMENTARI/models/produce_island.glb" id="5"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/03_ALIMENTARI/models/refrigerated_display.glb" id="6"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/03_ALIMENTARI/models/stock_cartons.glb" id="7"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/03_ALIMENTARI/models/water_pallet.glb" id="8"]
+
+[node name="03_ALIMENTARI_Furniture" type="Node3D"]
+
+[node name="G01" parent="." instance=ExtResource("3")]
+position = Vector3(1.22, 0, -2.5)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="G01_Stand" type="Marker3D" parent="."]
+position = Vector3(1.22, 0, -1.83)
+
+[node name="G02" parent="." instance=ExtResource("4")]
+position = Vector3(3.03, 0, -3.35)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="G02_Stand" type="Marker3D" parent="."]
+position = Vector3(3.03, 0, -2.7)
+
+[node name="G03" parent="." instance=ExtResource("1")]
+position = Vector3(4.9, 0, -3.35)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="G03_Stand" type="Marker3D" parent="."]
+position = Vector3(4.9, 0, -2.7)
+
+[node name="G04" parent="." instance=ExtResource("6")]
+position = Vector3(6.73, 0, -3.27)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="G04_Stand" type="Marker3D" parent="."]
+position = Vector3(6.73, 0, -2.53)
+
+[node name="G05" parent="." instance=ExtResource("5")]
+position = Vector3(8.55, 0, -3.04)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="G05_Stand" type="Marker3D" parent="."]
+position = Vector3(8.55, 0, -2.24)
+
+[node name="G06" parent="." instance=ExtResource("7")]
+position = Vector3(0.6, 0, -3.51)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="G07" parent="." instance=ExtResource("8")]
+position = Vector3(7.72, 0, -1.76)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="G08" parent="." instance=ExtResource("2")]
+position = Vector3(2.3, 0, -1.83)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="G08_Stand" type="Marker3D" parent="."]
+position = Vector3(2.3, 0, -1.29)
+
+[node name="Entry" type="Marker3D" parent="."]
+position = Vector3(2.1, 0, -0.85)

@@ -1,0 +1,3 @@
+DESIGN STATIC CHECK PASS: 7 enemy profiles, 10 mandatory encounters (1 street + 8 office + boss), ordered gates, unique reward IDs, 145 existing frame slots.
+Before boss first-clear XP=915 / Lv7 / HP112 / damage x1.12; after boss XP=1215 / Lv8. Existing nominal job pay gross €138/day; actual schedule and cost vary.
+No in-game simulation was performed; latest office assets and future attack frames still require Muse integration and playtesting.

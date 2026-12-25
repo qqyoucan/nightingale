@@ -16,7 +16,7 @@ from fontTools.ttLib import TTFont
 
 ROOT = pathlib.Path(__file__).resolve().parent
 OUT_DIR = ROOT / "assets/fonts"
-BATTLE = "快攻重防御闪避交锋撤退局势应急留力生命体力天气晴阴雨清道夫HaoEXECUTEPAIRSTGHMLNCL0123456789/%·："
+BATTLE = "快攻重防御闪避交锋撤退局势应急留力生命体力天气晴阴雨清道夫夜莺血契虚影阶梯连环肾上腺素破绽卡壳浪涌事件HaoEXECUTEPAIRSTGHMLNCLFUD0123456789/%·： xX.-→←"  # P5-C FLUSH RUN/LADDER+特殊/事件字  # 空格/x/点/箭头必须入子集, 否则体力链豆腐块
 sys.path.insert(0, str(ROOT))
 from gen_font_subset import collect_chars  # noqa: E402
 

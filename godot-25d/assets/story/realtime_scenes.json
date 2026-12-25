@@ -1,0 +1,659 @@
+{
+  "meta": {
+    "schema": "nightingale_ch01_dialogue_v1",
+    "chapter": "第一章《零件》",
+    "not_executable": true,
+    "source_baseline": "1955eedd text snapshot; latest local office build must be consulted",
+    "existing_original_opening": "retain existing P1-4 story and side quests; only extend from p14_done + corpse_handled",
+    "evidence_case": "fictional NIGHTINGALE identity accounting protocol, Y-17, K-23, MK-03-17; no real records",
+    "input": "existing dialogue UI manual/auto/skip. Skip may skip animation duration but must finalize intended action/event once, do not auto-select choices.",
+    "requires_note": "declarative adapter: flag/not_flag stored once; clear/not_clear actual encounter victory; existing/legacy/world/result/production_battle_win map actual persistent live code; money conditions before commit; stage gate and scene availability. any uses | to denote OR; all other rows AND. Actual latest source must map adapters; never invent satisfied flags.",
+    "reward_note": "only apply reward with unique once_key at node completion; fixed fight cash/XP from previous encounter registry only; no cash duplicated by script.",
+    "scene_note": "Only real-time in-engine actions in existing rooms and sprites. Generic scene IDs reused with current floor and speaker parameters; actual animation names validate against latest files."
+  },
+  "scenes": [
+    {
+      "id": "A00",
+      "location": "安全屋",
+      "dialogue_ids": [
+        "M000"
+      ],
+      "staging": "保留已经完成的P1-4伤后出门点及现有真实服装、损坏窗户。",
+      "timed_in_engine_actions": [
+        "如刚醒则复用真实躺床→起身→站稳",
+        "主角缓步走向窗户，看一眼玻璃破口",
+        "停下说台词，随后自己走向入户门，不直接传送"
+      ],
+      "camera": "原家中侧视机位，轻微推近，短暂停留再回到主角；不切外部镜头。",
+      "sound_cues_existing_or_missing": "原清晨闹市声、冰箱、轻微风声；没有新增原始音乐。",
+      "required_assets_or_actions": "HAO原起床、伤后走路、站立。",
+      "handoff_restore": "恢复自由行走和互动。只记录ch1_started。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A01",
+      "location": "BAR",
+      "dialogue_ids": [
+        "M001",
+        "M092"
+      ],
+      "staging": "May在现有柜台／谈话位，HAO从真实通行面接近。",
+      "timed_in_engine_actions": [
+        "May擦杯或站立，看到HAO靠近后转向",
+        "对话时停杯、短暂目光交汇、手势或指账单",
+        "HAO站着或按当前真实座位坐下，不强制坐姿穿模"
+      ],
+      "camera": "原室内机位，最多推近10–15%，二人同屏，不使用肖像代替。",
+      "sound_cues_existing_or_missing": "复用BAR室内低语、玻璃杯轻碰、街声衰减。",
+      "required_assets_or_actions": "May idle/talk/trade/sitface，HAO idle/talk。",
+      "handoff_restore": "恢复店铺原交易和控制。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A02",
+      "location": "B1侧门",
+      "dialogue_ids": [
+        "M003"
+      ],
+      "staging": "真实使用现有侧门进入，消防梯原本锁闭。",
+      "timed_in_engine_actions": [
+        "真实开合侧门→HAO实际跨门→停步看车库标牌及货车",
+        "台词后恢复行走，已完成的门动画不重复播放"
+      ],
+      "camera": "原探索侧视跟随，不另造车库。",
+      "sound_cues_existing_or_missing": "门响、脚步从街道变为室内、已有通风声。",
+      "required_assets_or_actions": "已有门、HAO走路、侧门互动。",
+      "handoff_restore": "可原路退出，权限不变。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A03",
+      "location": "B1/2F关卡入口",
+      "dialogue_ids": [
+        "M010",
+        "M013",
+        "M031",
+        "M050"
+      ],
+      "staging": "按遭遇表在真实当前楼层可走带定位HAO和该守卫，前后不穿家具。",
+      "timed_in_engine_actions": [
+        "守卫从实际岗位巡逻或站立，看到玩家后停步转向，不凭空生成",
+        "HAO脚步自然停止，面向守卫，双方对话时保持呼吸与小手势",
+        "选择交锋时才由原战斗入口接管，取消则退回该遭遇安全侧"
+      ],
+      "camera": "探索机位小推，选交锋后调用既有战斗相机。",
+      "sound_cues_existing_or_missing": "原脚步、衣物、室内环境；非战斗不播打击声。",
+      "required_assets_or_actions": "现有敌人巡逻/待机，H1/H2新专属攻防帧缺失时不得发布正式敌人。",
+      "handoff_restore": "只确认后启动B01/B02/M01/M03，败退重试短提示，前置对白不刷。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A04",
+      "location": "B1 B01战后",
+      "dialogue_ids": [
+        "M011"
+      ],
+      "staging": "真实胜利后回同一车库座标；勤务员是失去战斗能力的非致命败后角色，逻辑仍已击败。",
+      "timed_in_engine_actions": [
+        "HAO从已确认胜利帧自然收势，勤务员坐/跪伏短喘气",
+        "如实际倒地状态不支持说话，先做真实非致命败后过渡而不是让死人开口",
+        "台词后停止战斗互动，让勤务员伏在一旁后退场"
+      ],
+      "camera": "同一楼层相机推近0.6秒，双方全身可识别，再回探索。",
+      "sound_cues_existing_or_missing": "喘息、衣物、战斗余音消失后环境音恢复。",
+      "required_assets_or_actions": "勤务员非致命伏身与喘息专属帧待补，HAO收势现有。",
+      "handoff_restore": "关键敌人永久清除，实际奖励仅一次。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A05",
+      "location": "货运桌、资料终端、主管电脑",
+      "dialogue_ids": [
+        "M012",
+        "M023",
+        "M051"
+      ],
+      "staging": "B1 B05、1F真实工作台、2F M12；沿用实际Marker。",
+      "timed_in_engine_actions": [
+        "HAO走到对象站位、停稳、面向道具",
+        "伸手触碰键盘或拿单据，电脑实际屏幕亮起",
+        "正文通过现有游戏调查UI叠在正确物体旁并由玩家推进句子",
+        "读完收手，登记事实"
+      ],
+      "camera": "同一房间推近到人物和桌面同框。不插终端图片或外部视频。",
+      "sound_cues_existing_or_missing": "纸张、键盘、电子提示（已有）。",
+      "required_assets_or_actions": "HAO查看手机/生活电脑动作可复用；没有手部接触位置时补短接触帧。",
+      "handoff_restore": "事实幂等，只解锁相符胜利后门禁。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A06",
+      "location": "B1东门及1F西楼梯",
+      "dialogue_ids": [
+        "M014",
+        "M025"
+      ],
+      "staging": "真实原门禁与对应上下落脚点保持同X对齐。",
+      "timed_in_engine_actions": [
+        "HAO真实走到门禁并刷卡/触摸",
+        "门开启动画与门禁指示变化",
+        "点击楼梯后先走到梯底→沿现有台阶上行→抵达同X上层平台→相机平顺跟上",
+        "现有门禁保存按遭遇及事实实际状态"
+      ],
+      "camera": "沿真实阶梯跟随，短层遮蔽过渡，不瞬移到层顶。",
+      "sound_cues_existing_or_missing": "原提示音、门机械声、真实阶梯脚步。",
+      "required_assets_or_actions": "既有门禁、楼梯和主角走路；缺刷卡手势可先真实触摸。",
+      "handoff_restore": "胜利/必要事实才可继续；原路回程仍双向。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A07",
+      "location": "1F接待台",
+      "dialogue_ids": [
+        "M020"
+      ],
+      "staging": "唯一MEDITECH接待员在实际柜台后，HAO站前方。",
+      "timed_in_engine_actions": [
+        "接待员坐姿打字或站立接待，看到玩家转向",
+        "真正有椅子才用坐姿，起身帧缺可保持站姿",
+        "提到Y-17时短停、低头看终端、回头看门禁",
+        "HAO不攻击接待员，她只通知既有F01"
+      ],
+      "camera": "中景二人对白，暖白真实光，提及编号时一次缓推，柜台自然遮挡。",
+      "sound_cues_existing_or_missing": "现有键盘、通风、低调通知声。",
+      "required_assets_or_actions": "reception-type/talk/badge/phone，HAO站姿和手势；如缺接待员起身帧用站立版本。",
+      "handoff_restore": "不把NPC变成敌人，不允许对话代替F01。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A08",
+      "location": "1F F01接待区",
+      "dialogue_ids": [
+        "M021"
+      ],
+      "staging": "白甲盾从实际安保门一侧步行进入，接待员始终留在柜台后安全位。",
+      "timed_in_engine_actions": [
+        "白甲盾停稳，HAO回头",
+        "接待员后退或把手停在桌沿",
+        "对话确认后进入现有战斗入口",
+        "取消可原路离开，守卫留岗"
+      ],
+      "camera": "原场景推近至1V1，局部灯光与站位清晰，交锋UI由牌局接管。",
+      "sound_cues_existing_or_missing": "盾具轻撞、脚步、布料声，用现有素材。",
+      "required_assets_or_actions": "原scavshield资源，reception-alarm。",
+      "handoff_restore": "战斗结果恢复真实位置，接待员和门禁状态保留。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A09",
+      "location": "1F接待台战后",
+      "dialogue_ids": [
+        "M022"
+      ],
+      "staging": "F01已清，接待员在真实安全站位。",
+      "timed_in_engine_actions": [
+        "角色由慌张转为戒备，靠桌后",
+        "HAO实际走过去",
+        "她指向员工办公室，用reception-point，而非变成敌人"
+      ],
+      "camera": "侧面同框，暖白灯自然照脸；动作优先于字幕。",
+      "sound_cues_existing_or_missing": "原稳定室内环境、短促呼吸（若有现成）。",
+      "required_assets_or_actions": "reception-alarm/point/talk。",
+      "handoff_restore": "只登记办公区位置，不替玩家清后续战。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A10",
+      "location": "1F F02、3F E01车轮战",
+      "dialogue_ids": [
+        "M024",
+        "M061"
+      ],
+      "staging": "两名敌人在真实场所边缘，依序由现有gauntlet交锋位驱动。",
+      "timed_in_engine_actions": [
+        "两人先对话，第二名等在画外可走位置",
+        "首名真正失去战斗资格后，第二名实际走入交锋位置",
+        "不叠加虚假敌人、不同时攻击",
+        "HAO真实生命体力耐久继承，无自动回满"
+      ],
+      "camera": "探索相机→原战斗相机，后一人进场只做合理横移。",
+      "sound_cues_existing_or_missing": "脚步和原近战音效。",
+      "required_assets_or_actions": "已有清道夫/白甲盾，H1完整战斗帧仍需补齐。",
+      "handoff_restore": "整场真胜才奖励一次，败退按整场重置。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A11",
+      "location": "2F消毒前室",
+      "dialogue_ids": [
+        "M030"
+      ],
+      "staging": "从1F西平台实际登上2F西平台。",
+      "timed_in_engine_actions": [
+        "沿原台阶到真实落脚点，冷白前室灯源逐渐取代下层暖光",
+        "HAO短暂看门牌",
+        "恢复自由输入"
+      ],
+      "camera": "沿原楼层过渡相机平移，不闪屏换场。",
+      "sound_cues_existing_or_missing": "原通风和房间环境。",
+      "required_assets_or_actions": "原楼梯、HAO行走。",
+      "handoff_restore": "可原路回城。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A12",
+      "location": "2F M03/M04样本柜",
+      "dialogue_ids": [
+        "M032",
+        "M033",
+        "S1_02"
+      ],
+      "staging": "HAO在实际冷柜前的候选站位，不进入柜内；原M01已通过。",
+      "timed_in_engine_actions": [
+        "走近停稳、低头或稍弯腰检查标签",
+        "实际样本通过现有冷柜玻璃可辨认，编号用原调查UI短句显示",
+        "如需要指证，用真实手势指向一个编号，不播独立图片或放大别的组织素材"
+      ],
+      "camera": "保留侧视，向柜体适度推近15–20%，主角至少在画面边缘可见。",
+      "sound_cues_existing_or_missing": "已有冷气风机、电子提示，避免尖叫和突然闪白。",
+      "required_assets_or_actions": "M04/M03真实GLB、HAO检查手势，必要时补触碰柜沿姿态。",
+      "handoff_restore": "调查只写证据，不自动清后续R-09战。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A13",
+      "location": "2F义肢生产线",
+      "dialogue_ids": [
+        "M040"
+      ],
+      "staging": "R-09在现有生产台附近以其真实工装模型出现，不使用普通清道夫替身。",
+      "timed_in_engine_actions": [
+        "R-09本来站台边工作，见主角后慢慢站直",
+        "说到欠债时低头看自己机械手、手掌缓慢收拢",
+        "HAO向前半步但不伸手安慰",
+        "确认进M02才交给战斗"
+      ],
+      "camera": "从实际台边中景推至两人全身同框，背后成品架可见。",
+      "sound_cues_existing_or_missing": "已有工作台、机器低鸣、衣物。",
+      "required_assets_or_actions": "R-09待机/走路已给；工台动作、抬臂看掌及完整战斗帧待补。",
+      "handoff_restore": "不能交谈越过M02。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A14",
+      "location": "2F R-09战后",
+      "dialogue_ids": [
+        "M041",
+        "S4_00"
+      ],
+      "staging": "真胜后R-09非致命压制、伏在生产台旁。逻辑已击败；绝不能使用死尸帧开口说话。",
+      "timed_in_engine_actions": [
+        "结算停止攻击，R-09扶台边、机械手垂下，切实际非致命残败姿态",
+        "HAO走近不扶他，指向管理终端",
+        "对话结束后R-09退出主动战斗区"
+      ],
+      "camera": "同一场景两人近景，手部可见，禁切独立视频。",
+      "sound_cues_existing_or_missing": "原机械轻响、喘息、布料（仅已有）。",
+      "required_assets_or_actions": "R-09非致命受伤姿态、扶台、垂手与短对话帧待补。",
+      "handoff_restore": "若只剩死亡动画，先补真实败后状态再接对白；胜利一次结算。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A15",
+      "location": "2F M08/M09/M10",
+      "dialogue_ids": [
+        "M042",
+        "M043"
+      ],
+      "staging": "现有义肢装配、检测台和成品架，M02真胜。",
+      "timed_in_engine_actions": [
+        "HAO触摸台面实际调查点或检测屏",
+        "视线先看已有机械前臂，再看成品架",
+        "终端显示同一批次链条，重复只浏览"
+      ],
+      "camera": "侧视沿生产区短横移，画面同时含主角与主要物件，停止在屏幕，不插零件图。",
+      "sound_cues_existing_or_missing": "已有机器环境与金属轻响。",
+      "required_assets_or_actions": "原M08–10模型、检查手势。",
+      "handoff_restore": "事实仅一次写入。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A16",
+      "location": "3F东楼梯与档案区",
+      "dialogue_ids": [
+        "M060"
+      ],
+      "staging": "2F东侧真实上3F同X平台，保持档案室、主管办公室实际光照。",
+      "timed_in_engine_actions": [
+        "走上原楼梯，脚步从实验地面变成行政区",
+        "站稳看向档案室",
+        "恢复探索，不强行进Boss"
+      ],
+      "camera": "实际楼梯跟随；真实办公区远景只作为背景。",
+      "sound_cues_existing_or_missing": "脚步材质变化、低频环境。",
+      "required_assets_or_actions": "原楼梯、HAO行走。",
+      "handoff_restore": "可原路回城。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A17",
+      "location": "3F E11档案柜/E12终端",
+      "dialogue_ids": [
+        "M062",
+        "M063",
+        "M064",
+        "S3_01"
+      ],
+      "staging": "E01真胜后调查实际档案柜与终端。",
+      "timed_in_engine_actions": [
+        "HAO走到站位，已有柜门可开则拉开，没有门动画用终端不假开",
+        "实际终端显示数据，正文使用调查UI",
+        "映月录音在游戏内用原语音字幕形式呈现，有经过授权的匹配既有声音才播放，缺则纯字幕不冒充原声",
+        "HAO低头、握紧拳、停顿，最后保存副本"
+      ],
+      "camera": "从人物和屏幕同框缓推，不插映月回忆视频或概念图。",
+      "sound_cues_existing_or_missing": "已有终端声与安静房间；没有录音音频时留环境声。",
+      "required_assets_or_actions": "现有主角检查/电脑、手势；真实档案柜。",
+      "handoff_restore": "选项改变动机标志，全部仍需打Boss。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A18",
+      "location": "3F X10–25 高管办公室",
+      "dialogue_ids": [
+        "M070",
+        "M071A",
+        "M071B",
+        "M071C",
+        "M072",
+        "M072R"
+      ],
+      "staging": "沿用实际桌、皮椅、雕塑与全景窗。负责人是用户已有常服BOSS造型，初始在办公桌/窗边安全位；HAO从档案室右侧走入。",
+      "timed_in_engine_actions": [
+        "负责人看过来，实际放下文件（如果没有手持纸则合掌）",
+        "HAO拒绝坐下，站在桌外侧，谈判中两人合理移动半步",
+        "说到赔偿、姓名、资产时负责人可指桌面或窗外，不反复走来走去",
+        "最终负责人走向对峙位、转面对HAO，停在常服状态等待选择",
+        "战前离开仍能回城，不播变身不锁门"
+      ],
+      "camera": "真实办公室中景，窗外使用已有远景层；暖灯来自桌/顶灯，HAO用冷窗光描边，每段最多一次自然推近，保持实际人物全身。",
+      "sound_cues_existing_or_missing": "原房间安静环境、桌面轻声、风声和衣物响（有则用）。",
+      "required_assets_or_actions": "现有BOSS常服/待机；放文件、转身、缓步、窗边停顿与常服对话手势待按原形象补，不能提前显示六臂战斗帧。",
+      "handoff_restore": "玩家确认开战才触发A19；取消回城准备。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A19",
+      "location": "3F X17.5 BOSS地毯核心区",
+      "dialogue_ids": [
+        "M073"
+      ],
+      "staging": "沿用用户已有六臂BOSS变身和真实战斗入口。旧代码INTRO_DUR=3.4、btp-boss-transform-0..15，按最新实际帧核对。HAO在对手前真实可走站位，负责人从常服迎面转正。",
+      "timed_in_engine_actions": [
+        "确认开战后才锁输入，现有group_battle.start boss分支初始化，本次HP和体力真实继承",
+        "0.0–0.65秒 常服负责人原地转向HAO，衣服与地面影子仍一致，禁抽牌攻击",
+        "0.65–1.65秒 使用已有transform连续帧随intro_t推进，常服转身、身体轮廓膨胀、原变身帧中的外衣崩裂及六臂逐步显现（露出原设定装甲／内装，非裸露），VFX只强化已有变化，不换身体比例或突然跳位",
+        "1.65–2.85秒 已有变身中后段完成六臂展开、抓刀，轮廓光和地面影响应，声音跟随实际动作，不插画片",
+        "2.85–3.4秒 六臂架势停稳，HAO自然握刀后退小半步到原站位，保留原BOSS画布和足底锚点",
+        "结束后仅一次进入当前生死牌局第一决策窗。跳过只能快进现有intro至稳定末帧，不直接判胜，不多次start、不再次触发变身"
+      ],
+      "camera": "同一个真实办公室，变身中清晰中景，两人与地毯/窗景同框，前0.3秒可从稍远推近，禁切抽象画面。用原战斗灯光与镜头。",
+      "sound_cues_existing_or_missing": "原BOSS变身音效、衣物/金属响、脚步与现有动态战斗音乐。缺音效列资产需求，不现编曲。",
+      "required_assets_or_actions": "既有变身16帧与boss帧/锚点、原intro逻辑；HAO警觉/后退动作已有优先。逐帧验证脚底和刀影。",
+      "handoff_restore": "3.4秒结束真正开战；变身期间禁止攻击。Boss no_escape 保持，失败后真实重挑战可再播变身，不产生重复长期奖励。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A20",
+      "location": "B1安全位败退",
+      "dialogue_ids": [
+        "M074",
+        "M090"
+      ],
+      "staging": "现有战败恢复点B1侧门，不是开篇或直接复活在安全屋。",
+      "timed_in_engine_actions": [
+        "战斗结束停止敌人→真实结算→摄像机短暗过渡到B1允许的侧门位",
+        "HAO倚墙、站起或缓步，使用已有伤后姿态",
+        "短对白后恢复控制可自己离开"
+      ],
+      "camera": "引擎调光遮蔽不是视频。最终回原摄像机。",
+      "sound_cues_existing_or_missing": "原喘息和B1环境，战斗音效停止。",
+      "required_assets_or_actions": "现有主角受击/倒地/起身或伤后移动。",
+      "handoff_restore": "最终安全位置和真实结算存档，不回滚关键关卡，不断臂。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A21",
+      "location": "3F Boss终局",
+      "dialogue_ids": [
+        "M075"
+      ],
+      "staging": "仅正式E02真实胜利时，最后确认交锋动作结束，HAO与Boss在X10–25场景。终局表现是最后一次相互交锋余波，禁止已经判死亡的敌人追加实际伤害。",
+      "timed_in_engine_actions": [
+        "0–1秒 在最后真实胜利判定的接触时刻接管镜头，不重播另一场战斗：HAO最后一击与Boss当前已展开机械臂最后一次交锋实际在同场景内发生，两人同时承受余势",
+        "需要同步终结关键姿态，作短暂强光和物件遮挡，暗示HAO左前臂遭受不可逆损伤，不展示创口",
+        "1–2.5秒 战斗逻辑已结束，Boss六臂失力、倒地与HAO收势衔接，不再扣血或让Boss复活攻击",
+        "2.5–4秒 HAO试图以左手撑真实桌沿/地面，动作失败，镜头利用前景或身体遮挡严重伤处，切换到左前臂缺失/包扎过渡外观",
+        "4–6秒 主角后撤、低头、短停，Boss无活动，进入M075对话",
+        "确认最后对白或跳过，原子保存一次arm_missing_wrapped与结尾完成状态"
+      ],
+      "camera": "真实办公室近景再缓侧移，让物件和人体遮挡伤处，不插B-roll或突然换高精度人形。冷窗与暖顶灯持续。",
+      "sound_cues_existing_or_missing": "已有刀碰、跌倒和急促呼吸，克制，不展示现实创口处理细节。",
+      "required_assets_or_actions": "Boss专属终局倒地/六臂失力；HAO与Boss最后交锋同步演出：同场景同机位8个以上动作关键姿态（仅真实演出，不重复伤害），HAO末次收势、左臂失支撑、伤后低头及两方向独立缺失左前臂模型；不能镜像到右边。",
+      "handoff_restore": "只剧情切换身体状态，不额外随机HP惩罚，不发第二次XP；缺真实模型和动作不得宣告D1完成。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A22",
+      "location": "3F消防通道→B1",
+      "dialogue_ids": [
+        "M076"
+      ],
+      "staging": "原消防捷径门、内侧开关与对齐落脚点。",
+      "timed_in_engine_actions": [
+        "HAO真实走到3F内侧门，以右手或身体已有动作按原开关",
+        "指示灯由锁闭换为已解锁，门真实开",
+        "沿真实消防梯到B1，不切外部视频",
+        "临时缺臂时期回诊所不新增强制战斗，已清重要遭遇不刷新"
+      ],
+      "camera": "真实3F→B1层可见平台过渡，同一个缺臂模型。",
+      "sound_cues_existing_or_missing": "开锁提示、楼梯脚步、房间环境切换。",
+      "required_assets_or_actions": "消防门动画已有；真实主角缺左前臂走路/下楼姿态待补，旧两臂帧不可用。",
+      "handoff_restore": "捷径永久双向保存，不改旧灰盒。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A23",
+      "location": "街道→诊所",
+      "dialogue_ids": [
+        "M077"
+      ],
+      "staging": "从B1侧门真实走出，保留夜市机位和昼夜天气。",
+      "timed_in_engine_actions": [
+        "HAO用实际右手或手机UI接听，若旧帧需要双手就补右手接听站姿",
+        "任务标记指向原诊所，由玩家自己走",
+        "禁自动再开战"
+      ],
+      "camera": "原街道机位，真实车流与中意环境声。",
+      "sound_cues_existing_or_missing": "原电话提示、闹市声；对白无新语音生成要求。",
+      "required_assets_or_actions": "伤后路行、手机方向、缺臂站姿待补。",
+      "handoff_restore": "确保存档的缺臂状态和诊所必可达。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A24",
+      "location": "诊所／治疗床与义肢台",
+      "dialogue_ids": [
+        "M078",
+        "M078A",
+        "M078B",
+        "M079"
+      ],
+      "staging": "原诊所治疗床、义肢台、沈医生真实角色。付€120或欠€120均能完成。",
+      "timed_in_engine_actions": [
+        "HAO沿通道走至真实床前，沈医生站在工作面，先对话选一次款项",
+        "治疗过程用实际床上坐/躺、医生已有观察/检查工作动作，留在真实灯光与遮挡中，不展示现实操作步骤",
+        "时间经过时引擎场景短暗再亮，角色起身才更新同款HAO的机械左前臂",
+        "医生站旁让HAO真实抬左手、手指缓慢展开再握住，HAO低头停顿，镜头不切产品图",
+        "末句或跳过统一完成原子事务，一次扣费或记债、设置prosthetic_basic并清missing状态"
+      ],
+      "camera": "实际诊所中景可轻推，两人、床和道具保持真实位置；不做外部手术视频、不弹出立绘。",
+      "sound_cues_existing_or_missing": "原诊室设备、布料、冰箱声，机械手动作音缺则列需求。",
+      "required_assets_or_actions": "沈医生128帧；HAO缺左前臂坐/躺过渡、装配后起身、机械左手抬起握拳、正式新外观全动作需补。",
+      "handoff_restore": "读档真实义肢外观、现金或债务仅结算一次。禁止选择没钱就锁死主线。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A25",
+      "location": "维修铺",
+      "dialogue_ids": [
+        "M080"
+      ],
+      "staging": "老周与主角在原柜台或工作台实际位置，左机械手朝向老周。",
+      "timed_in_engine_actions": [
+        "HAO真实伸手到老周检查范围",
+        "老周低头用单眼放大镜查看编号",
+        "HAO收手，记录线索，不额外收费"
+      ],
+      "camera": "原室内推近至二人，手仍在人像精灵中，不弹出立绘。",
+      "sound_cues_existing_or_missing": "原工具与工房低声。",
+      "required_assets_or_actions": "老周inspect/talk，HAO义肢伸手帧待补。",
+      "handoff_restore": "恢复交易与走动。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "A26",
+      "location": "安全屋／阳台",
+      "dialogue_ids": [
+        "M081"
+      ],
+      "staging": "真实安全屋、侧阳台和损坏窗户状态保留。",
+      "timed_in_engine_actions": [
+        "HAO进门、走过已有家具，停在映月曾站的位置",
+        "走到阳台用新的左手捏住烟盒，若义肢吸烟动作齐全则自然抽烟，缺时只握盒望向远处",
+        "远处列车和闹市是真实时钟与现有背景",
+        "末句后简洁章节标题，恢复自由行走与存档"
+      ],
+      "camera": "保留开篇相同场景构图回环，镜头缓慢拉远，不切CG或高精度外观。",
+      "sound_cues_existing_or_missing": "原中意街头声、远列车、冰箱。无新音乐。",
+      "required_assets_or_actions": "完整HAO左义肢走路、待机、吸烟/拿烟盒、靠栏站姿。",
+      "handoff_restore": "chapter1_complete保存一次，不重置支线或开启随机大战。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "Q01",
+      "location": "BAR支线",
+      "dialogue_ids": [
+        "S1_00",
+        "S1_03",
+        "S2_B2",
+        "S4_B2",
+        "S5_C2"
+      ],
+      "staging": "May真实柜台位、HAO真实靠近点。",
+      "timed_in_engine_actions": [
+        "拿小单/递纸袋用实际talk/trade和主角手势",
+        "选择现金交易才播成交递物",
+        "拒绝不扣费，不重复领钱"
+      ],
+      "camera": "原馆内机位小推。",
+      "sound_cues_existing_or_missing": "原杯具、纸张。",
+      "required_assets_or_actions": "May talk/trade，HAO递纸。",
+      "handoff_restore": "每条支线独立reward_key。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "Q02",
+      "location": "B1工资袋支线",
+      "dialogue_ids": [
+        "S2_00"
+      ],
+      "staging": "已过B01；纸袋放真实装卸桌或货物边，不挡走道。",
+      "timed_in_engine_actions": [
+        "HAO走过去真实低头",
+        "拿走、带出、复制选项各自体现一次触碰或收手"
+      ],
+      "camera": "原车库轻推到道具与主角同框。",
+      "sound_cues_existing_or_missing": "原纸袋声。",
+      "required_assets_or_actions": "小纸袋模型或现有纸叠，HAO调查。",
+      "handoff_restore": "只在相应选择发一次€36。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "Q03",
+      "location": "1F接待员支线",
+      "dialogue_ids": [
+        "S3_00",
+        "S3_02"
+      ],
+      "staging": "同一真实接待员，站台后。",
+      "timed_in_engine_actions": [
+        "接待员看看门禁再压低头说话",
+        "HAO不进入工作区",
+        "选择封口费时才真实成交递物",
+        "其他选择仅交谈"
+      ],
+      "camera": "暖光与人物侧面清楚。",
+      "sound_cues_existing_or_missing": "原终端与电话声。",
+      "required_assets_or_actions": "reception-talk/badge/trade可用等价手势。",
+      "handoff_restore": "不改强制战斗门禁。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "Q04",
+      "location": "诊所或维修铺支线",
+      "dialogue_ids": [
+        "S4_01",
+        "S6_B2"
+      ],
+      "staging": "沈医生/老周原工作位置，玩家靠近，不摆新家具。",
+      "timed_in_engine_actions": [
+        "取出资料，NPC看真实纸或终端",
+        "交谈",
+        "不强行播交易"
+      ],
+      "camera": "原机位短推。",
+      "sound_cues_existing_or_missing": "原诊疗及修理环境。",
+      "required_assets_or_actions": "医生examine/talk，老周inspect/talk。",
+      "handoff_restore": "独立支线记录，不改已结束支线原奖励。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "Q05",
+      "location": "杂货店支线",
+      "dialogue_ids": [
+        "S5_00",
+        "S5_01"
+      ],
+      "staging": "林姨真实收银位、玩家实际靠近。",
+      "timed_in_engine_actions": [
+        "林姨短暂查看现有账本",
+        "选择后收回账本"
+      ],
+      "camera": "原店内机位。",
+      "sound_cues_existing_or_missing": "原店内环境、纸张。",
+      "required_assets_or_actions": "林姨write/talk/stock，主角查看。",
+      "handoff_restore": "原赊账与库存保留、新支线一次结算。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    },
+    {
+      "id": "Q06",
+      "location": "安全屋电话支线",
+      "dialogue_ids": [
+        "S6_00"
+      ],
+      "staging": "真实公寓窗边或入户手机互动点。",
+      "timed_in_engine_actions": [
+        "HAO走到窗前停下",
+        "现有手机信息UI显示邻居留言",
+        "选择后真实打电话或结束",
+        "不生成新邻居3D或额外住宅"
+      ],
+      "camera": "原画面轻推，损坏窗景在画面里。",
+      "sound_cues_existing_or_missing": "已有提示音与街声。",
+      "required_assets_or_actions": "HAO phone/查看手机已有。",
+      "handoff_restore": "不解锁任何办公楼入口。",
+      "render": "Realtime existing game scene; no imported video, B-roll, concept art or static cutaway."
+    }
+  ]
+}

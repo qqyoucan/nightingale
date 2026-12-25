@@ -1,0 +1,32 @@
+[
+  {
+    "file": "assets/audio/music/street_lights_at_night.ogg",
+    "duration_sec": 257.136,
+    "channels": 2,
+    "loop": false,
+    "bus": "Music",
+    "source": "lights.mp3",
+    "sample_rate": 44100,
+    "file_bytes": 1988335
+  },
+  {
+    "file": "assets/audio/music/bar_noir_piano.ogg",
+    "duration_sec": 174.054,
+    "channels": 2,
+    "loop": false,
+    "bus": "DiegeticMusic",
+    "source": "noir.mp3",
+    "sample_rate": 44100,
+    "file_bytes": 1377164
+  },
+  {
+    "file": "assets/audio/music/restricted_zone_lawar.ogg",
+    "duration_sec": 139.63,
+    "channels": 2,
+    "loop": true,
+    "bus": "Music",
+    "source": "lawar.flac",
+    "sample_rate": 44100,
+    "file_bytes": 1414508
+  }
+]

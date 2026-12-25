@@ -1,0 +1,72 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R01_spare_parts_shelf.glb" id="1"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R02_workbench_tools.glb" id="2"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R03_diagnostics_table.glb" id="3"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R04_tool_drawers.glb" id="4"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R05_parts_bin_cabinet.glb" id="5"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R06_receiving_counter.glb" id="6"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R07_shop_stool.glb" id="7"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R08_returns_crate.glb" id="8"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R09_portable_fan.glb" id="9"]
+[ext_resource type="PackedScene" path="res://nightingale_interiors_v1/04_REPAIR/models/R10_parts_trolley.glb" id="10"]
+
+[node name="04_REPAIR_Furniture" type="Node3D"]
+
+[node name="R01" parent="." instance=ExtResource("1")]
+position = Vector3(0.7, 0, -3.68)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="R01_Stand" type="Marker3D" parent="."]
+position = Vector3(0.7, 0, -2.98)
+
+[node name="R02" parent="." instance=ExtResource("2")]
+position = Vector3(2.45, 0, -3.6)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="R02_Stand" type="Marker3D" parent="."]
+position = Vector3(2.45, 0, -2.67)
+
+[node name="R03" parent="." instance=ExtResource("3")]
+position = Vector3(4.25, 0, -3.6)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="R03_Stand" type="Marker3D" parent="."]
+position = Vector3(4.36, 0, -2.94)
+
+[node name="R04" parent="." instance=ExtResource("4")]
+position = Vector3(5.33, 0, -3.65)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="R05" parent="." instance=ExtResource("5")]
+position = Vector3(6.75, 0, -3.68)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="R05_Stand" type="Marker3D" parent="."]
+position = Vector3(6.75, 0, -3.02)
+
+[node name="R06" parent="." instance=ExtResource("6")]
+position = Vector3(6.65, 0, -2.15)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="R06_Stand" type="Marker3D" parent="."]
+position = Vector3(6.65, 0, -1.28)
+
+[node name="R07" parent="." instance=ExtResource("7")]
+position = Vector3(3.32, 0, -2.35)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="R08" parent="." instance=ExtResource("8")]
+position = Vector3(1.0, 0, -2.35)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="R09" parent="." instance=ExtResource("9")]
+position = Vector3(0.65, 0, -1.82)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="R10" parent="." instance=ExtResource("10")]
+position = Vector3(4.95, 0, -2.25)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="Entry" type="Marker3D" parent="."]
+position = Vector3(0.95, 0, -0.85)

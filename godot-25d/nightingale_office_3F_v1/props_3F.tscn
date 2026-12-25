@@ -1,0 +1,75 @@
+[gd_scene load_steps=12 format=3]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_archive_terminal.glb" id="1"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_arena_rug_flat.glb" id="2"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_executive_credenza.glb" id="3"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_executive_desk_suite.glb" id="4"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_executive_plaque.glb" id="5"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_fire_exit_sign.glb" id="6"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_lounge_chair_side_table.glb" id="7"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_panorama_frame.glb" id="8"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_prototype_sculpture.glb" id="9"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_record_index_rack.glb" id="10"]
+[ext_resource type="PackedScene" path="res://nightingale_office_3F_v1/models/m3_secure_identity_cabinet.glb" id="11"]
+
+[node name="Office_3F_PropsOnly" type="Node3D"]
+
+[node name="E01_m3_fire_exit_sign" parent="." instance=ExtResource("6")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,4.0,2.18,-4.65)
+metadata/visual_only = true
+
+[node name="E02_m3_executive_desk_suite" parent="." instance=ExtResource("4")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,11.77,0,-3.35)
+metadata/visual_only = false
+
+[node name="E02_evidence_candidate" type="Marker3D" parent="."]
+position = Vector3(11.77,0,-2.394)
+
+[node name="E03_m3_prototype_sculpture" parent="." instance=ExtResource("9")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,13.6,0,-4.0)
+metadata/visual_only = false
+
+[node name="E04_m3_panorama_frame" parent="." instance=ExtResource("8")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,15.17,0,-4.62)
+metadata/visual_only = true
+
+[node name="E05_m3_panorama_frame" parent="." instance=ExtResource("8")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,18.16,0,-4.62)
+metadata/visual_only = true
+
+[node name="E06_m3_panorama_frame" parent="." instance=ExtResource("8")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,21.15,0,-4.62)
+metadata/visual_only = true
+
+[node name="E07_m3_arena_rug_flat" parent="." instance=ExtResource("2")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,17.6,0,-1.8)
+metadata/visual_only = true
+
+[node name="E08_m3_lounge_chair_side_table" parent="." instance=ExtResource("7")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,21.9,0,-3.78)
+metadata/visual_only = false
+
+[node name="E09_m3_executive_credenza" parent="." instance=ExtResource("3")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,23.8,0,-3.85)
+metadata/visual_only = false
+
+[node name="E10_m3_executive_plaque" parent="." instance=ExtResource("5")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,23.8,1.86,-4.67)
+metadata/visual_only = true
+
+[node name="E11_m3_secure_identity_cabinet" parent="." instance=ExtResource("11")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,25.95,0,-4.0)
+metadata/visual_only = false
+
+[node name="E11_evidence_candidate" type="Marker3D" parent="."]
+position = Vector3(25.95,0,-3.166)
+
+[node name="E12_m3_archive_terminal" parent="." instance=ExtResource("1")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,27.75,0,-3.52)
+metadata/visual_only = false
+
+[node name="E12_evidence_candidate" type="Marker3D" parent="."]
+position = Vector3(27.75,0,-2.69)
+
+[node name="E13_m3_record_index_rack" parent="." instance=ExtResource("10")]
+transform = Transform3D(-1,0,0,0,1,0,0,0,-1,30.0,0,-4.0)
+metadata/visual_only = false
