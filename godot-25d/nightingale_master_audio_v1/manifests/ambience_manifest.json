@@ -1,0 +1,138 @@
+[
+  {
+    "file": "assets/audio/ambience/market_cn_stall_loop.ogg",
+    "duration_sec": 71.6,
+    "channels": 1,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "cn_market",
+    "sample_rate": 32000,
+    "file_bytes": 427377
+  },
+  {
+    "file": "assets/audio/ambience/market_cn_dusk_loop.ogg",
+    "duration_sec": 67.0,
+    "channels": 1,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "cn_dusk",
+    "sample_rate": 32000,
+    "file_bytes": 370448
+  },
+  {
+    "file": "assets/audio/ambience/street_mandarin_crowd_loop.ogg",
+    "duration_sec": 55.8,
+    "channels": 1,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "cn_crowd",
+    "sample_rate": 32000,
+    "file_bytes": 300738
+  },
+  {
+    "file": "assets/audio/ambience/market_it_roma_loop.ogg",
+    "duration_sec": 95.0,
+    "channels": 1,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "it_rome_market",
+    "sample_rate": 32000,
+    "file_bytes": 571766
+  },
+  {
+    "file": "assets/audio/ambience/street_it_piazza_loop.ogg",
+    "duration_sec": 32.7,
+    "channels": 1,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "it_square",
+    "sample_rate": 32000,
+    "file_bytes": 163753
+  },
+  {
+    "file": "assets/audio/ambience/bar_it_ordering_loop.ogg",
+    "duration_sec": 71.3,
+    "channels": 1,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "it_bar",
+    "sample_rate": 32000,
+    "file_bytes": 481000
+  },
+  {
+    "file": "assets/audio/ambience/apartment_roomtone_loop.ogg",
+    "duration_sec": 14.6,
+    "channels": 2,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "room",
+    "sample_rate": 32000,
+    "file_bytes": 83861
+  },
+  {
+    "file": "assets/audio/ambience/apartment_fridge_loop.ogg",
+    "duration_sec": 49.6,
+    "channels": 1,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "fridge",
+    "sample_rate": 32000,
+    "file_bytes": 142774
+  },
+  {
+    "file": "assets/audio/ambience/vehicle_pass_left_to_right.ogg",
+    "duration_sec": 9.6,
+    "channels": 2,
+    "loop": false,
+    "bus": "Ambience",
+    "source": "traffic",
+    "sample_rate": 32000,
+    "file_bytes": 100043
+  },
+  {
+    "file": "assets/audio/ambience/vehicle_pass_right_to_left.ogg",
+    "duration_sec": 7.6,
+    "channels": 2,
+    "loop": false,
+    "bus": "Ambience",
+    "source": "traffic",
+    "sample_rate": 32000,
+    "file_bytes": 81021
+  },
+  {
+    "file": "assets/audio/ambience/city_traffic_bed_loop.ogg",
+    "duration_sec": 26.0,
+    "channels": 2,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "urban_bed_old",
+    "sample_rate": 32000,
+    "file_bytes": 182853
+  },
+  {
+    "file": "assets/audio/ambience/stall_wok_loop.ogg",
+    "duration_sec": 15.5,
+    "channels": 1,
+    "loop": true,
+    "bus": "Ambience",
+    "source": "wok_old",
+    "sample_rate": 32000,
+    "file_bytes": 132913
+  },
+  {
+    "file": "assets/audio/ambience/balcony_distant_bilingual_loop.ogg",
+    "duration_sec": 57.5,
+    "channels": 2,
+    "loop": true,
+    "bus": "Ambience",
+    "source": [
+      "city_traffic_bed_loop",
+      "street_mandarin_crowd_loop",
+      "street_it_piazza_loop",
+      "market_cn_stall_loop",
+      "market_it_roma_loop"
+    ],
+    "sample_rate": 32000,
+    "file_bytes": 311360
+  }
+]

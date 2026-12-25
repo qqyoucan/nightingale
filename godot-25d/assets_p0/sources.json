@@ -1,0 +1,653 @@
+[
+  [
+    "vehicles/delivery.glb",
+    "Delivery",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models/delivery/delivery.glb",
+    252620
+  ],
+  [
+    "vehicles/sedan.glb",
+    "Sedan",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models/sedan/sedan.glb",
+    184548
+  ],
+  [
+    "vehicles/suv.glb",
+    "Suv",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models/suv/suv.glb",
+    219892
+  ],
+  [
+    "furniture/bathroom_mirror.glb",
+    "Bathroom Mirror",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/bathroom_mirror/bathroom_mirror.glb",
+    6792
+  ],
+  [
+    "vehicles/wheel_truck.glb",
+    "Wheel Truck",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models/wheel_truck/wheel_truck.glb",
+    46676
+  ],
+  [
+    "furniture/books.glb",
+    "Books",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/books/books.glb",
+    6864
+  ],
+  [
+    "furniture/bookcase_closed_doors.glb",
+    "Bookcase Closed Doors",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/bookcase_closed_doors/bookcase_closed_doors.glb",
+    22644
+  ],
+  [
+    "furniture/bed_single.glb",
+    "Bed Single",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/bed_single/bed_single.glb",
+    18636
+  ],
+  [
+    "furniture/bookcase_open.glb",
+    "Bookcase Open",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/bookcase_open/bookcase_open.glb",
+    18020
+  ],
+  [
+    "furniture/bathroom_sink.glb",
+    "Bathroom Sink",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/bathroom_sink/bathroom_sink.glb",
+    22536
+  ],
+  [
+    "vehicles/van.glb",
+    "Van",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models/van/van.glb",
+    187996
+  ],
+  [
+    "vehicles/wheel_default.glb",
+    "Wheel Default",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models/wheel_default/wheel_default.glb",
+    39196
+  ],
+  [
+    "furniture/cabinet_bed_drawer.glb",
+    "Cabinet Bed Drawer",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/cabinet_bed_drawer/cabinet_bed_drawer.glb",
+    16088
+  ],
+  [
+    "furniture/cardboard_box_closed.glb",
+    "Cardboard Box Closed",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/cardboard_box_closed/cardboard_box_closed.glb",
+    5400
+  ],
+  [
+    "furniture/computer_keyboard.glb",
+    "Computer Keyboard",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/computer_keyboard/computer_keyboard.glb",
+    3476
+  ],
+  [
+    "furniture/chair.glb",
+    "Chair",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/chair/chair.glb",
+    10756
+  ],
+  [
+    "furniture/coat_rack_standing.glb",
+    "Coat Rack Standing",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/coat_rack_standing/coat_rack_standing.glb",
+    13288
+  ],
+  [
+    "furniture/chair_desk.glb",
+    "Chair Desk",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/chair_desk/chair_desk.glb",
+    39016
+  ],
+  [
+    "furniture/kitchen_cabinet.glb",
+    "Kitchen Cabinet",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/kitchen_cabinet/kitchen_cabinet.glb",
+    10444
+  ],
+  [
+    "furniture/computer_screen.glb",
+    "Computer Screen",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/computer_screen/computer_screen.glb",
+    6404
+  ],
+  [
+    "furniture/desk.glb",
+    "Desk",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/desk/desk.glb",
+    15048
+  ],
+  [
+    "furniture/doorway_front.glb",
+    "Doorway Front",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/doorway_front/doorway_front.glb",
+    13016
+  ],
+  [
+    "furniture/kitchen_cabinet_drawer.glb",
+    "Kitchen Cabinet Drawer",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/kitchen_cabinet_drawer/kitchen_cabinet_drawer.glb",
+    15384
+  ],
+  [
+    "furniture/lamp_round_table.glb",
+    "Lamp Round Table",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/lamp_round_table/lamp_round_table.glb",
+    6604
+  ],
+  [
+    "furniture/kitchen_cabinet_upper.glb",
+    "Kitchen Cabinet Upper",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/kitchen_cabinet_upper/kitchen_cabinet_upper.glb",
+    8168
+  ],
+  [
+    "furniture/lamp_round_floor.glb",
+    "Lamp Round Floor",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/lamp_round_floor/lamp_round_floor.glb",
+    6600
+  ],
+  [
+    "furniture/kitchen_microwave.glb",
+    "Kitchen Microwave",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/kitchen_microwave/kitchen_microwave.glb",
+    11248
+  ],
+  [
+    "furniture/pillow.glb",
+    "Pillow",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/pillow/pillow.glb",
+    5044
+  ],
+  [
+    "furniture/kitchen_stove.glb",
+    "Kitchen Stove",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/kitchen_stove/kitchen_stove.glb",
+    54324
+  ],
+  [
+    "furniture/kitchen_sink.glb",
+    "Kitchen Sink",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/kitchen_sink/kitchen_sink.glb",
+    23480
+  ],
+  [
+    "furniture/kitchen_fridge.glb",
+    "Kitchen Fridge",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/kitchen_fridge/kitchen_fridge.glb",
+    20116
+  ],
+  [
+    "furniture/potted_plant.glb",
+    "Potted Plant",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/potted_plant/potted_plant.glb",
+    7576
+  ],
+  [
+    "furniture/lounge_sofa.glb",
+    "Lounge Sofa",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/lounge_sofa/lounge_sofa.glb",
+    9644
+  ],
+  [
+    "furniture/shower.glb",
+    "Shower",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/shower/shower.glb",
+    52020
+  ],
+  [
+    "furniture/trashcan.glb",
+    "Trashcan",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/trashcan/trashcan.glb",
+    6452
+  ],
+  [
+    "furniture/television_modern.glb",
+    "Television Modern",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/television_modern/television_modern.glb",
+    6368
+  ],
+  [
+    "furniture/radio.glb",
+    "Radio",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/radio/radio.glb",
+    25020
+  ],
+  [
+    "furniture/television_vintage.glb",
+    "Television Vintage",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/television_vintage/television_vintage.glb",
+    19392
+  ],
+  [
+    "furniture/table.glb",
+    "Table",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/table/table.glb",
+    8196
+  ],
+  [
+    "furniture/stool_bar.glb",
+    "Stool Bar",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/stool_bar/stool_bar.glb",
+    11816
+  ],
+  [
+    "furniture/side_table.glb",
+    "Side Table",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/side_table/side_table.glb",
+    8800
+  ],
+  [
+    "furniture/rug_rectangle.glb",
+    "Rug Rectangle",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/rug_rectangle/rug_rectangle.glb",
+    3188
+  ],
+  [
+    "furniture/toilet.glb",
+    "Toilet",
+    "Kenney CC0",
+    "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/9cfd381e85fd7903ac1bbe6d7cc5aeb16a085ddb/packs/kenney-furniture-kit/models/toilet/toilet.glb",
+    18112
+  ],
+  [
+    "materials/interior_worn_plaster/albedo.png",
+    "interior_worn_plaster albedo",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/worn_plaster_wall",
+    432051
+  ],
+  [
+    "materials/interior_worn_plaster/normal_gl.png",
+    "interior_worn_plaster normal_gl",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/worn_plaster_wall",
+    353847
+  ],
+  [
+    "materials/interior_worn_plaster/roughness.png",
+    "interior_worn_plaster roughness",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/worn_plaster_wall",
+    68176
+  ],
+  [
+    "materials/interior_wood_floor/albedo.png",
+    "interior_wood_floor albedo",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/old_wood_floor",
+    405249
+  ],
+  [
+    "materials/interior_wood_floor/normal_gl.png",
+    "interior_wood_floor normal_gl",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/old_wood_floor",
+    327822
+  ],
+  [
+    "materials/interior_wood_floor/roughness.png",
+    "interior_wood_floor roughness",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/old_wood_floor",
+    114687
+  ],
+  [
+    "materials/bathroom_blue_tile/albedo.png",
+    "bathroom_blue_tile albedo",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/blue_floor_tiles_01",
+    500161
+  ],
+  [
+    "materials/bathroom_blue_tile/normal_gl.png",
+    "bathroom_blue_tile normal_gl",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/blue_floor_tiles_01",
+    465486
+  ],
+  [
+    "materials/bathroom_blue_tile/roughness.png",
+    "bathroom_blue_tile roughness",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/blue_floor_tiles_01",
+    120551
+  ],
+  [
+    "materials/upholstery/albedo.png",
+    "upholstery albedo",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/denim_fabric_04",
+    459760
+  ],
+  [
+    "materials/upholstery/normal_gl.png",
+    "upholstery normal_gl",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/denim_fabric_04",
+    408683
+  ],
+  [
+    "materials/upholstery/roughness.png",
+    "upholstery roughness",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/denim_fabric_04",
+    174375
+  ],
+  [
+    "materials/street_asphalt/albedo.png",
+    "street_asphalt albedo",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/asphalt_02",
+    589737
+  ],
+  [
+    "materials/street_asphalt/normal_gl.png",
+    "street_asphalt normal_gl",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/asphalt_02",
+    543706
+  ],
+  [
+    "materials/street_asphalt/roughness.png",
+    "street_asphalt roughness",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/asphalt_02",
+    187563
+  ],
+  [
+    "materials/facade_red_brick/albedo.png",
+    "facade_red_brick albedo",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/brick_wall_07",
+    530138
+  ],
+  [
+    "materials/facade_red_brick/normal_gl.png",
+    "facade_red_brick normal_gl",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/brick_wall_07",
+    474796
+  ],
+  [
+    "materials/facade_red_brick/roughness.png",
+    "facade_red_brick roughness",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/brick_wall_07",
+    122769
+  ],
+  [
+    "materials/facade_blue_plaster/albedo.png",
+    "facade_blue_plaster albedo",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/blue_plaster_weathered",
+    406582
+  ],
+  [
+    "materials/facade_blue_plaster/normal_gl.png",
+    "facade_blue_plaster normal_gl",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/blue_plaster_weathered",
+    342272
+  ],
+  [
+    "materials/facade_blue_plaster/roughness.png",
+    "facade_blue_plaster roughness",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/blue_plaster_weathered",
+    79568
+  ],
+  [
+    "materials/facade_concrete/albedo.png",
+    "facade_concrete albedo",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/concrete_wall_001",
+    189029
+  ],
+  [
+    "materials/facade_concrete/normal_gl.png",
+    "facade_concrete normal_gl",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/concrete_wall_001",
+    366794
+  ],
+  [
+    "materials/facade_concrete/roughness.png",
+    "facade_concrete roughness",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/concrete_wall_001",
+    128984
+  ],
+  [
+    "materials/facade_grey_plaster/albedo.png",
+    "facade_grey_plaster albedo",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/grey_plaster_02",
+    551150
+  ],
+  [
+    "materials/facade_grey_plaster/normal_gl.png",
+    "facade_grey_plaster normal_gl",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/grey_plaster_02",
+    426062
+  ],
+  [
+    "materials/facade_grey_plaster/roughness.png",
+    "facade_grey_plaster roughness",
+    "Poly Haven CC0",
+    "https://polyhaven.com/a/grey_plaster_02",
+    203062
+  ],
+  [
+    "shop_goods/goods_grocery.png",
+    "nm2_goods_grocery",
+    "原创旧素材复用",
+    "此前交付的街区模块素材",
+    146588
+  ],
+  [
+    "shop_goods/goods_liquor.png",
+    "nm2_goods_liquor",
+    "原创旧素材复用",
+    "此前交付的街区模块素材",
+    134776
+  ],
+  [
+    "shop_goods/goods_noodle.png",
+    "nm2_goods_noodle",
+    "原创旧素材复用",
+    "此前交付的街区模块素材",
+    146458
+  ],
+  [
+    "shop_goods/goods_supply.png",
+    "nm2_goods_supply",
+    "原创旧素材复用",
+    "此前交付的街区模块素材",
+    145280
+  ],
+  [
+    "shop_goods/goods_drinks.png",
+    "nm2_goods_drinks",
+    "原创旧素材复用",
+    "此前交付的街区模块素材",
+    139705
+  ],
+  [
+    "shop_goods/goods_bbq.png",
+    "nm2_goods_bbq",
+    "原创旧素材复用",
+    "此前交付的街区模块素材",
+    163768
+  ],
+  [
+    "shop_goods/goods_repair.png",
+    "nm2_goods_repair",
+    "原创旧素材复用",
+    "此前交付的街区模块素材",
+    145851
+  ],
+  [
+    "signs/nightingale_inn_albedo.png",
+    "夜鶯旅館 albedo",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    15702
+  ],
+  [
+    "signs/nightingale_inn_emission_mask.png",
+    "夜鶯旅館 emission_mask",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    6310
+  ],
+  [
+    "signs/repair_albedo.png",
+    "修理 albedo",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    6626
+  ],
+  [
+    "signs/repair_emission_mask.png",
+    "修理 emission_mask",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    2687
+  ],
+  [
+    "signs/noodle_albedo.png",
+    "麵館 albedo",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    7880
+  ],
+  [
+    "signs/noodle_emission_mask.png",
+    "麵館 emission_mask",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    3494
+  ],
+  [
+    "signs/pharmacy_albedo.png",
+    "藥局 albedo",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    7356
+  ],
+  [
+    "signs/pharmacy_emission_mask.png",
+    "藥局 emission_mask",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    3329
+  ],
+  [
+    "signs/groceries_albedo.png",
+    "雜貨 albedo",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    7427
+  ],
+  [
+    "signs/groceries_emission_mask.png",
+    "雜貨 emission_mask",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    3220
+  ],
+  [
+    "signs/electronics_albedo.png",
+    "電器 albedo",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    5325
+  ],
+  [
+    "signs/electronics_emission_mask.png",
+    "電器 emission_mask",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    2356
+  ],
+  [
+    "signs/pawnshop_albedo.png",
+    "當舖 albedo",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    4464
+  ],
+  [
+    "signs/pawnshop_emission_mask.png",
+    "當舖 emission_mask",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    1796
+  ],
+  [
+    "signs/bar_albedo.png",
+    "酒館 albedo",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    5962
+  ],
+  [
+    "signs/bar_emission_mask.png",
+    "酒館 emission_mask",
+    "原创排版",
+    "NB制作（Noto Sans CJK）",
+    2574
+  ]
+]

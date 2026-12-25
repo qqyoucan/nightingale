@@ -1,0 +1,8 @@
+Existing packs S1=13, S2=3, P2=61, S3=87: 164 audio files.
+Unique byte-identities: 164.
+FFprobe Vorbis/duration and ffmpeg decode: 164/164; manifest/registry path checks PASS.
+Exact source bytes retained: yes.
+New original BGM: 0 (Sound tool absent in current chat); 8 cue specs.
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+MASTER AUDIO Godot load PASS=164 FAIL=0

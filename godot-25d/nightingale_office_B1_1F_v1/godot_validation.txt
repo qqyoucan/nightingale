@@ -1,0 +1,18 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+GLB OK office_archive_unit.glb meshes=1 AABB=[P: (-0.76, 0.02, -0.317), S: (1.52, 1.93, 0.607)]
+GLB OK office_corporate_display.glb meshes=1 AABB=[P: (-0.41, 0.0, -0.24), S: (0.82, 2.24, 0.48)]
+GLB OK office_lobby_sofa.glb meshes=1 AABB=[P: (-1.06, 0.0, -0.39), S: (2.12, 1.01, 0.79)]
+GLB OK office_locker_bank.glb meshes=1 AABB=[P: (-0.9, 0.0, -0.337), S: (1.8, 1.93, 0.642)]
+GLB OK office_logistics_rack.glb meshes=1 AABB=[P: (-0.96, 0.0, -0.375), S: (1.92, 2.26, 0.75)]
+GLB OK office_meeting_set.glb meshes=1 AABB=[P: (-1.31, 0.0, -0.46), S: (2.62, 0.96, 1.4675)]
+GLB OK office_pallet_cargo.glb meshes=1 AABB=[P: (-0.7716, 0.0, -0.475), S: (1.3716, 1.007, 0.94)]
+GLB OK office_pallet_jack.glb meshes=1 AABB=[P: (-0.36, 0.002, -0.777), S: (0.72, 1.195, 1.647)]
+GLB OK office_receiving_desk.glb meshes=1 AABB=[P: (-0.825, 0.0, -0.38), S: (1.65, 1.315, 0.76)]
+GLB OK office_reception_counter.glb meshes=1 AABB=[P: (-1.39, 0.0, -0.43), S: (2.78, 1.57, 0.86)]
+GLB OK office_sealed_cargo.glb meshes=1 AABB=[P: (-0.77, 0.0, -0.437), S: (1.54, 0.8925, 0.837)]
+GLB OK office_security_console.glb meshes=1 AABB=[P: (-0.9, 0.045, -0.39), S: (1.8, 1.405, 0.78)]
+GLB OK office_staff_workstation.glb meshes=1 AABB=[P: (-0.76, 0.0, -0.866243), S: (1.52, 1.315, 1.266243)]
+ASSEMBLY B1 props=8
+ASSEMBLY 1F props=8
+OFFICE ASSET QA PASS models=13 errors=0

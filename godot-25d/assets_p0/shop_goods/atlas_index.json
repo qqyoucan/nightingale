@@ -1,0 +1,30 @@
+{
+  "goods_bbq": [
+    0,
+    0
+  ],
+  "goods_drinks": [
+    1,
+    0
+  ],
+  "goods_grocery": [
+    2,
+    0
+  ],
+  "goods_liquor": [
+    3,
+    0
+  ],
+  "goods_noodle": [
+    0,
+    1
+  ],
+  "goods_repair": [
+    1,
+    1
+  ],
+  "goods_supply": [
+    2,
+    1
+  ]
+}

@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "direction": "local X0-34; verify current map collision and gate placement",
+  "encounters": [
+    {
+      "id": "ST00",
+      "floor": "street",
+      "travel_direction": "existing",
+      "trigger_x_ref": null,
+      "arena_center_x_ref": null,
+      "enemy_ids": [
+        "enemy"
+      ],
+      "mode": "single",
+      "requires": null,
+      "mandatory": true,
+      "xp": 50,
+      "cash_eur": 45,
+      "goal_flag": "street_clue",
+      "clue_hook": "existing battle_done; do not duplicate reward",
+      "reward_key": "ch1_ST00",
+      "allow_escape": true,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    },
+    {
+      "id": "B01",
+      "floor": "B1",
+      "travel_direction": "east",
+      "trigger_x_ref": 10.5,
+      "arena_center_x_ref": 10.5,
+      "enemy_ids": [
+        "contractguard"
+      ],
+      "mode": "single",
+      "requires": "ST00",
+      "mandatory": true,
+      "xp": 50,
+      "cash_eur": 12,
+      "goal_flag": "receiving_investigation",
+      "clue_hook": "货箱记录",
+      "reward_key": "ch1_B01",
+      "allow_escape": true,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    },
+    {
+      "id": "B02",
+      "floor": "B1",
+      "travel_direction": "east",
+      "trigger_x_ref": 21.8,
+      "arena_center_x_ref": 20.5,
+      "enemy_ids": [
+        "enemy"
+      ],
+      "mode": "single",
+      "requires": "B01",
+      "mandatory": true,
+      "xp": 75,
+      "cash_eur": 22,
+      "goal_flag": "east_stair_1F",
+      "clue_hook": "收货单/员工卡",
+      "reward_key": "ch1_B02",
+      "allow_escape": true,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    },
+    {
+      "id": "F01",
+      "floor": "1F",
+      "travel_direction": "west",
+      "trigger_x_ref": 21.5,
+      "arena_center_x_ref": 20.0,
+      "enemy_ids": [
+        "scavshield"
+      ],
+      "mode": "single",
+      "requires": "B02",
+      "mandatory": true,
+      "xp": 100,
+      "cash_eur": 25,
+      "goal_flag": "staff_office_access",
+      "clue_hook": "企业前台／安保",
+      "reward_key": "ch1_F01",
+      "allow_escape": true,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    },
+    {
+      "id": "F02",
+      "floor": "1F",
+      "travel_direction": "west",
+      "trigger_x_ref": 8.5,
+      "arena_center_x_ref": 8.0,
+      "enemy_ids": [
+        "contractguard",
+        "enemy"
+      ],
+      "mode": "gauntlet",
+      "requires": "F01",
+      "mandatory": true,
+      "xp": 100,
+      "cash_eur": 25,
+      "goal_flag": "west_stair_2F",
+      "clue_hook": "员工办公室资料",
+      "reward_key": "ch1_F02",
+      "allow_escape": true,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    },
+    {
+      "id": "M01",
+      "floor": "2F",
+      "travel_direction": "east",
+      "trigger_x_ref": 10.5,
+      "arena_center_x_ref": 10.5,
+      "enemy_ids": [
+        "scavpulse"
+      ],
+      "mode": "single",
+      "requires": "F02",
+      "mandatory": true,
+      "xp": 115,
+      "cash_eur": 30,
+      "goal_flag": "cold_storage_investigation",
+      "clue_hook": "编号样本记录",
+      "reward_key": "ch1_M01",
+      "allow_escape": true,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    },
+    {
+      "id": "M02",
+      "floor": "2F",
+      "travel_direction": "east",
+      "trigger_x_ref": 19.7,
+      "arena_center_x_ref": 20.0,
+      "enemy_ids": [
+        "reclaimworker"
+      ],
+      "mode": "single",
+      "requires": "M01",
+      "mandatory": true,
+      "xp": 135,
+      "cash_eur": 35,
+      "goal_flag": "manufacture_investigation",
+      "clue_hook": "装配记录",
+      "reward_key": "ch1_M02",
+      "allow_escape": true,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    },
+    {
+      "id": "M03",
+      "floor": "2F",
+      "travel_direction": "east",
+      "trigger_x_ref": 27.1,
+      "arena_center_x_ref": 27.6,
+      "enemy_ids": [
+        "scavarc"
+      ],
+      "mode": "single",
+      "requires": "M02",
+      "mandatory": true,
+      "xp": 125,
+      "cash_eur": 35,
+      "goal_flag": "east_stair_3F",
+      "clue_hook": "受限终端记录",
+      "reward_key": "ch1_M03",
+      "allow_escape": true,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    },
+    {
+      "id": "E01",
+      "floor": "3F",
+      "travel_direction": "west",
+      "trigger_x_ref": 28.1,
+      "arena_center_x_ref": 27.7,
+      "enemy_ids": [
+        "enemy",
+        "scavshield"
+      ],
+      "mode": "gauntlet",
+      "requires": "M03",
+      "mandatory": true,
+      "xp": 165,
+      "cash_eur": 45,
+      "goal_flag": "executive_office_access",
+      "clue_hook": "注销档案",
+      "reward_key": "ch1_E01",
+      "allow_escape": true,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    },
+    {
+      "id": "E02",
+      "floor": "3F",
+      "travel_direction": "west",
+      "trigger_x_ref": 17.5,
+      "arena_center_x_ref": 17.5,
+      "enemy_ids": [
+        "boss"
+      ],
+      "mode": "single",
+      "requires": "E01",
+      "mandatory": true,
+      "xp": 300,
+      "cash_eur": 90,
+      "goal_flag": "chapter_boss_cleared",
+      "clue_hook": "正式结局入口",
+      "reward_key": "ch1_E02",
+      "allow_escape": false,
+      "defeat_reset": "this_encounter_only_full_reset",
+      "clear_persistent": true,
+      "position_validated": "candidate_only; confirm latest graybox and stairs"
+    }
+  ]
+}

@@ -1,0 +1,370 @@
+{
+  "schema": "chapter_1_event_routes_v1",
+  "role": "declarative adapter; actual scene markers, clearance and flags must come from latest live game",
+  "existing_entry": {
+    "require": "P1-4 actual completed and existing office entry access; preserve ST00 real progression from previous package",
+    "nodes": [
+      "M000",
+      "M001",
+      "M002",
+      "M003"
+    ]
+  },
+  "routes": [
+    {
+      "encounter_id": "B01",
+      "first_pre_dialogue": "M010",
+      "confirm": "M010A",
+      "cancel": "M010R",
+      "win_dialogue": "M011",
+      "investigation_nodes": [
+        "M012"
+      ],
+      "required_facts_for_forward_access": [
+        "fact_manifest"
+      ],
+      "retry_requires": "not_clear:B01",
+      "retry_dialogue": [
+        {
+          "speaker": "勤务员",
+          "text": "还来？我是真不想加这个班。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我还没跟你算完账。"
+        }
+      ],
+      "retry_options": [
+        {
+          "label": "交锋",
+          "next": "M010A"
+        },
+        {
+          "label": "回街区准备",
+          "next": "M010R"
+        }
+      ],
+      "defeat_dialogue": "M090",
+      "escape": "existing_safe_side_return",
+      "reward_source": "previous encounter registry (never grant main encounter xp/cash via script)"
+    },
+    {
+      "encounter_id": "B02",
+      "first_pre_dialogue": "M013",
+      "confirm": "M013A",
+      "cancel": "M013R",
+      "win_dialogue": "M014",
+      "investigation_nodes": [],
+      "required_facts_for_forward_access": [
+        "fact_employee_access"
+      ],
+      "retry_requires": "not_clear:B02",
+      "retry_dialogue": [
+        {
+          "speaker": "清道夫",
+          "text": "再次确认，未经授权。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "知道。你少他妈重复。"
+        }
+      ],
+      "retry_options": [
+        {
+          "label": "交锋",
+          "next": "M013A"
+        },
+        {
+          "label": "回街区准备",
+          "next": "M013R"
+        }
+      ],
+      "defeat_dialogue": "M090",
+      "escape": "existing_safe_side_return",
+      "reward_source": "previous encounter registry (never grant main encounter xp/cash via script)"
+    },
+    {
+      "encounter_id": "F01",
+      "first_pre_dialogue": "M021",
+      "confirm": "M021A",
+      "cancel": "M021R",
+      "win_dialogue": "M022",
+      "investigation_nodes": [
+        "M023"
+      ],
+      "required_facts_for_forward_access": [
+        "fact_nightingale"
+      ],
+      "retry_requires": "not_clear:F01",
+      "retry_dialogue": [
+        {
+          "speaker": "白甲盾",
+          "text": "访客先生，请离开。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你不是叫我承担后果吗？来。"
+        }
+      ],
+      "retry_options": [
+        {
+          "label": "交锋",
+          "next": "M021A"
+        },
+        {
+          "label": "回街区准备",
+          "next": "M021R"
+        }
+      ],
+      "defeat_dialogue": "M090",
+      "escape": "existing_safe_side_return",
+      "reward_source": "previous encounter registry (never grant main encounter xp/cash via script)"
+    },
+    {
+      "encounter_id": "F02",
+      "first_pre_dialogue": "M024",
+      "confirm": "M024A",
+      "cancel": "M024R",
+      "win_dialogue": "M025",
+      "investigation_nodes": [],
+      "required_facts_for_forward_access": [
+        "access_2f_seen"
+      ],
+      "retry_requires": "not_clear:F02",
+      "retry_dialogue": [
+        {
+          "speaker": "清道夫乙",
+          "text": "继续执行安保程序。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "排好队。别挤。"
+        }
+      ],
+      "retry_options": [
+        {
+          "label": "交锋",
+          "next": "M024A"
+        },
+        {
+          "label": "回街区准备",
+          "next": "M024R"
+        }
+      ],
+      "defeat_dialogue": "M090",
+      "escape": "existing_safe_side_return",
+      "reward_source": "previous encounter registry (never grant main encounter xp/cash via script)"
+    },
+    {
+      "encounter_id": "M01",
+      "first_pre_dialogue": "M031",
+      "confirm": "M031A",
+      "cancel": "M031R",
+      "win_dialogue": "M032",
+      "investigation_nodes": [
+        "M033"
+      ],
+      "required_facts_for_forward_access": [
+        "fact_cold_ledger",
+        "fact_natural_tissue"
+      ],
+      "retry_requires": "not_clear:M01",
+      "retry_dialogue": [
+        {
+          "speaker": "脉冲手",
+          "text": "这一区仍然禁止进入。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我他妈知道。"
+        }
+      ],
+      "retry_options": [
+        {
+          "label": "交锋",
+          "next": "M031A"
+        },
+        {
+          "label": "回街区准备",
+          "next": "M031R"
+        }
+      ],
+      "defeat_dialogue": "M090",
+      "escape": "existing_safe_side_return",
+      "reward_source": "previous encounter registry (never grant main encounter xp/cash via script)"
+    },
+    {
+      "encounter_id": "M02",
+      "first_pre_dialogue": "M040",
+      "confirm": "M040A",
+      "cancel": "M040R",
+      "win_dialogue": "M041",
+      "investigation_nodes": [
+        "M042"
+      ],
+      "required_facts_for_forward_access": [
+        "fact_prosthetic_chain"
+      ],
+      "retry_requires": "not_clear:M02",
+      "retry_dialogue": [
+        {
+          "speaker": "R-09",
+          "text": "你真回来了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我说过要上楼。"
+        }
+      ],
+      "retry_options": [
+        {
+          "label": "交锋",
+          "next": "M040A"
+        },
+        {
+          "label": "回街区准备",
+          "next": "M040R"
+        }
+      ],
+      "defeat_dialogue": "M090",
+      "escape": "existing_safe_side_return",
+      "reward_source": "previous encounter registry (never grant main encounter xp/cash via script)"
+    },
+    {
+      "encounter_id": "M03",
+      "first_pre_dialogue": "M050",
+      "confirm": "M050A",
+      "cancel": "M050R",
+      "win_dialogue": "M051",
+      "investigation_nodes": [],
+      "required_facts_for_forward_access": [
+        "fact_y17_24",
+        "access_3f_seen"
+      ],
+      "retry_requires": "not_clear:M03",
+      "retry_dialogue": [
+        {
+          "speaker": "电弧枪",
+          "text": "防卫权限不变。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我的刀可修好了。"
+        }
+      ],
+      "retry_options": [
+        {
+          "label": "交锋",
+          "next": "M050A"
+        },
+        {
+          "label": "回街区准备",
+          "next": "M050R"
+        }
+      ],
+      "defeat_dialogue": "M090",
+      "escape": "existing_safe_side_return",
+      "reward_source": "previous encounter registry (never grant main encounter xp/cash via script)"
+    },
+    {
+      "encounter_id": "E01",
+      "first_pre_dialogue": "M061",
+      "confirm": "M061A",
+      "cancel": "M061R",
+      "win_dialogue": "M062",
+      "investigation_nodes": [
+        "M063",
+        "M064"
+      ],
+      "required_facts_for_forward_access": [
+        "fact_copied"
+      ],
+      "retry_requires": "not_clear:E01",
+      "retry_dialogue": [
+        {
+          "speaker": "精锐清道夫",
+          "text": "阁下仍未取得档案权限。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "少他妈废话。"
+        }
+      ],
+      "retry_options": [
+        {
+          "label": "交锋",
+          "next": "M061A"
+        },
+        {
+          "label": "回街区准备",
+          "next": "M061R"
+        }
+      ],
+      "defeat_dialogue": "M090",
+      "escape": "existing_safe_side_return",
+      "reward_source": "previous encounter registry (never grant main encounter xp/cash via script)"
+    },
+    {
+      "encounter_id": "E02",
+      "first_pre_dialogue": "M070",
+      "confirm": "M073",
+      "cancel": "M072R",
+      "win_dialogue": "M075",
+      "investigation_nodes": [
+        "M076",
+        "M077",
+        "M078",
+        "M079",
+        "M081"
+      ],
+      "required_facts_for_forward_access": [
+        "chapter1_complete"
+      ],
+      "retry_requires": "not_clear:E02",
+      "retry_dialogue": [
+        {
+          "speaker": "六臂职员（常服）",
+          "text": "您的交涉时间已经用完。继续？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "该收账了。"
+        }
+      ],
+      "retry_options": [
+        {
+          "label": "交锋（BOSS不可撤退）",
+          "next": "M073"
+        },
+        {
+          "label": "回街区准备",
+          "next": "M072R"
+        }
+      ],
+      "defeat_dialogue": "M074",
+      "escape": "existing_safe_side_return",
+      "reward_source": "previous encounter registry (never grant main encounter xp/cash via script)"
+    }
+  ],
+  "special_events": {
+    "F01_first_floor_entry": "M020 before M021",
+    "F02_win_then_2F_first_entry": "M030",
+    "M03_win_then_3F_first_entry": "M060",
+    "E01_archive_branch": "M064A/B/C mutually exclusive; each sets fact_copied",
+    "E02_first_time_pre": "M070→M071A/B/C→M072; first full talk only. M072R before transform, keep boss_dialogue_seen; retry use short two lines without replaying long talk. Confirmation must warn no retreat after start.",
+    "E02_boss_intro": "A19 reuse original intro, btp-boss-transform-0..15, INTRO_DUR 3.4 sec as latest actual",
+    "E02_victory": "M075 only production victory once; arm state intact to missing_wrapped after actual ending; if D1 not integrated, stop in developer pending state, not publish partial chapter.",
+    "D2_clinic_payment": "M078A requires cash>=120, only choose mode once. M078B always available. M079 atomically pays selected cash or debt, updates arm_state prosthetic_basic, clears pending flags, prevents duplicate.",
+    "D2_home": "M081 requires actual return home; scene A26 once."
+  },
+  "sidequest_routes": {
+    "S1": "BAR S1_00 accept S1_01; after cold proof M01 S1_02; BAR S1_03 one ending",
+    "S2": "B01 real win S2_00; keep/return/record. Return pending only S2_B2 at BAR; no cash",
+    "S3": "F01 real win S3_00; archive E01 S3_01; revisit S3_02 one ending",
+    "S4": "M02 real win S4_00; if accepted doctor S4_01; sell pending only S4_B2; no NPC death/revival conflict",
+    "S5": "cold facts S5_00; optional inspect S5_01; sale pending only S5_C2",
+    "S6": "P1-4 after M000 S6_00; optional A phone, B old Zhou handoff S6_B2, C postpone. No forced money charge",
+    "echo": "exactly one matching prior choice per existing quest, no modification/reward"
+  },
+  "rule": "pending subquests must not show conflicting terminal choices; investigate/read log visible again, state/reward only once; never auto-select dialog options, auto-skip only safe automatic lines."
+}

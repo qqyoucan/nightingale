@@ -1,0 +1,344 @@
+{
+  "version": "P2-2B3 props-only v1",
+  "source": "User-approved 3F graybox X diagram; actual depth/walls/doors not synced",
+  "coordinate_note": "X local from diagram, D reference inward, example depth 4.8m not confirmed. Root at actual third floor origin. Do not edit collision/doors/stair logic. Visual decorative nodes no collision.",
+  "levels": {
+    "3F": {
+      "height": 6.8,
+      "zones": [
+        0,
+        10,
+        25,
+        34
+      ],
+      "items": [
+        {
+          "id": "E01",
+          "model": "m3_fire_exit_sign",
+          "description": "消防标志（移至真实消防门上方）",
+          "x": 4.0,
+          "depth_inward_reference": 4.65,
+          "floor_y_offset_reference": 2.18,
+          "godot_local_position": [
+            4.0,
+            2.18,
+            -4.65
+          ],
+          "yaw_degrees": 180,
+          "kind": "visual",
+          "footprint_xz_inward": [
+            3.58,
+            4.583,
+            4.42,
+            4.688
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "E02",
+          "model": "m3_executive_desk_suite",
+          "description": "高管办公桌与高背椅",
+          "x": 11.77,
+          "depth_inward_reference": 3.35,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            11.77,
+            0,
+            -3.35
+          ],
+          "yaw_degrees": 180,
+          "kind": "solid",
+          "footprint_xz_inward": [
+            10.445,
+            2.854,
+            13.095,
+            4.46
+          ],
+          "stand_candidate": [
+            11.77,
+            0,
+            -2.394
+          ],
+          "evidence_reservation": "私人档案（预留）"
+        },
+        {
+          "id": "E03",
+          "model": "m3_prototype_sculpture",
+          "description": "金属义肢艺术品",
+          "x": 13.6,
+          "depth_inward_reference": 4.0,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            13.6,
+            0,
+            -4.0
+          ],
+          "yaw_degrees": 180,
+          "kind": "solid",
+          "footprint_xz_inward": [
+            13.27,
+            3.67,
+            13.93,
+            4.33
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "E04",
+          "model": "m3_panorama_frame",
+          "description": "落地窗框 A",
+          "x": 15.17,
+          "depth_inward_reference": 4.62,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            15.17,
+            0,
+            -4.62
+          ],
+          "yaw_degrees": 180,
+          "kind": "visual",
+          "footprint_xz_inward": [
+            13.69,
+            4.485,
+            16.65,
+            4.765
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "E05",
+          "model": "m3_panorama_frame",
+          "description": "落地窗框 B",
+          "x": 18.16,
+          "depth_inward_reference": 4.62,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            18.16,
+            0,
+            -4.62
+          ],
+          "yaw_degrees": 180,
+          "kind": "visual",
+          "footprint_xz_inward": [
+            16.68,
+            4.485,
+            19.64,
+            4.765
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "E06",
+          "model": "m3_panorama_frame",
+          "description": "落地窗框 C",
+          "x": 21.15,
+          "depth_inward_reference": 4.62,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            21.15,
+            0,
+            -4.62
+          ],
+          "yaw_degrees": 180,
+          "kind": "visual",
+          "footprint_xz_inward": [
+            19.67,
+            4.485,
+            22.63,
+            4.765
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "E07",
+          "model": "m3_arena_rug_flat",
+          "description": "暗红羊毛地毯（无碰撞）",
+          "x": 17.6,
+          "depth_inward_reference": 1.8,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            17.6,
+            0,
+            -1.8
+          ],
+          "yaw_degrees": 180,
+          "kind": "visual",
+          "footprint_xz_inward": [
+            14.5,
+            0.425,
+            20.7,
+            3.175
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "E08",
+          "model": "m3_lounge_chair_side_table",
+          "description": "皮椅与小茶几",
+          "x": 21.9,
+          "depth_inward_reference": 3.78,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            21.9,
+            0,
+            -3.78
+          ],
+          "yaw_degrees": 180,
+          "kind": "solid",
+          "footprint_xz_inward": [
+            21.02,
+            3.365,
+            22.67,
+            4.2
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "E09",
+          "model": "m3_executive_credenza",
+          "description": "高管收藏柜",
+          "x": 23.8,
+          "depth_inward_reference": 3.85,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            23.8,
+            0,
+            -3.85
+          ],
+          "yaw_degrees": 180,
+          "kind": "solid",
+          "footprint_xz_inward": [
+            22.715,
+            3.505,
+            24.885,
+            4.195
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "E10",
+          "model": "m3_executive_plaque",
+          "description": "MEDITECH墙牌",
+          "x": 23.8,
+          "depth_inward_reference": 4.67,
+          "floor_y_offset_reference": 1.86,
+          "godot_local_position": [
+            23.8,
+            1.86,
+            -4.67
+          ],
+          "yaw_degrees": 180,
+          "kind": "visual",
+          "footprint_xz_inward": [
+            22.99,
+            4.603,
+            24.61,
+            4.71
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        },
+        {
+          "id": "E11",
+          "model": "m3_secure_identity_cabinet",
+          "description": "身份注销档案柜",
+          "x": 25.95,
+          "depth_inward_reference": 4.0,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            25.95,
+            0,
+            -4.0
+          ],
+          "yaw_degrees": 180,
+          "kind": "solid",
+          "footprint_xz_inward": [
+            25.18,
+            3.626,
+            26.72,
+            4.34
+          ],
+          "stand_candidate": [
+            25.95,
+            0,
+            -3.166
+          ],
+          "evidence_reservation": "注销档案（预留）"
+        },
+        {
+          "id": "E12",
+          "model": "m3_archive_terminal",
+          "description": "受限记录电脑",
+          "x": 27.75,
+          "depth_inward_reference": 3.52,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            27.75,
+            0,
+            -3.52
+          ],
+          "yaw_degrees": 180,
+          "kind": "solid",
+          "footprint_xz_inward": [
+            26.925,
+            3.15,
+            28.575,
+            3.89
+          ],
+          "stand_candidate": [
+            27.75,
+            0,
+            -2.69
+          ],
+          "evidence_reservation": "系统记录（预留）"
+        },
+        {
+          "id": "E13",
+          "model": "m3_record_index_rack",
+          "description": "记录索引机柜",
+          "x": 30.0,
+          "depth_inward_reference": 4.0,
+          "floor_y_offset_reference": 0,
+          "godot_local_position": [
+            30.0,
+            0,
+            -4.0
+          ],
+          "yaw_degrees": 180,
+          "kind": "solid",
+          "footprint_xz_inward": [
+            29.537,
+            3.634,
+            30.463,
+            4.363
+          ],
+          "stand_candidate": null,
+          "evidence_reservation": ""
+        }
+      ]
+    }
+  },
+  "walk_band_reference": [
+    0.3,
+    1.9
+  ],
+  "clear_arena_center_reference": [
+    14.0,
+    21.0
+  ],
+  "reserved": [
+    "X0–10 real inner-side shortcut door and travel route preserved",
+    "X30.6–34 eastern stair and existing gate",
+    "X14–21 center free of solid model footprints",
+    "X10–25 all front walking band is clear; actual combat grid/position to be validated in later combat design",
+    "Window frame is only a rear-layer frame, no fake opaque wall, use actual city scene or view of existing far layer."
+  ]
+}

@@ -1,0 +1,932 @@
+{
+  "schema": "hao/arm_state/v1",
+  "states": {
+    "missing_wrapped": {
+      "scale": 0.2857142857142857,
+      "source_warning_cells": [],
+      "directions": {
+        "right": {
+          "idle": [
+            "assets/missing_wrapped/hao-missing_wrapped-right-idle-0.png"
+          ],
+          "walk": [
+            "assets/missing_wrapped/hao-missing_wrapped-right-walk-0.png",
+            "assets/missing_wrapped/hao-missing_wrapped-right-walk-1.png",
+            "assets/missing_wrapped/hao-missing_wrapped-right-walk-2.png"
+          ],
+          "rest": [
+            "assets/missing_wrapped/hao-missing_wrapped-right-rest-0.png"
+          ],
+          "look-arm": [
+            "assets/missing_wrapped/hao-missing_wrapped-right-look-arm-0.png"
+          ],
+          "seat-floor": [
+            "assets/missing_wrapped/hao-missing_wrapped-right-seat-floor-0.png"
+          ],
+          "rise": [
+            "assets/missing_wrapped/hao-missing_wrapped-right-rise-0.png"
+          ]
+        },
+        "left": {
+          "idle": [
+            "assets/missing_wrapped/hao-missing_wrapped-left-idle-0.png"
+          ],
+          "walk": [
+            "assets/missing_wrapped/hao-missing_wrapped-left-walk-0.png",
+            "assets/missing_wrapped/hao-missing_wrapped-left-walk-1.png",
+            "assets/missing_wrapped/hao-missing_wrapped-left-walk-2.png"
+          ],
+          "rest": [
+            "assets/missing_wrapped/hao-missing_wrapped-left-rest-0.png"
+          ],
+          "look-arm": [
+            "assets/missing_wrapped/hao-missing_wrapped-left-look-arm-0.png"
+          ],
+          "seat-floor": [
+            "assets/missing_wrapped/hao-missing_wrapped-left-seat-floor-0.png"
+          ],
+          "rise": [
+            "assets/missing_wrapped/hao-missing_wrapped-left-rise-0.png"
+          ]
+        }
+      }
+    },
+    "prosthetic_basic": {
+      "scale": 0.27611940298507465,
+      "source_warning_cells": [],
+      "directions": {
+        "right": {
+          "idle": [
+            "assets/prosthetic_basic/hao-prosthetic_basic-right-idle-0.png"
+          ],
+          "walk": [
+            "assets/prosthetic_basic/hao-prosthetic_basic-right-walk-0.png",
+            "assets/prosthetic_basic/hao-prosthetic_basic-right-walk-1.png",
+            "assets/prosthetic_basic/hao-prosthetic_basic-right-walk-2.png"
+          ],
+          "inspect": [
+            "assets/prosthetic_basic/hao-prosthetic_basic-right-inspect-0.png",
+            "assets/prosthetic_basic/hao-prosthetic_basic-right-inspect-1.png",
+            "assets/prosthetic_basic/hao-prosthetic_basic-right-inspect-2.png"
+          ],
+          "seat": [
+            "assets/prosthetic_basic/hao-prosthetic_basic-right-seat-0.png"
+          ]
+        },
+        "left": {
+          "idle": [
+            "assets/prosthetic_basic/hao-prosthetic_basic-left-idle-0.png"
+          ],
+          "walk": [
+            "assets/prosthetic_basic/hao-prosthetic_basic-left-walk-0.png",
+            "assets/prosthetic_basic/hao-prosthetic_basic-left-walk-1.png",
+            "assets/prosthetic_basic/hao-prosthetic_basic-left-walk-2.png"
+          ],
+          "inspect": [
+            "assets/prosthetic_basic/hao-prosthetic_basic-left-inspect-0.png",
+            "assets/prosthetic_basic/hao-prosthetic_basic-left-inspect-1.png",
+            "assets/prosthetic_basic/hao-prosthetic_basic-left-inspect-2.png"
+          ],
+          "seat": [
+            "assets/prosthetic_basic/hao-prosthetic_basic-left-seat-0.png"
+          ]
+        }
+      }
+    }
+  },
+  "files": {
+    "assets/missing_wrapped/hao-missing_wrapped-right-idle-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "right",
+      "action": "idle",
+      "source_grid": [
+        1,
+        1
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        34,
+        8,
+        65,
+        83
+      ],
+      "sha256": "e223ff07656755bac89943e4da32e34fedca5552773c880c5adb97e7c7de0be0",
+      "source_key": "1,1"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-right-walk-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "right",
+      "action": "walk",
+      "source_grid": [
+        1,
+        2
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        35,
+        7,
+        65,
+        83
+      ],
+      "sha256": "f1c17369e25a2e12ca3d9b1d43eb5657c17acdf0d9827907f1d2993319d347f7",
+      "source_key": "1,2"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-right-walk-1.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "right",
+      "action": "walk",
+      "source_grid": [
+        1,
+        3
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        31,
+        9,
+        68,
+        83
+      ],
+      "sha256": "b581e95ab49268230c769ac461a13988eb1b131dd395ea6dbcbaa5cd5d7f8484",
+      "source_key": "1,3"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-right-walk-2.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "right",
+      "action": "walk",
+      "source_grid": [
+        1,
+        4
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        32,
+        9,
+        71,
+        83
+      ],
+      "sha256": "d16ef4a69cb9cdc81b344aca7b844d0aa2d36b5872f31316ab70a7314991fa8a",
+      "source_key": "1,4"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-right-rest-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "right",
+      "action": "rest",
+      "source_grid": [
+        3,
+        1
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        35,
+        10,
+        64,
+        83
+      ],
+      "sha256": "a19230bc05c7e1c6c88719938cf3db32e0a7d70b31ca1afd342dbe869e81d2a4",
+      "source_key": "3,1"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-right-look-arm-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "right",
+      "action": "look-arm",
+      "source_grid": [
+        3,
+        2
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        37,
+        11,
+        66,
+        83
+      ],
+      "sha256": "851c3b808965472d159d551cdb7602fe5670fcc3a39ed2c2ed5823f0015596fd",
+      "source_key": "3,2"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-right-seat-floor-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "right",
+      "action": "seat-floor",
+      "source_grid": [
+        3,
+        3
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        23,
+        31,
+        78,
+        83
+      ],
+      "sha256": "f59d2bfe77e3051617b9fe85679b43fca1e056bbbc50107c60381af10ee7255d",
+      "source_key": "3,3"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-right-rise-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "right",
+      "action": "rise",
+      "source_grid": [
+        3,
+        4
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        30,
+        17,
+        70,
+        83
+      ],
+      "sha256": "fb8095c3f842af98a29d5354eefa5112907c5d169157ccfa221a00f9c4fc690f",
+      "source_key": "3,4"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-left-idle-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "left",
+      "action": "idle",
+      "source_grid": [
+        2,
+        1
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        36,
+        9,
+        65,
+        83
+      ],
+      "sha256": "4204b8a5581f021af89e8a664607d1dd31ab846649ec27bcfcecad4d721bec41",
+      "source_key": "2,1"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-left-walk-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "left",
+      "action": "walk",
+      "source_grid": [
+        2,
+        2
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        37,
+        8,
+        66,
+        83
+      ],
+      "sha256": "5c7f8bb9e121202a472ff54c9ff2325614a2bedf50f243b174bab6ec8fee5267",
+      "source_key": "2,2"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-left-walk-1.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "left",
+      "action": "walk",
+      "source_grid": [
+        2,
+        3
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        34,
+        10,
+        67,
+        83
+      ],
+      "sha256": "d0a3f3ee6d4278bca327cf9a7af2f430e29e15214cca3200eb1894cb44f36558",
+      "source_key": "2,3"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-left-walk-2.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "left",
+      "action": "walk",
+      "source_grid": [
+        2,
+        4
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        28,
+        10,
+        67,
+        83
+      ],
+      "sha256": "892773276acd2244df75367781c0e5cb8910124f4e0e76235eb1bf4389eb106c",
+      "source_key": "2,4"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-left-rest-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "left",
+      "action": "rest",
+      "source_grid": [
+        4,
+        1
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        37,
+        10,
+        64,
+        83
+      ],
+      "sha256": "1481f15c831db261c2d4fda71c7ade82e93f722b2a019b9d7f2540f466991928",
+      "source_key": "4,1"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-left-look-arm-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "left",
+      "action": "look-arm",
+      "source_grid": [
+        4,
+        2
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        35,
+        12,
+        64,
+        83
+      ],
+      "sha256": "53f7881e60a83c5aa4bb552805fedf49503c30b4182ffe35eb6d2f120437ecd5",
+      "source_key": "4,2"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-left-seat-floor-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "left",
+      "action": "seat-floor",
+      "source_grid": [
+        4,
+        3
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        22,
+        32,
+        76,
+        83
+      ],
+      "sha256": "aaa9608399af7fb9c7da680a0dc5c2c137a8ead1aef84fee85d2504d9b1cab40",
+      "source_key": "4,3"
+    },
+    "assets/missing_wrapped/hao-missing_wrapped-left-rise-0.png": {
+      "arm_state": "missing_wrapped",
+      "facing": "left",
+      "action": "rise",
+      "source_grid": [
+        4,
+        4
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        30,
+        16,
+        73,
+        83
+      ],
+      "sha256": "524b95c63364605ebb82a41211f6865bf1836c805208e35f2cfdd3a9a17cf3f6",
+      "source_key": "4,4"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-right-idle-0.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "right",
+      "action": "idle",
+      "source_grid": [
+        1,
+        1
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        32,
+        8,
+        67,
+        83
+      ],
+      "sha256": "1665ae4f5de6a0f25be22982ebc7638fd2ab3b4fccd0befadadb6fe606e8b566",
+      "source_key": "1,1"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-right-walk-0.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "right",
+      "action": "walk",
+      "source_grid": [
+        1,
+        2
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        32,
+        9,
+        75,
+        83
+      ],
+      "sha256": "6d10257602fd79e9c4dce749fa85da2c33d453a1af1765dc9f0e4fa819012002",
+      "source_key": "1,2"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-right-walk-1.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "right",
+      "action": "walk",
+      "source_grid": [
+        1,
+        3
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        33,
+        11,
+        69,
+        83
+      ],
+      "sha256": "98d754d78f01e23ee08acf85559da6e12ebb1528d55361876641bf80e89e258c",
+      "source_key": "1,3"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-right-walk-2.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "right",
+      "action": "walk",
+      "source_grid": [
+        1,
+        4
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        32,
+        9,
+        73,
+        83
+      ],
+      "sha256": "10a55d6040e6176b2fb99f290794e226386ad3f838c3c51e3a3de62621d7bbba",
+      "source_key": "1,4"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-right-inspect-0.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "right",
+      "action": "inspect",
+      "source_grid": [
+        3,
+        1
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        34,
+        9,
+        71,
+        83
+      ],
+      "sha256": "8ba3963de30415eef68e7eb43053fe6a9e28e75b4bb369a4f489ef853992a1a3",
+      "source_key": "3,1"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-right-inspect-1.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "right",
+      "action": "inspect",
+      "source_grid": [
+        3,
+        2
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        35,
+        10,
+        72,
+        83
+      ],
+      "sha256": "ad381567069b7a782ef652159c971088ec6fdf9fa139deccba39cde0e1c3436b",
+      "source_key": "3,2"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-right-inspect-2.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "right",
+      "action": "inspect",
+      "source_grid": [
+        3,
+        3
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        34,
+        10,
+        78,
+        83
+      ],
+      "sha256": "f11d4f96e99c42e78b935458e355a8a326136ea7ae2e33df9e076f27c35a6858",
+      "source_key": "3,3"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-right-seat-0.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "right",
+      "action": "seat",
+      "source_grid": [
+        3,
+        4
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        29,
+        15,
+        72,
+        83
+      ],
+      "sha256": "bedc7150e64c89cde5debbc81f44bcd030b3f72e104c61722bbb55748435ccca",
+      "source_key": "3,4"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-left-idle-0.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "left",
+      "action": "idle",
+      "source_grid": [
+        2,
+        1
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        33,
+        9,
+        67,
+        83
+      ],
+      "sha256": "3780e85fd5fc6032e3948e8922ef4de1e18ace98f57c091f932ba826eaf13ecf",
+      "source_key": "2,1"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-left-walk-0.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "left",
+      "action": "walk",
+      "source_grid": [
+        2,
+        2
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        28,
+        9,
+        69,
+        83
+      ],
+      "sha256": "44c7504c6e46dd89235465604a055099e91aac9e131755d3f75ff0edcfec56bb",
+      "source_key": "2,2"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-left-walk-1.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "left",
+      "action": "walk",
+      "source_grid": [
+        2,
+        3
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        34,
+        10,
+        69,
+        83
+      ],
+      "sha256": "e578382202e226d7aaadb58dbcfc8bde58088574facd7fe507fa4714642c7218",
+      "source_key": "2,3"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-left-walk-2.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "left",
+      "action": "walk",
+      "source_grid": [
+        2,
+        4
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        30,
+        10,
+        67,
+        83
+      ],
+      "sha256": "0a52dc78cee5ce1c3eaac1fa28c0b585837f1938fd84b0a06ece91131884217c",
+      "source_key": "2,4"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-left-inspect-0.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "left",
+      "action": "inspect",
+      "source_grid": [
+        4,
+        1
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        29,
+        9,
+        66,
+        83
+      ],
+      "sha256": "7010310534fba95ad58c05c12f1f71a17b1af4650958247093c4d501f21aa267",
+      "source_key": "4,1"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-left-inspect-1.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "left",
+      "action": "inspect",
+      "source_grid": [
+        4,
+        2
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        30,
+        10,
+        67,
+        83
+      ],
+      "sha256": "86284a2d9d51a01e117585abea6cbb0a3a2b8e5dc1ce0da2e9c17496c81420ed",
+      "source_key": "4,2"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-left-inspect-2.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "left",
+      "action": "inspect",
+      "source_grid": [
+        4,
+        3
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        22,
+        10,
+        66,
+        83
+      ],
+      "sha256": "796300618024dc9e47e008984d74f7ac550a5920353afe2113f1aaa6830a71a1",
+      "source_key": "4,3"
+    },
+    "assets/prosthetic_basic/hao-prosthetic_basic-left-seat-0.png": {
+      "arm_state": "prosthetic_basic",
+      "facing": "left",
+      "action": "seat",
+      "source_grid": [
+        4,
+        4
+      ],
+      "canvas": [
+        96,
+        84
+      ],
+      "foot_anchor": [
+        50,
+        83
+      ],
+      "pixel_size": 0.024,
+      "bbox": [
+        28,
+        16,
+        72,
+        83
+      ],
+      "sha256": "f9373a47f65f2aeb22e698d831a78deae260e09a53bd471acc82bde389db412b",
+      "source_key": "4,4"
+    }
+  },
+  "notes": "Each actual source key is independent, no mirroring, no attack frames. Root 48,83 with existing offset x=-2 compensated in canvas."
+}

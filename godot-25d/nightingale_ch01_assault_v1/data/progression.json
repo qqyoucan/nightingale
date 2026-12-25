@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "scope": "design-only; apply to latest local Nightingale verified build",
+  "chapter_cap": 10,
+  "xp_thresholds": [
+    0,
+    50,
+    130,
+    240,
+    380,
+    560,
+    790,
+    1060,
+    1380,
+    1750
+  ],
+  "hp_base": 100,
+  "hp_gain_per_level": 2,
+  "attack_base": 1.0,
+  "attack_gain_per_level": 0.02,
+  "levelup_current_hp": "keep_absolute; heal normally",
+  "weapon_mastery": {
+    "family": "blade",
+    "initial": 28,
+    "cap": 80,
+    "fixed_win": 4,
+    "repeat_win": 2,
+    "nonwin_valid_practice": 1,
+    "practice_min_successful_actions": 3,
+    "practice_global_daily_cap": 2,
+    "per_encounter_day": 1,
+    "existing_cost_coefficient": 0.0015,
+    "existing_duration_coefficient": 0.001
+  },
+  "milestones": {
+    "3": {
+      "pair_second_cost_extra_discount": 1,
+      "floor_min_cost": 1
+    },
+    "5": {
+      "complete_straight_bonus_stamina": 3,
+      "require_full_actual_execution": true
+    },
+    "7": {
+      "last_triple_offense_hit_multiplier": 1.05,
+      "max_per_round": 1
+    }
+  },
+  "gear_existing_base": {
+    "weapon": [
+      {
+        "id": "cheapblade",
+        "price": 0,
+        "dmg_mult": 0.62
+      },
+      {
+        "id": "katana",
+        "price": 180,
+        "dmg_mult": 1
+      },
+      {
+        "id": "companyblade",
+        "price": 420,
+        "dmg_mult": 1.28
+      }
+    ],
+    "armor": [
+      {
+        "id": "none",
+        "price": 0,
+        "damage_taken": 1
+      },
+      {
+        "id": "armor1",
+        "price": 140,
+        "damage_taken": 0.82
+      },
+      {
+        "id": "armor2",
+        "price": 340,
+        "damage_taken": 0.66
+      }
+    ],
+    "repair_rate": [
+      0.35,
+      0.55,
+      0.85
+    ]
+  },
+  "jobs_existing_nominal": [
+    {
+      "id": "job_bar_wash",
+      "pay": 18,
+      "hours": 2,
+      "fatigue": 10
+    },
+    {
+      "id": "job_bar_deliver",
+      "pay": 30,
+      "hours": 3,
+      "fatigue": 16
+    },
+    {
+      "id": "job_grocery",
+      "pay": 16,
+      "hours": 2,
+      "fatigue": 10
+    },
+    {
+      "id": "job_grocery_carry",
+      "pay": 20,
+      "hours": 2,
+      "fatigue": 12
+    },
+    {
+      "id": "job_repair",
+      "pay": 34,
+      "hours": 3,
+      "fatigue": 16
+    },
+    {
+      "id": "job_clinic",
+      "pay": 20,
+      "hours": 2,
+      "fatigue": 10
+    }
+  ],
+  "repeat": {
+    "daily_global_cap": 2,
+    "base_xp": 25,
+    "base_cash": 8,
+    "daily_multipliers": [
+      1,
+      0.5
+    ],
+    "level_gap_xp_multipliers": [
+      {
+        "gap_min": 3,
+        "mult": 0.5
+      },
+      {
+        "gap_min": 5,
+        "mult": 0.25
+      }
+    ],
+    "combine": "min; floor XP/cash; cash gets daily factor only",
+    "do_not_respawn_key_enemies": true,
+    "fixed_seed_day": true,
+    "no_block_route": true
+  },
+  "defeat": {
+    "hp_fraction": 0.12,
+    "fatigue_min": 85,
+    "cash_penalty_cap": 20,
+    "office_return": "B1 safe entrance",
+    "retain_previous_clears": true,
+    "xp_on_defeat": 0
+  },
+  "escape": {
+    "preserve_actual_hp": true,
+    "clock_delta_minutes": 10,
+    "no_xp": true,
+    "return": "safe side of encounter based on floor direction",
+    "reset_unfinished_encounter_only": true
+  },
+  "card_rules": {
+    "draw": 5,
+    "select_min": 2,
+    "select_max": 3,
+    "slots": 3,
+    "deck": 36,
+    "swap_default": 2,
+    "enemy_intent_hidden": true,
+    "commit_ai_before_player": true,
+    "arena_mode": "solo/gauntlet; current enemy only",
+    "life_and_stamina_hud_only": true
+  }
+}

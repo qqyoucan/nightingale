@@ -1,0 +1,11 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS G01 mesh bounds (-0.86, 0.0, -0.363) size (1.72, 1.265, 0.726)
+PASS G02 mesh bounds (-0.81, 0.0, -0.28175) size (1.62, 1.99, 0.5635)
+PASS G03 mesh bounds (-0.81, 0.0, -0.28175) size (1.62, 1.99, 0.5635)
+PASS G04 mesh bounds (-0.69, 0.0, -0.3807) size (1.38, 2.16, 0.7614)
+PASS G05 mesh bounds (-0.825, 0.0, -0.4305) size (1.65, 1.29, 0.861)
+PASS G06 mesh bounds (-0.395, 0.0, -0.2465) size (0.79, 0.9845, 0.493)
+PASS G07 mesh bounds (-0.39, 0.0, -0.265) size (0.78, 0.89, 0.53)
+PASS G08 mesh bounds (-0.31, 0.0, -0.275) size (0.62, 0.6675, 0.55)
+GODOT_GLB_PASS 8/8

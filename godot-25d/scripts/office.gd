@@ -2,7 +2,7 @@ extends Node3D
 # P2-2A 办公楼灰盒（docs/14）：独立脚本，main.gd 只委托。
 # level=4, OFF_X=200, OFF_W=34, 楼层 B1-3.4/1F0/2F+3.4/3F+6.8。
 # 现状: 灰盒+B1/1F/2F/3F环境已装配, C2固定遭遇战(B01-E01)已布怪可打;
-# E02 BOSS战/断臂/第一章结尾属C3未授权, 不提前触发。
+# C3: E02负责人常服实体/谈判确认后变身开战/终局断臂/消防逃离已接(main.gd剧情播放器)。
 
 var m: Node  # main.gd
 var root: Node3D
@@ -14,6 +14,8 @@ var visited := {}  # floor -> true
 var floor_roots: Array = []  # 每层根节点(非当前层压暗遮蔽)
 var floor_lights: Array = []  # 每层 [{light,energy}]
 var dim_quads: Array = []
+var boss_spr: Sprite3D  # C3负责人常服实体(3F办公室X17.5)
+var boss_blob: MeshInstance3D
 var receptionist: Sprite3D  # 1F MEDITECH接待员64PNG专属帧(Hao供包G, 归档assets-reception-v1)
 var receptionist_blob: MeshInstance3D
 var rec_act := "idle"
@@ -387,6 +389,8 @@ func _build_floor(f: int) -> void:
 	dm.albedo_color = Color(0.015, 0.018, 0.025, 0.74)
 	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	dm.render_priority = 6  # 非当前层压暗罩恒在该层透明物之上, 防排序闪烁
 	var dq: MeshInstance3D = m.quad(fr, Vector3(_lx(17), y + 1.7, 1.42),
 		Vector2(34.6, 3.55), dm)
 	dq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -748,7 +752,7 @@ func _build_env() -> void:
 		Vector3(_lx(16.35), y + 0.984, -2.45), 0.012, Color(0.94, 0.92, 0.88))
 	receptionist.offset = Vector2(-4, 0)
 	receptionist.shaded = true
-	receptionist_blob = m.blob(fr, Vector3(_lx(16.35), y + 0.02, -2.39), 0.75)
+	receptionist_blob = m.blob(fr, Vector3(_lx(16.35), y + 0.02, -2.43), 0.75)
 	m._register_char_lighting(receptionist, Color(0.94, 0.92, 0.88), 0.95,
 		receptionist_blob)
 	# 1F局部灯: 接待吊灯x2+等候落地灯光+海报射灯
@@ -880,12 +884,43 @@ func _build_guards() -> void:
 				Color(0.88, 0.90, 0.94))
 		spr.flip_h = int(d["dir"]) > 0  # 面向来路
 		var bl: MeshInstance3D = m.blob(_fr(f),
-			Vector3(_lx(float(d["x"])), _fy(f) + 0.02, -0.64), 0.8)
+			Vector3(_lx(float(d["x"])), _fy(f) + 0.02, -0.68), 0.8)
 		m.office_guards.append({"id": d["id"], "floor": f, "x": float(d["x"]),
 			"arena": float(d["arena"]), "dir": int(d["dir"]),
 			"members": d["members"], "xp": int(d["xp"]), "cash": int(d["cash"]),
 			"say": d["say"], "defeated": false, "cool": 0.0,
 			"spr": spr, "blob": bl})
+
+	boss_spr = m.sprite(_fr(3), ["btp-boss-suit-idle-0", "btp-boss-suit-idle-1",
+		"btp-boss-suit-idle-2", "btp-boss-suit-idle-3"],
+		Vector3(_lx(17.5), _fy(3) + 1.03, -0.7), 0.019, Color(0.90, 0.90, 0.94))
+	boss_spr.flip_h = true  # 面向来路(西)
+	boss_blob = m.blob(_fr(3), Vector3(_lx(17.5), _fy(3) + 0.02, -0.68), 0.9)
+	refresh_boss()
+
+func refresh_boss() -> void:
+	if not boss_spr:
+		return
+	var cleared: bool = m.cleared_ids.has("E02")
+	if cleared:  # 终局倒地帧常驻办公室
+		boss_spr.texture = m.load_tex("btp-boss-down-3")
+		boss_spr.flip_h = false
+		# down-3主体底边在画布114行(118行仅稀疏碎片), 按站立锚点主体悬空
+		# 约7cm与影子脱开; 下沉0.06让尸堆实落毯面, 碎片沉入毯下不可见
+		boss_spr.position.y = _fy(3) + 0.97
+		# 倒地影子(Hao 2026-12-25核查): down-3身体横长bbox x32-136(心84,
+		# 画布心96,pixel0.019)长约1.98m, 旧影0.9宽居中只剩尸体下断续黑痕
+		# 且与身体有空隙; 影心移至身体心(-0.23)、拉长覆盖全长、z贴身体平面
+		if boss_blob:
+			boss_blob.scale = Vector3(2.55, 1.0, 2.0)
+			boss_blob.position = Vector3(_lx(17.5) - 0.23, _fy(3) + 0.045, -0.70)
+	else:
+		boss_spr.flip_h = true
+		boss_spr.position.y = _fy(3) + 1.03
+		# 常服影子: 脚底x~88.5, flip后影心右移0.14对脚心, z贴脚平面不前飘
+		if boss_blob:
+			boss_blob.scale = Vector3(0.85, 1.0, 0.9)
+			boss_blob.position = Vector3(_lx(17.5) + 0.14, _fy(3) + 0.045, -0.74)
 
 func refresh_encounters() -> void:
 	# 已清: 实体变巡逻(半透明站位, 不挡路); 未清: 实心守位
@@ -1096,6 +1131,7 @@ func dot_action(cd: Dictionary) -> void:
 			m._cancel_nav()
 			m._apply_level_visibility()
 			m._p14_save()
+			m._c3_exit_office()
 		"office_fire_b1":
 			if m.office_shortcut:
 				_start_stair(_fire_pts(false), 3,
@@ -1103,13 +1139,17 @@ func dot_action(cd: Dictionary) -> void:
 			else:
 				_say([["Hao", "消防門從裡面閂死了。這邊打不開——得從樓上那側開。"]])
 		"office_fire_3f":
-			if m.office_shortcut:
+			if m._c3_fire_unlock():
+				pass  # M076解锁对话后再次点击真实走梯下B1
+			elif m.office_shortcut:
 				_start_stair(_fire_pts(true), 0,
 					[["Hao", "消防梯直下車庫側門。撤。"]])
 			else:
 				_say([["Hao", "消防門閂著。先把門閂打開。"]])
 		"office_shortcut_unlock":
-			if not m.office_shortcut:
+			if m._c3_fire_unlock():
+				pass
+			elif not m.office_shortcut:
 				m.office_shortcut = true
 				gates["fire"]["open"] = true
 				_apply_gates()
@@ -1160,6 +1200,10 @@ func dot_action(cd: Dictionary) -> void:
 			m._update_p14_hud()
 			m._p14_save()
 		"office_inv":
+			if id == "office_inv_archive" and m._c3_archive():
+				evidence[id] = true
+				m._p14_save()
+				return
 			var first: bool = not evidence.has(id)
 			evidence[id] = true
 			var lines := {
@@ -1190,7 +1234,7 @@ func dot_action(cd: Dictionary) -> void:
 			_say([["Hao", "警衛在巡邏。現在不是動手的時候——先摸清這棟樓。"]])
 		"office_boss_hook":
 			evidence["boss_office"] = true
-			_say([["Hao", "負責人辦公室。桌上什麼都沒有，乾淨得像專門等我來。先撤，準備好了再回來。"]])
+			m._c3_boss_hook()  # 未满足提示缺什么; 满足走谈判/确认, 不直接开战
 			m._p14_save()
 
 func tick(delta: float) -> void:
@@ -1201,6 +1245,14 @@ func tick(delta: float) -> void:
 	_apply_floor_dim()
 	_tick_receptionist(delta)
 	# C2遭遇: 未清走近自动触发(对话->强制交锋); 已清巡逻点选才打
+	if boss_spr:
+		# 战斗中常服实体隐藏: 已变身为战斗BOSS, 不留第二个常服身影+双影子;
+		# 战败/撤退后恢复常服, 胜利后refresh_boss切倒地实体
+		var boss_vis: bool = m.office_floor == 3 and not m.battle_active
+		boss_spr.visible = boss_vis
+		boss_blob.visible = boss_vis
+		if boss_vis and not m.cleared_ids.has("E02") and not m.battle_active:
+			boss_spr.texture = m.load_tex("btp-boss-suit-idle-%d" % (int(m.t_now * 1.6) % 4))
 	enc_cool = maxf(0.0, enc_cool - delta)
 	if not enc_pending.is_empty() and not m.exam_active and not m.battle_active:
 		var spec: Dictionary = enc_pending
@@ -1216,7 +1268,7 @@ func tick(delta: float) -> void:
 			continue
 		var dist: float = absf(m.hero_x - _lx(float(g["x"])))
 		var cleared := _enc_cleared(String(g["id"]))
-		if not cleared and enc_cool <= 0.0 and dist < 1.35:
+		if not cleared and enc_cool <= 0.0 and dist < 1.35 and m.arm_state == "intact":
 			# 必须先打前一场: 顺序校验(前置未清不触发本场, 屏障也挡不住捷径误入)
 			var idx := ENCOUNTERS.find_custom(func(e): return e["id"] == g["id"])
 			if idx > 0 and not _enc_cleared(String(ENCOUNTERS[idx - 1]["id"])):
@@ -1403,8 +1455,10 @@ func run_test() -> void:
 	_click("office_inv_archive")
 	_click("office_loot_archive")
 	_click("office_boss_hook")
-	if m.battle_active:
-		fails += 1; print("FAIL office boss hook must not start battle")
+	if m.battle_active or m.pending_choice == "story_M070":
+		fails += 1; print("FAIL office boss hook unmet must not start battle/negotiation")
+	if not boss_spr:
+		fails += 1; print("FAIL office boss suit entity missing")
 	# 9 消防门未解锁挡西端，内侧解锁后永久双向
 	m.hero_x = _lx(6.0)
 	m._move_hero(-2.0)

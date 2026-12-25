@@ -1,0 +1,799 @@
+{
+  "version": "MASTER-1.0",
+  "file_counts": {
+    "S1": 13,
+    "S2": 3,
+    "P2": 61,
+    "S3": 87
+  },
+  "events": {
+    "market_cn_stall_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/market_cn_stall_loop.ogg"
+      ]
+    },
+    "market_cn_dusk_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/market_cn_dusk_loop.ogg"
+      ]
+    },
+    "street_mandarin_crowd_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/street_mandarin_crowd_loop.ogg"
+      ]
+    },
+    "market_it_roma_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/market_it_roma_loop.ogg"
+      ]
+    },
+    "street_it_piazza_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/street_it_piazza_loop.ogg"
+      ]
+    },
+    "bar_it_ordering_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/bar_it_ordering_loop.ogg"
+      ]
+    },
+    "apartment_roomtone_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/apartment_roomtone_loop.ogg"
+      ]
+    },
+    "apartment_fridge_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/apartment_fridge_loop.ogg"
+      ]
+    },
+    "vehicle_pass_left_to_right": {
+      "loop": false,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/vehicle_pass_left_to_right.ogg"
+      ]
+    },
+    "vehicle_pass_right_to_left": {
+      "loop": false,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/vehicle_pass_right_to_left.ogg"
+      ]
+    },
+    "city_traffic_bed_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/city_traffic_bed_loop.ogg"
+      ]
+    },
+    "stall_wok_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/stall_wok_loop.ogg"
+      ]
+    },
+    "balcony_distant_bilingual_loop": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/ambience/balcony_distant_bilingual_loop.ogg"
+      ]
+    },
+    "street_lights_at_night": {
+      "loop": false,
+      "bus": "Music",
+      "files": [
+        "res://assets/audio/music/street_lights_at_night.ogg"
+      ]
+    },
+    "bar_noir_piano": {
+      "loop": false,
+      "bus": "DiegeticMusic",
+      "files": [
+        "res://assets/audio/music/bar_noir_piano.ogg"
+      ]
+    },
+    "restricted_zone_lawar": {
+      "loop": true,
+      "bus": "Music",
+      "files": [
+        "res://assets/audio/music/restricted_zone_lawar.ogg"
+      ]
+    },
+    "blade_light": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/blade_light/blade_light_01.ogg",
+        "res://assets/audio/combat/blade_light/blade_light_02.ogg",
+        "res://assets/audio/combat/blade_light/blade_light_03.ogg",
+        "res://assets/audio/combat/blade_light/blade_light_04.ogg"
+      ]
+    },
+    "blade_heavy": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/blade_heavy/blade_heavy_01.ogg",
+        "res://assets/audio/combat/blade_heavy/blade_heavy_02.ogg",
+        "res://assets/audio/combat/blade_heavy/blade_heavy_03.ogg",
+        "res://assets/audio/combat/blade_heavy/blade_heavy_04.ogg"
+      ]
+    },
+    "block": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/block/block_01.ogg",
+        "res://assets/audio/combat/block/block_02.ogg",
+        "res://assets/audio/combat/block/block_03.ogg",
+        "res://assets/audio/combat/block/block_04.ogg"
+      ]
+    },
+    "parry": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/parry/parry_01.ogg",
+        "res://assets/audio/combat/parry/parry_02.ogg",
+        "res://assets/audio/combat/parry/parry_03.ogg",
+        "res://assets/audio/combat/parry/parry_04.ogg",
+        "res://assets/audio/combat/parry/parry_05.ogg"
+      ]
+    },
+    "dodge_whoosh": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/dodge_whoosh/dodge_whoosh_01.ogg",
+        "res://assets/audio/combat/dodge_whoosh/dodge_whoosh_02.ogg",
+        "res://assets/audio/combat/dodge_whoosh/dodge_whoosh_03.ogg",
+        "res://assets/audio/combat/dodge_whoosh/dodge_whoosh_04.ogg"
+      ]
+    },
+    "heavy_whoosh": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_01.ogg",
+        "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_02.ogg",
+        "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_03.ogg",
+        "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_04.ogg",
+        "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_05.ogg"
+      ]
+    },
+    "hit_flesh": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/hit_flesh/hit_flesh_01.ogg",
+        "res://assets/audio/combat/hit_flesh/hit_flesh_02.ogg",
+        "res://assets/audio/combat/hit_flesh/hit_flesh_03.ogg",
+        "res://assets/audio/combat/hit_flesh/hit_flesh_04.ogg",
+        "res://assets/audio/combat/hit_flesh/hit_flesh_05.ogg",
+        "res://assets/audio/combat/hit_flesh/hit_flesh_06.ogg"
+      ]
+    },
+    "hit_heavy": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/hit_heavy/hit_heavy_01.ogg",
+        "res://assets/audio/combat/hit_heavy/hit_heavy_02.ogg",
+        "res://assets/audio/combat/hit_heavy/hit_heavy_03.ogg",
+        "res://assets/audio/combat/hit_heavy/hit_heavy_04.ogg"
+      ]
+    },
+    "hit_armor": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/hit_armor/hit_armor_01.ogg",
+        "res://assets/audio/combat/hit_armor/hit_armor_02.ogg",
+        "res://assets/audio/combat/hit_armor/hit_armor_03.ogg"
+      ]
+    },
+    "guard_break": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/guard_break/guard_break_01.ogg",
+        "res://assets/audio/combat/guard_break/guard_break_02.ogg",
+        "res://assets/audio/combat/guard_break/guard_break_03.ogg"
+      ]
+    },
+    "fall": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/fall/fall_01.ogg",
+        "res://assets/audio/combat/fall/fall_02.ogg",
+        "res://assets/audio/combat/fall/fall_03.ogg",
+        "res://assets/audio/combat/fall/fall_04.ogg"
+      ]
+    },
+    "footstep_stone": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/footstep_stone/footstep_stone_01.ogg",
+        "res://assets/audio/combat/footstep_stone/footstep_stone_02.ogg",
+        "res://assets/audio/combat/footstep_stone/footstep_stone_03.ogg",
+        "res://assets/audio/combat/footstep_stone/footstep_stone_04.ogg",
+        "res://assets/audio/combat/footstep_stone/footstep_stone_05.ogg",
+        "res://assets/audio/combat/footstep_stone/footstep_stone_06.ogg"
+      ]
+    },
+    "cloth": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/cloth/cloth_01.ogg",
+        "res://assets/audio/combat/cloth/cloth_02.ogg",
+        "res://assets/audio/combat/cloth/cloth_03.ogg",
+        "res://assets/audio/combat/cloth/cloth_04.ogg"
+      ]
+    },
+    "footstep_wet": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/footstep_wet/footstep_wet_01.ogg",
+        "res://assets/audio/combat/footstep_wet/footstep_wet_02.ogg"
+      ]
+    },
+    "weapon_handling": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/combat/weapon_handling/weapon_handling_01.ogg",
+        "res://assets/audio/combat/weapon_handling/weapon_handling_02.ogg",
+        "res://assets/audio/combat/weapon_handling/weapon_handling_03.ogg"
+      ]
+    },
+    "card_contact": {
+      "loop": false,
+      "bus": "UI",
+      "files": [
+        "res://assets/audio/s3/card_contact/card_contact_01.ogg",
+        "res://assets/audio/s3/card_contact/card_contact_02.ogg",
+        "res://assets/audio/s3/card_contact/card_contact_03.ogg"
+      ]
+    },
+    "card_shuffle": {
+      "loop": false,
+      "bus": "UI",
+      "files": [
+        "res://assets/audio/s3/card_shuffle/card_shuffle_01.ogg",
+        "res://assets/audio/s3/card_shuffle/card_shuffle_02.ogg"
+      ]
+    },
+    "door_lock": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/door_lock/door_lock_01.ogg",
+        "res://assets/audio/s3/door_lock/door_lock_02.ogg"
+      ]
+    },
+    "door_locked": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/door_locked/door_locked_01.ogg"
+      ]
+    },
+    "door_open": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/door_open/door_open_01.ogg"
+      ]
+    },
+    "door_iron": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/door_iron/door_iron_01.ogg"
+      ]
+    },
+    "door_misc": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/door_misc/door_misc_01.ogg",
+        "res://assets/audio/s3/door_misc/door_misc_02.ogg",
+        "res://assets/audio/s3/door_misc/door_misc_03.ogg",
+        "res://assets/audio/s3/door_misc/door_misc_04.ogg",
+        "res://assets/audio/s3/door_misc/door_misc_05.ogg"
+      ]
+    },
+    "steps_wood": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/steps_wood/steps_wood_01.ogg",
+        "res://assets/audio/s3/steps_wood/steps_wood_02.ogg",
+        "res://assets/audio/s3/steps_wood/steps_wood_03.ogg",
+        "res://assets/audio/s3/steps_wood/steps_wood_04.ogg",
+        "res://assets/audio/s3/steps_wood/steps_wood_05.ogg",
+        "res://assets/audio/s3/steps_wood/steps_wood_06.ogg",
+        "res://assets/audio/s3/steps_wood/steps_wood_07.ogg"
+      ]
+    },
+    "steps_wet": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/steps_wet/steps_wet_01.ogg",
+        "res://assets/audio/s3/steps_wet/steps_wet_02.ogg",
+        "res://assets/audio/s3/steps_wet/steps_wet_03.ogg"
+      ]
+    },
+    "steps_hard": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/steps_hard/steps_hard_01.ogg",
+        "res://assets/audio/s3/steps_hard/steps_hard_02.ogg"
+      ]
+    },
+    "steps_stone": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/steps_stone/steps_stone_01.ogg"
+      ]
+    },
+    "cash_purchase": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/cash_purchase/cash_purchase_01.ogg"
+      ]
+    },
+    "cash_coin": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/cash_coin/cash_coin_01.ogg"
+      ]
+    },
+    "bottle_open": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/bottle_open/bottle_open_01.ogg"
+      ]
+    },
+    "bottle_close": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/bottle_close/bottle_close_01.ogg"
+      ]
+    },
+    "item_handle": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/item_handle/item_handle_01.ogg",
+        "res://assets/audio/s3/item_handle/item_handle_02.ogg"
+      ]
+    },
+    "switch": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/switch/switch_01.ogg",
+        "res://assets/audio/s3/switch/switch_02.ogg"
+      ]
+    },
+    "glass_contact": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/glass_contact/glass_contact_01.ogg",
+        "res://assets/audio/s3/glass_contact/glass_contact_02.ogg",
+        "res://assets/audio/s3/glass_contact/glass_contact_03.ogg",
+        "res://assets/audio/s3/glass_contact/glass_contact_04.ogg",
+        "res://assets/audio/s3/glass_contact/glass_contact_05.ogg",
+        "res://assets/audio/s3/glass_contact/glass_contact_06.ogg"
+      ]
+    },
+    "glass_break": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/glass_break/glass_break_01.ogg"
+      ]
+    },
+    "metal_contact": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/metal_contact/metal_contact_01.ogg",
+        "res://assets/audio/s3/metal_contact/metal_contact_02.ogg",
+        "res://assets/audio/s3/metal_contact/metal_contact_03.ogg",
+        "res://assets/audio/s3/metal_contact/metal_contact_04.ogg",
+        "res://assets/audio/s3/metal_contact/metal_contact_05.ogg",
+        "res://assets/audio/s3/metal_contact/metal_contact_06.ogg"
+      ]
+    },
+    "metal_impact": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/metal_impact/metal_impact_01.ogg",
+        "res://assets/audio/s3/metal_impact/metal_impact_02.ogg"
+      ]
+    },
+    "physical_impact": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/physical_impact/physical_impact_01.ogg",
+        "res://assets/audio/s3/physical_impact/physical_impact_02.ogg",
+        "res://assets/audio/s3/physical_impact/physical_impact_03.ogg"
+      ]
+    },
+    "rain_outside": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/rain_outside/rain_outside_01.ogg",
+        "res://assets/audio/s3/rain_outside/rain_outside_02.ogg",
+        "res://assets/audio/s3/rain_outside/rain_outside_03.ogg",
+        "res://assets/audio/s3/rain_outside/rain_outside_04.ogg"
+      ]
+    },
+    "rain_window": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/rain_window/rain_window_01.ogg"
+      ]
+    },
+    "rain_gutter": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/rain_gutter/rain_gutter_01.ogg"
+      ]
+    },
+    "traffic_distant": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/traffic_distant/traffic_distant_01.ogg"
+      ]
+    },
+    "construction_distant": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/construction_distant/construction_distant_01.ogg"
+      ]
+    },
+    "device_hum": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/device_hum/device_hum_01.ogg"
+      ]
+    },
+    "broken_motor": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/broken_motor/broken_motor_01.ogg"
+      ]
+    },
+    "machinery_ambient": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/machinery_ambient/machinery_ambient_01.ogg",
+        "res://assets/audio/s3/machinery_ambient/machinery_ambient_02.ogg",
+        "res://assets/audio/s3/machinery_ambient/machinery_ambient_03.ogg",
+        "res://assets/audio/s3/machinery_ambient/machinery_ambient_04.ogg",
+        "res://assets/audio/s3/machinery_ambient/machinery_ambient_05.ogg",
+        "res://assets/audio/s3/machinery_ambient/machinery_ambient_06.ogg"
+      ]
+    },
+    "pump_ambient": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/pump_ambient/pump_ambient_01.ogg",
+        "res://assets/audio/s3/pump_ambient/pump_ambient_02.ogg"
+      ]
+    },
+    "warning_alarm": {
+      "loop": true,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/warning_alarm/warning_alarm_01.ogg",
+        "res://assets/audio/s3/warning_alarm/warning_alarm_02.ogg",
+        "res://assets/audio/s3/warning_alarm/warning_alarm_03.ogg"
+      ]
+    },
+    "boiling": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/boiling/boiling_01.ogg"
+      ]
+    },
+    "water_flow": {
+      "loop": true,
+      "bus": "Ambience",
+      "files": [
+        "res://assets/audio/s3/water_flow/water_flow_01.ogg"
+      ]
+    },
+    "servo_motion": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/servo_motion/servo_motion_01.ogg"
+      ]
+    },
+    "machine_power_off": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/machine_power_off/machine_power_off_01.ogg"
+      ]
+    },
+    "power_up": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/power_up/power_up_01.ogg"
+      ]
+    },
+    "power_down": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/power_down/power_down_01.ogg"
+      ]
+    },
+    "electric_crackle": {
+      "loop": true,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/electric_crackle/electric_crackle_01.ogg"
+      ]
+    },
+    "electric_snap": {
+      "loop": true,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/electric_snap/electric_snap_01.ogg"
+      ]
+    },
+    "electric_hit": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/electric_hit/electric_hit_01.ogg"
+      ]
+    },
+    "electric_shield_hit": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/electric_shield_hit/electric_shield_hit_01.ogg"
+      ]
+    },
+    "electric_ground_hit": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/electric_ground_hit/electric_ground_hit_01.ogg"
+      ]
+    },
+    "electric_charge_start": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/electric_charge_start/electric_charge_start_01.ogg"
+      ]
+    },
+    "door_lock_closed": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/door_lock/door_lock_01.ogg"
+      ]
+    },
+    "door_lock_opened": {
+      "loop": false,
+      "bus": "SFX",
+      "files": [
+        "res://assets/audio/s3/door_lock/door_lock_02.ogg"
+      ]
+    }
+  },
+  "legacy_relative_path_aliases": {
+    "audio/blade_light/blade_light_01.ogg": "res://assets/audio/combat/blade_light/blade_light_01.ogg",
+    "audio/blade_light/blade_light_02.ogg": "res://assets/audio/combat/blade_light/blade_light_02.ogg",
+    "audio/blade_light/blade_light_03.ogg": "res://assets/audio/combat/blade_light/blade_light_03.ogg",
+    "audio/blade_light/blade_light_04.ogg": "res://assets/audio/combat/blade_light/blade_light_04.ogg",
+    "audio/blade_heavy/blade_heavy_01.ogg": "res://assets/audio/combat/blade_heavy/blade_heavy_01.ogg",
+    "audio/blade_heavy/blade_heavy_02.ogg": "res://assets/audio/combat/blade_heavy/blade_heavy_02.ogg",
+    "audio/blade_heavy/blade_heavy_03.ogg": "res://assets/audio/combat/blade_heavy/blade_heavy_03.ogg",
+    "audio/blade_heavy/blade_heavy_04.ogg": "res://assets/audio/combat/blade_heavy/blade_heavy_04.ogg",
+    "audio/block/block_01.ogg": "res://assets/audio/combat/block/block_01.ogg",
+    "audio/block/block_02.ogg": "res://assets/audio/combat/block/block_02.ogg",
+    "audio/block/block_03.ogg": "res://assets/audio/combat/block/block_03.ogg",
+    "audio/block/block_04.ogg": "res://assets/audio/combat/block/block_04.ogg",
+    "audio/parry/parry_01.ogg": "res://assets/audio/combat/parry/parry_01.ogg",
+    "audio/parry/parry_02.ogg": "res://assets/audio/combat/parry/parry_02.ogg",
+    "audio/parry/parry_03.ogg": "res://assets/audio/combat/parry/parry_03.ogg",
+    "audio/parry/parry_04.ogg": "res://assets/audio/combat/parry/parry_04.ogg",
+    "audio/parry/parry_05.ogg": "res://assets/audio/combat/parry/parry_05.ogg",
+    "audio/dodge_whoosh/dodge_whoosh_01.ogg": "res://assets/audio/combat/dodge_whoosh/dodge_whoosh_01.ogg",
+    "audio/dodge_whoosh/dodge_whoosh_02.ogg": "res://assets/audio/combat/dodge_whoosh/dodge_whoosh_02.ogg",
+    "audio/dodge_whoosh/dodge_whoosh_03.ogg": "res://assets/audio/combat/dodge_whoosh/dodge_whoosh_03.ogg",
+    "audio/dodge_whoosh/dodge_whoosh_04.ogg": "res://assets/audio/combat/dodge_whoosh/dodge_whoosh_04.ogg",
+    "audio/heavy_whoosh/heavy_whoosh_01.ogg": "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_01.ogg",
+    "audio/heavy_whoosh/heavy_whoosh_02.ogg": "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_02.ogg",
+    "audio/heavy_whoosh/heavy_whoosh_03.ogg": "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_03.ogg",
+    "audio/heavy_whoosh/heavy_whoosh_04.ogg": "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_04.ogg",
+    "audio/heavy_whoosh/heavy_whoosh_05.ogg": "res://assets/audio/combat/heavy_whoosh/heavy_whoosh_05.ogg",
+    "audio/hit_flesh/hit_flesh_01.ogg": "res://assets/audio/combat/hit_flesh/hit_flesh_01.ogg",
+    "audio/hit_flesh/hit_flesh_02.ogg": "res://assets/audio/combat/hit_flesh/hit_flesh_02.ogg",
+    "audio/hit_flesh/hit_flesh_03.ogg": "res://assets/audio/combat/hit_flesh/hit_flesh_03.ogg",
+    "audio/hit_flesh/hit_flesh_04.ogg": "res://assets/audio/combat/hit_flesh/hit_flesh_04.ogg",
+    "audio/hit_flesh/hit_flesh_05.ogg": "res://assets/audio/combat/hit_flesh/hit_flesh_05.ogg",
+    "audio/hit_flesh/hit_flesh_06.ogg": "res://assets/audio/combat/hit_flesh/hit_flesh_06.ogg",
+    "audio/hit_heavy/hit_heavy_01.ogg": "res://assets/audio/combat/hit_heavy/hit_heavy_01.ogg",
+    "audio/hit_heavy/hit_heavy_02.ogg": "res://assets/audio/combat/hit_heavy/hit_heavy_02.ogg",
+    "audio/hit_heavy/hit_heavy_03.ogg": "res://assets/audio/combat/hit_heavy/hit_heavy_03.ogg",
+    "audio/hit_heavy/hit_heavy_04.ogg": "res://assets/audio/combat/hit_heavy/hit_heavy_04.ogg",
+    "audio/hit_armor/hit_armor_01.ogg": "res://assets/audio/combat/hit_armor/hit_armor_01.ogg",
+    "audio/hit_armor/hit_armor_02.ogg": "res://assets/audio/combat/hit_armor/hit_armor_02.ogg",
+    "audio/hit_armor/hit_armor_03.ogg": "res://assets/audio/combat/hit_armor/hit_armor_03.ogg",
+    "audio/guard_break/guard_break_01.ogg": "res://assets/audio/combat/guard_break/guard_break_01.ogg",
+    "audio/guard_break/guard_break_02.ogg": "res://assets/audio/combat/guard_break/guard_break_02.ogg",
+    "audio/guard_break/guard_break_03.ogg": "res://assets/audio/combat/guard_break/guard_break_03.ogg",
+    "audio/fall/fall_01.ogg": "res://assets/audio/combat/fall/fall_01.ogg",
+    "audio/fall/fall_02.ogg": "res://assets/audio/combat/fall/fall_02.ogg",
+    "audio/fall/fall_03.ogg": "res://assets/audio/combat/fall/fall_03.ogg",
+    "audio/fall/fall_04.ogg": "res://assets/audio/combat/fall/fall_04.ogg",
+    "audio/footstep_stone/footstep_stone_01.ogg": "res://assets/audio/combat/footstep_stone/footstep_stone_01.ogg",
+    "audio/footstep_stone/footstep_stone_02.ogg": "res://assets/audio/combat/footstep_stone/footstep_stone_02.ogg",
+    "audio/footstep_stone/footstep_stone_03.ogg": "res://assets/audio/combat/footstep_stone/footstep_stone_03.ogg",
+    "audio/footstep_stone/footstep_stone_04.ogg": "res://assets/audio/combat/footstep_stone/footstep_stone_04.ogg",
+    "audio/footstep_stone/footstep_stone_05.ogg": "res://assets/audio/combat/footstep_stone/footstep_stone_05.ogg",
+    "audio/footstep_stone/footstep_stone_06.ogg": "res://assets/audio/combat/footstep_stone/footstep_stone_06.ogg",
+    "audio/cloth/cloth_01.ogg": "res://assets/audio/combat/cloth/cloth_01.ogg",
+    "audio/cloth/cloth_02.ogg": "res://assets/audio/combat/cloth/cloth_02.ogg",
+    "audio/cloth/cloth_03.ogg": "res://assets/audio/combat/cloth/cloth_03.ogg",
+    "audio/cloth/cloth_04.ogg": "res://assets/audio/combat/cloth/cloth_04.ogg",
+    "audio/footstep_wet/footstep_wet_01.ogg": "res://assets/audio/combat/footstep_wet/footstep_wet_01.ogg",
+    "audio/footstep_wet/footstep_wet_02.ogg": "res://assets/audio/combat/footstep_wet/footstep_wet_02.ogg",
+    "audio/weapon_handling/weapon_handling_01.ogg": "res://assets/audio/combat/weapon_handling/weapon_handling_01.ogg",
+    "audio/weapon_handling/weapon_handling_02.ogg": "res://assets/audio/combat/weapon_handling/weapon_handling_02.ogg",
+    "audio/weapon_handling/weapon_handling_03.ogg": "res://assets/audio/combat/weapon_handling/weapon_handling_03.ogg",
+    "s3/audio/card_contact/card_contact_01.ogg": "res://assets/audio/s3/card_contact/card_contact_01.ogg",
+    "s3/audio/card_contact/card_contact_02.ogg": "res://assets/audio/s3/card_contact/card_contact_02.ogg",
+    "s3/audio/card_contact/card_contact_03.ogg": "res://assets/audio/s3/card_contact/card_contact_03.ogg",
+    "s3/audio/card_shuffle/card_shuffle_01.ogg": "res://assets/audio/s3/card_shuffle/card_shuffle_01.ogg",
+    "s3/audio/card_shuffle/card_shuffle_02.ogg": "res://assets/audio/s3/card_shuffle/card_shuffle_02.ogg",
+    "s3/audio/door_lock/door_lock_01.ogg": "res://assets/audio/s3/door_lock/door_lock_01.ogg",
+    "s3/audio/door_lock/door_lock_02.ogg": "res://assets/audio/s3/door_lock/door_lock_02.ogg",
+    "s3/audio/door_locked/door_locked_01.ogg": "res://assets/audio/s3/door_locked/door_locked_01.ogg",
+    "s3/audio/door_open/door_open_01.ogg": "res://assets/audio/s3/door_open/door_open_01.ogg",
+    "s3/audio/door_iron/door_iron_01.ogg": "res://assets/audio/s3/door_iron/door_iron_01.ogg",
+    "s3/audio/door_misc/door_misc_01.ogg": "res://assets/audio/s3/door_misc/door_misc_01.ogg",
+    "s3/audio/door_misc/door_misc_02.ogg": "res://assets/audio/s3/door_misc/door_misc_02.ogg",
+    "s3/audio/door_misc/door_misc_03.ogg": "res://assets/audio/s3/door_misc/door_misc_03.ogg",
+    "s3/audio/door_misc/door_misc_04.ogg": "res://assets/audio/s3/door_misc/door_misc_04.ogg",
+    "s3/audio/door_misc/door_misc_05.ogg": "res://assets/audio/s3/door_misc/door_misc_05.ogg",
+    "s3/audio/steps_wood/steps_wood_01.ogg": "res://assets/audio/s3/steps_wood/steps_wood_01.ogg",
+    "s3/audio/steps_wood/steps_wood_02.ogg": "res://assets/audio/s3/steps_wood/steps_wood_02.ogg",
+    "s3/audio/steps_wood/steps_wood_03.ogg": "res://assets/audio/s3/steps_wood/steps_wood_03.ogg",
+    "s3/audio/steps_wood/steps_wood_04.ogg": "res://assets/audio/s3/steps_wood/steps_wood_04.ogg",
+    "s3/audio/steps_wood/steps_wood_05.ogg": "res://assets/audio/s3/steps_wood/steps_wood_05.ogg",
+    "s3/audio/steps_wood/steps_wood_06.ogg": "res://assets/audio/s3/steps_wood/steps_wood_06.ogg",
+    "s3/audio/steps_wood/steps_wood_07.ogg": "res://assets/audio/s3/steps_wood/steps_wood_07.ogg",
+    "s3/audio/steps_wet/steps_wet_01.ogg": "res://assets/audio/s3/steps_wet/steps_wet_01.ogg",
+    "s3/audio/steps_wet/steps_wet_02.ogg": "res://assets/audio/s3/steps_wet/steps_wet_02.ogg",
+    "s3/audio/steps_wet/steps_wet_03.ogg": "res://assets/audio/s3/steps_wet/steps_wet_03.ogg",
+    "s3/audio/steps_hard/steps_hard_01.ogg": "res://assets/audio/s3/steps_hard/steps_hard_01.ogg",
+    "s3/audio/steps_hard/steps_hard_02.ogg": "res://assets/audio/s3/steps_hard/steps_hard_02.ogg",
+    "s3/audio/steps_stone/steps_stone_01.ogg": "res://assets/audio/s3/steps_stone/steps_stone_01.ogg",
+    "s3/audio/cash_purchase/cash_purchase_01.ogg": "res://assets/audio/s3/cash_purchase/cash_purchase_01.ogg",
+    "s3/audio/cash_coin/cash_coin_01.ogg": "res://assets/audio/s3/cash_coin/cash_coin_01.ogg",
+    "s3/audio/bottle_open/bottle_open_01.ogg": "res://assets/audio/s3/bottle_open/bottle_open_01.ogg",
+    "s3/audio/bottle_close/bottle_close_01.ogg": "res://assets/audio/s3/bottle_close/bottle_close_01.ogg",
+    "s3/audio/item_handle/item_handle_01.ogg": "res://assets/audio/s3/item_handle/item_handle_01.ogg",
+    "s3/audio/item_handle/item_handle_02.ogg": "res://assets/audio/s3/item_handle/item_handle_02.ogg",
+    "s3/audio/switch/switch_01.ogg": "res://assets/audio/s3/switch/switch_01.ogg",
+    "s3/audio/switch/switch_02.ogg": "res://assets/audio/s3/switch/switch_02.ogg",
+    "s3/audio/glass_contact/glass_contact_01.ogg": "res://assets/audio/s3/glass_contact/glass_contact_01.ogg",
+    "s3/audio/glass_contact/glass_contact_02.ogg": "res://assets/audio/s3/glass_contact/glass_contact_02.ogg",
+    "s3/audio/glass_contact/glass_contact_03.ogg": "res://assets/audio/s3/glass_contact/glass_contact_03.ogg",
+    "s3/audio/glass_contact/glass_contact_04.ogg": "res://assets/audio/s3/glass_contact/glass_contact_04.ogg",
+    "s3/audio/glass_contact/glass_contact_05.ogg": "res://assets/audio/s3/glass_contact/glass_contact_05.ogg",
+    "s3/audio/glass_contact/glass_contact_06.ogg": "res://assets/audio/s3/glass_contact/glass_contact_06.ogg",
+    "s3/audio/glass_break/glass_break_01.ogg": "res://assets/audio/s3/glass_break/glass_break_01.ogg",
+    "s3/audio/metal_contact/metal_contact_01.ogg": "res://assets/audio/s3/metal_contact/metal_contact_01.ogg",
+    "s3/audio/metal_contact/metal_contact_02.ogg": "res://assets/audio/s3/metal_contact/metal_contact_02.ogg",
+    "s3/audio/metal_contact/metal_contact_03.ogg": "res://assets/audio/s3/metal_contact/metal_contact_03.ogg",
+    "s3/audio/metal_contact/metal_contact_04.ogg": "res://assets/audio/s3/metal_contact/metal_contact_04.ogg",
+    "s3/audio/metal_contact/metal_contact_05.ogg": "res://assets/audio/s3/metal_contact/metal_contact_05.ogg",
+    "s3/audio/metal_contact/metal_contact_06.ogg": "res://assets/audio/s3/metal_contact/metal_contact_06.ogg",
+    "s3/audio/metal_impact/metal_impact_01.ogg": "res://assets/audio/s3/metal_impact/metal_impact_01.ogg",
+    "s3/audio/metal_impact/metal_impact_02.ogg": "res://assets/audio/s3/metal_impact/metal_impact_02.ogg",
+    "s3/audio/physical_impact/physical_impact_01.ogg": "res://assets/audio/s3/physical_impact/physical_impact_01.ogg",
+    "s3/audio/physical_impact/physical_impact_02.ogg": "res://assets/audio/s3/physical_impact/physical_impact_02.ogg",
+    "s3/audio/physical_impact/physical_impact_03.ogg": "res://assets/audio/s3/physical_impact/physical_impact_03.ogg",
+    "s3/audio/rain_outside/rain_outside_01.ogg": "res://assets/audio/s3/rain_outside/rain_outside_01.ogg",
+    "s3/audio/rain_outside/rain_outside_02.ogg": "res://assets/audio/s3/rain_outside/rain_outside_02.ogg",
+    "s3/audio/rain_outside/rain_outside_03.ogg": "res://assets/audio/s3/rain_outside/rain_outside_03.ogg",
+    "s3/audio/rain_outside/rain_outside_04.ogg": "res://assets/audio/s3/rain_outside/rain_outside_04.ogg",
+    "s3/audio/rain_window/rain_window_01.ogg": "res://assets/audio/s3/rain_window/rain_window_01.ogg",
+    "s3/audio/rain_gutter/rain_gutter_01.ogg": "res://assets/audio/s3/rain_gutter/rain_gutter_01.ogg",
+    "s3/audio/traffic_distant/traffic_distant_01.ogg": "res://assets/audio/s3/traffic_distant/traffic_distant_01.ogg",
+    "s3/audio/construction_distant/construction_distant_01.ogg": "res://assets/audio/s3/construction_distant/construction_distant_01.ogg",
+    "s3/audio/device_hum/device_hum_01.ogg": "res://assets/audio/s3/device_hum/device_hum_01.ogg",
+    "s3/audio/broken_motor/broken_motor_01.ogg": "res://assets/audio/s3/broken_motor/broken_motor_01.ogg",
+    "s3/audio/machinery_ambient/machinery_ambient_01.ogg": "res://assets/audio/s3/machinery_ambient/machinery_ambient_01.ogg",
+    "s3/audio/machinery_ambient/machinery_ambient_02.ogg": "res://assets/audio/s3/machinery_ambient/machinery_ambient_02.ogg",
+    "s3/audio/machinery_ambient/machinery_ambient_03.ogg": "res://assets/audio/s3/machinery_ambient/machinery_ambient_03.ogg",
+    "s3/audio/machinery_ambient/machinery_ambient_04.ogg": "res://assets/audio/s3/machinery_ambient/machinery_ambient_04.ogg",
+    "s3/audio/machinery_ambient/machinery_ambient_05.ogg": "res://assets/audio/s3/machinery_ambient/machinery_ambient_05.ogg",
+    "s3/audio/machinery_ambient/machinery_ambient_06.ogg": "res://assets/audio/s3/machinery_ambient/machinery_ambient_06.ogg",
+    "s3/audio/pump_ambient/pump_ambient_01.ogg": "res://assets/audio/s3/pump_ambient/pump_ambient_01.ogg",
+    "s3/audio/pump_ambient/pump_ambient_02.ogg": "res://assets/audio/s3/pump_ambient/pump_ambient_02.ogg",
+    "s3/audio/warning_alarm/warning_alarm_01.ogg": "res://assets/audio/s3/warning_alarm/warning_alarm_01.ogg",
+    "s3/audio/warning_alarm/warning_alarm_02.ogg": "res://assets/audio/s3/warning_alarm/warning_alarm_02.ogg",
+    "s3/audio/warning_alarm/warning_alarm_03.ogg": "res://assets/audio/s3/warning_alarm/warning_alarm_03.ogg",
+    "s3/audio/boiling/boiling_01.ogg": "res://assets/audio/s3/boiling/boiling_01.ogg",
+    "s3/audio/water_flow/water_flow_01.ogg": "res://assets/audio/s3/water_flow/water_flow_01.ogg",
+    "s3/audio/servo_motion/servo_motion_01.ogg": "res://assets/audio/s3/servo_motion/servo_motion_01.ogg",
+    "s3/audio/machine_power_off/machine_power_off_01.ogg": "res://assets/audio/s3/machine_power_off/machine_power_off_01.ogg",
+    "s3/audio/power_up/power_up_01.ogg": "res://assets/audio/s3/power_up/power_up_01.ogg",
+    "s3/audio/power_down/power_down_01.ogg": "res://assets/audio/s3/power_down/power_down_01.ogg",
+    "s3/audio/electric_crackle/electric_crackle_01.ogg": "res://assets/audio/s3/electric_crackle/electric_crackle_01.ogg",
+    "s3/audio/electric_snap/electric_snap_01.ogg": "res://assets/audio/s3/electric_snap/electric_snap_01.ogg",
+    "s3/audio/electric_hit/electric_hit_01.ogg": "res://assets/audio/s3/electric_hit/electric_hit_01.ogg",
+    "s3/audio/electric_shield_hit/electric_shield_hit_01.ogg": "res://assets/audio/s3/electric_shield_hit/electric_shield_hit_01.ogg",
+    "s3/audio/electric_ground_hit/electric_ground_hit_01.ogg": "res://assets/audio/s3/electric_ground_hit/electric_ground_hit_01.ogg",
+    "s3/audio/electric_charge_start/electric_charge_start_01.ogg": "res://assets/audio/s3/electric_charge_start/electric_charge_start_01.ogg"
+  },
+  "missing_bgm": [
+    "BGM01",
+    "BGM02",
+    "BGM03",
+    "BGM04",
+    "BGM05",
+    "BGM06",
+    "BGM07",
+    "BGM08"
+  ]
+}

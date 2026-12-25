@@ -1,0 +1,11 @@
+Godot 4.8 headless 独立导入 37 个 GLB；4 个 furniture_placement.tscn 加载/实例化、37 个位置/旋转及 22 个交互站位核验通过；零失败。
+四间家具包围框互不重叠、不占用 1.2m 主通行带，白点站位未落入任何家具 footprint；Blender 独立重导入 37 个 GLB，实测尺寸与 layout.json 差值全部小于 0.03m。
+验证仅是独立资产及装配模板，不等于夜莺本体剧情、碰撞、性能与交易已接入。
+
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+SCENE 01_BAR models 10
+SCENE 02_CLINIC models 9
+SCENE 03_ALIMENTARI models 8
+SCENE 04_REPAIR models 10
+PLACEMENT CHECK models=37 failures=0

@@ -2,676 +2,841 @@
  "anchors": {
   "btp-scavshield-slash-0": {
    "base_px": [
-    86,
-    54
+    91,
+    44
    ],
    "tip_px": [
-    112,
-    48
+    117,
+    38
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-1": {
    "base_px": [
-    85,
-    55
+    90,
+    45
    ],
    "tip_px": [
-    111,
-    49
+    116,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-2": {
    "base_px": [
-    96,
-    71
+    107,
+    63
    ],
    "tip_px": [
-    122,
-    65
+    133,
+    57
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-3": {
    "base_px": [
-    100,
-    72
+    111,
+    64
    ],
    "tip_px": [
-    126,
-    66
+    137,
+    58
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-4": {
    "base_px": [
-    103,
-    75
+    112,
+    66
    ],
    "tip_px": [
-    129,
-    69
+    138,
+    60
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-5": {
    "base_px": [
-    103,
-    73
+    112,
+    64
    ],
    "tip_px": [
-    129,
-    67
+    138,
+    58
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-6": {
    "base_px": [
-    101,
-    72
+    112,
+    64
    ],
    "tip_px": [
-    127,
-    66
+    138,
+    58
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-7": {
    "base_px": [
-    92,
-    56
+    98,
+    46
    ],
    "tip_px": [
-    118,
-    50
+    124,
+    40
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-8": {
    "base_px": [
-    89,
-    55
+    95,
+    45
    ],
    "tip_px": [
-    115,
-    49
+    121,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-9": {
    "base_px": [
-    89,
-    55
+    95,
+    45
    ],
    "tip_px": [
-    115,
-    49
+    121,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-10": {
    "base_px": [
-    88,
-    55
+    94,
+    45
    ],
    "tip_px": [
-    114,
-    49
+    120,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-slash-11": {
    "base_px": [
-    88,
-    55
+    94,
+    45
    ],
    "tip_px": [
-    114,
-    49
+    120,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-0": {
    "base_px": [
-    86,
-    54
+    92,
+    44
    ],
    "tip_px": [
-    112,
-    48
+    118,
+    38
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-1": {
    "base_px": [
-    101,
-    51
+    93,
+    38
    ],
    "tip_px": [
-    127,
-    45
+    119,
+    32
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-2": {
    "base_px": [
-    100,
-    49
+    93,
+    40
    ],
    "tip_px": [
-    126,
-    43
+    119,
+    34
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-3": {
    "base_px": [
-    101,
-    49
+    93,
+    36
    ],
    "tip_px": [
-    127,
-    43
+    119,
+    30
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-4": {
    "base_px": [
-    102,
-    51
+    93,
+    38
    ],
    "tip_px": [
-    128,
-    45
+    119,
+    32
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-5": {
    "base_px": [
-    98,
-    72
+    108,
+    63
    ],
    "tip_px": [
-    124,
-    66
+    134,
+    57
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-6": {
    "base_px": [
-    102,
-    75
+    112,
+    67
    ],
    "tip_px": [
-    128,
-    69
+    138,
+    61
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-7": {
    "base_px": [
-    104,
-    77
+    114,
+    69
    ],
    "tip_px": [
-    130,
-    71
+    140,
+    63
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-8": {
    "base_px": [
-    104,
-    76
+    114,
+    68
    ],
    "tip_px": [
-    130,
-    70
+    140,
+    62
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-9": {
    "base_px": [
-    104,
-    75
+    113,
+    66
    ],
    "tip_px": [
-    130,
-    69
+    139,
+    60
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-10": {
    "base_px": [
-    93,
-    57
+    99,
+    47
    ],
    "tip_px": [
-    119,
-    51
+    125,
+    41
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavy-11": {
    "base_px": [
-    91,
-    56
+    97,
+    46
    ],
    "tip_px": [
-    117,
-    50
+    123,
+    40
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-0": {
    "base_px": [
-    104,
-    77
+    114,
+    69
    ],
    "tip_px": [
-    130,
-    71
+    140,
+    63
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-1": {
    "base_px": [
-    105,
-    80
+    115,
+    72
    ],
    "tip_px": [
-    131,
-    74
+    141,
+    66
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-2": {
    "base_px": [
-    106,
-    78
+    116,
+    70
    ],
    "tip_px": [
-    132,
-    72
+    142,
+    64
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-3": {
    "base_px": [
-    104,
-    77
+    115,
+    69
    ],
    "tip_px": [
-    130,
-    71
+    141,
+    63
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-4": {
    "base_px": [
-    95,
-    60
+    101,
+    50
    ],
    "tip_px": [
-    121,
-    54
+    127,
+    44
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-5": {
    "base_px": [
-    94,
-    57
+    100,
+    47
    ],
    "tip_px": [
-    120,
-    51
+    126,
+    41
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-6": {
    "base_px": [
-    93,
-    57
+    100,
+    47
    ],
    "tip_px": [
-    119,
-    51
+    126,
+    41
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-7": {
    "base_px": [
-    92,
-    56
+    98,
+    46
    ],
    "tip_px": [
-    118,
-    50
+    124,
+    40
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-8": {
    "base_px": [
-    91,
-    55
+    97,
+    45
    ],
    "tip_px": [
-    117,
-    49
+    123,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-9": {
    "base_px": [
-    90,
-    55
+    96,
+    45
    ],
    "tip_px": [
-    116,
-    49
+    122,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-10": {
    "base_px": [
-    89,
-    55
+    95,
+    45
    ],
    "tip_px": [
-    115,
-    49
+    121,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyhit-11": {
    "base_px": [
-    88,
-    55
+    94,
+    45
    ],
    "tip_px": [
-    114,
-    49
+    120,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-0": {
    "base_px": [
-    104,
-    77
+    114,
+    69
    ],
    "tip_px": [
-    130,
-    71
+    140,
+    63
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-1": {
    "base_px": [
-    107,
-    80
+    117,
+    73
    ],
    "tip_px": [
-    133,
-    74
+    143,
+    67
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-2": {
    "base_px": [
-    108,
-    81
+    119,
+    76
    ],
    "tip_px": [
-    134,
-    75
+    145,
+    70
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-3": {
    "base_px": [
-    109,
-    83
+    119,
+    75
    ],
    "tip_px": [
-    135,
-    77
+    145,
+    69
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-4": {
    "base_px": [
-    95,
-    89
+    101,
+    80
    ],
    "tip_px": [
-    121,
-    83
+    127,
+    74
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-5": {
    "base_px": [
-    94,
-    88
+    100,
+    77
    ],
    "tip_px": [
-    120,
-    82
+    126,
+    71
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-6": {
    "base_px": [
-    97,
-    60
+    102,
+    50
    ],
    "tip_px": [
-    123,
-    54
+    128,
+    44
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-7": {
    "base_px": [
-    94,
-    57
+    100,
+    47
    ],
    "tip_px": [
-    120,
-    51
+    126,
+    41
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-8": {
    "base_px": [
-    93,
-    57
+    99,
+    47
    ],
    "tip_px": [
-    119,
-    51
+    125,
+    41
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-9": {
    "base_px": [
-    91,
-    56
+    97,
+    46
    ],
    "tip_px": [
-    117,
-    50
+    123,
+    40
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-10": {
    "base_px": [
-    90,
-    55
+    96,
+    45
    ],
    "tip_px": [
-    116,
-    49
+    122,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavymiss-11": {
    "base_px": [
-    88,
-    55
+    94,
+    45
    ],
    "tip_px": [
-    114,
-    49
+    120,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-0": {
    "base_px": [
-    102,
-    74
+    111,
+    65
    ],
    "tip_px": [
-    128,
-    68
+    137,
+    59
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-1": {
    "base_px": [
-    99,
-    44
+    96,
+    29
    ],
    "tip_px": [
-    125,
-    38
+    122,
+    23
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-2": {
    "base_px": [
-    80,
-    76
+    86,
+    69
    ],
    "tip_px": [
-    106,
-    70
+    112,
+    63
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-3": {
    "base_px": [
-    79,
-    80
+    84,
+    69
    ],
    "tip_px": [
-    105,
-    74
+    110,
+    63
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-4": {
    "base_px": [
-    77,
-    77
+    83,
+    70
    ],
    "tip_px": [
-    103,
-    71
+    109,
+    64
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-5": {
    "base_px": [
-    79,
-    82
+    84,
+    71
    ],
    "tip_px": [
-    105,
-    76
+    110,
+    65
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-6": {
    "base_px": [
-    84,
-    56
+    90,
+    46
    ],
    "tip_px": [
-    110,
-    50
+    116,
+    40
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-7": {
    "base_px": [
-    85,
-    55
+    91,
+    45
    ],
    "tip_px": [
-    111,
-    49
+    117,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-8": {
    "base_px": [
-    86,
-    55
+    92,
+    45
    ],
    "tip_px": [
-    112,
-    49
+    118,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-9": {
    "base_px": [
-    88,
-    55
+    94,
+    45
    ],
    "tip_px": [
-    114,
-    49
+    120,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-10": {
    "base_px": [
-    88,
-    55
+    94,
+    45
    ],
    "tip_px": [
-    114,
-    49
+    120,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-heavyparried-11": {
    "base_px": [
-    88,
-    55
+    94,
+    45
    ],
    "tip_px": [
-    114,
-    49
+    120,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-parry-0": {
    "base_px": [
-    88,
-    55
+    94,
+    45
    ],
    "tip_px": [
-    114,
-    49
+    120,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-parry-1": {
+   "base_px": [
+    97,
+    31
+   ],
+   "tip_px": [
+    123,
+    25
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-2": {
+   "base_px": [
+    98,
+    32
+   ],
+   "tip_px": [
+    124,
+    26
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-3": {
+   "base_px": [
+    98,
+    33
+   ],
+   "tip_px": [
+    124,
+    27
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-4": {
+   "base_px": [
+    95,
+    33
+   ],
+   "tip_px": [
+    121,
+    27
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-5": {
+   "base_px": [
+    95,
+    33
+   ],
+   "tip_px": [
+    121,
+    27
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-6": {
+   "base_px": [
+    94,
+    45
+   ],
+   "tip_px": [
+    120,
+    39
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-7": {
+   "base_px": [
+    94,
+    45
+   ],
+   "tip_px": [
+    120,
+    39
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-8": {
+   "base_px": [
+    94,
+    45
+   ],
+   "tip_px": [
+    120,
+    39
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-9": {
+   "base_px": [
+    94,
+    45
+   ],
+   "tip_px": [
+    120,
+    39
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-10": {
+   "base_px": [
+    94,
+    45
+   ],
+   "tip_px": [
+    120,
+    39
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-parry-11": {
+   "base_px": [
+    94,
+    45
+   ],
+   "tip_px": [
+    120,
+    39
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-thrust-0": {
+   "base_px": [
+    92,
+    44
+   ],
+   "tip_px": [
+    118,
+    38
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-thrust-1": {
+   "base_px": [
+    107,
+    63
+   ],
+   "tip_px": [
+    133,
+    57
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-thrust-2": {
+   "base_px": [
+    112,
+    64
+   ],
+   "tip_px": [
+    138,
+    58
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-thrust-3": {
+   "base_px": [
+    113,
+    66
+   ],
+   "tip_px": [
+    139,
+    60
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavshield-thrust-4": {
    "base_px": [
     99,
     46
@@ -682,1701 +847,1195 @@
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
-  "btp-scavshield-parry-2": {
-   "base_px": [
-    101,
-    47
-   ],
-   "tip_px": [
-    127,
-    41
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-parry-3": {
-   "base_px": [
-    100,
-    48
-   ],
-   "tip_px": [
-    126,
-    42
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-parry-4": {
-   "base_px": [
-    99,
-    48
-   ],
-   "tip_px": [
-    125,
-    42
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-parry-5": {
-   "base_px": [
-    98,
-    48
-   ],
-   "tip_px": [
-    124,
-    42
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-parry-6": {
-   "base_px": [
-    88,
-    55
-   ],
-   "tip_px": [
-    114,
-    49
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-parry-7": {
-   "base_px": [
-    88,
-    55
-   ],
-   "tip_px": [
-    114,
-    49
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-parry-8": {
-   "base_px": [
-    88,
-    55
-   ],
-   "tip_px": [
-    114,
-    49
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-parry-9": {
-   "base_px": [
-    88,
-    55
-   ],
-   "tip_px": [
-    114,
-    49
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-parry-10": {
-   "base_px": [
-    88,
-    55
-   ],
-   "tip_px": [
-    114,
-    49
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-parry-11": {
-   "base_px": [
-    88,
-    55
-   ],
-   "tip_px": [
-    114,
-    49
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-thrust-0": {
-   "base_px": [
-    85,
-    54
-   ],
-   "tip_px": [
-    111,
-    48
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-thrust-1": {
-   "base_px": [
-    96,
-    71
-   ],
-   "tip_px": [
-    122,
-    65
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-thrust-2": {
-   "base_px": [
-    101,
-    72
-   ],
-   "tip_px": [
-    127,
-    66
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-thrust-3": {
-   "base_px": [
-    104,
-    75
-   ],
-   "tip_px": [
-    130,
-    69
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavshield-thrust-4": {
-   "base_px": [
-    93,
-    56
-   ],
-   "tip_px": [
-    119,
-    50
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
   "btp-scavshield-thrust-5": {
    "base_px": [
-    89,
-    55
+    95,
+    45
    ],
    "tip_px": [
-    115,
-    49
+    121,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-counter-0": {
    "base_px": [
-    100,
-    47
+    97,
+    32
    ],
    "tip_px": [
-    126,
-    41
+    123,
+    26
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-counter-1": {
    "base_px": [
-    101,
-    73
+    111,
+    64
    ],
    "tip_px": [
-    127,
-    67
+    137,
+    58
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-counter-2": {
    "base_px": [
-    104,
-    75
+    114,
+    67
    ],
    "tip_px": [
-    130,
-    69
+    140,
+    61
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-counter-3": {
    "base_px": [
-    105,
-    75
+    115,
+    67
    ],
    "tip_px": [
-    131,
-    69
+    141,
+    61
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-counter-4": {
    "base_px": [
-    105,
-    74
+    114,
+    65
    ],
    "tip_px": [
-    131,
-    68
+    140,
+    59
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-counter-5": {
    "base_px": [
-    94,
-    56
+    100,
+    46
    ],
    "tip_px": [
-    120,
-    50
+    126,
+    40
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-counter-6": {
    "base_px": [
-    91,
-    56
+    97,
+    46
    ],
    "tip_px": [
-    117,
-    50
+    123,
+    40
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavshield-counter-7": {
    "base_px": [
-    89,
-    55
+    95,
+    45
    ],
    "tip_px": [
-    115,
-    49
+    121,
+    39
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-0": {
    "base_px": [
-    90,
-    54
+    98,
+    52
    ],
    "tip_px": [
-    116,
-    48
+    124,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-1": {
    "base_px": [
-    89,
-    55
+    97,
+    53
    ],
    "tip_px": [
-    115,
-    49
+    123,
+    47
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-2": {
    "base_px": [
-    111,
-    60
+    105,
+    50
    ],
    "tip_px": [
-    137,
-    54
+    131,
+    44
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-3": {
    "base_px": [
-    115,
-    63
+    109,
+    51
    ],
    "tip_px": [
-    141,
-    57
+    135,
+    45
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-4": {
    "base_px": [
-    116,
-    64
+    111,
+    58
    ],
    "tip_px": [
-    142,
-    58
+    137,
+    52
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-5": {
    "base_px": [
-    117,
-    63
+    111,
+    56
    ],
    "tip_px": [
-    143,
-    57
+    137,
+    50
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-6": {
    "base_px": [
-    116,
-    61
+    110,
+    51
    ],
    "tip_px": [
-    142,
-    55
+    136,
+    45
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-7": {
    "base_px": [
-    96,
-    56
+    104,
+    53
    ],
    "tip_px": [
-    122,
-    50
+    130,
+    47
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-8": {
    "base_px": [
-    93,
-    55
+    101,
+    52
    ],
    "tip_px": [
-    119,
-    49
+    127,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-9": {
    "base_px": [
-    93,
-    55
+    101,
+    52
    ],
    "tip_px": [
-    119,
-    49
+    127,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-10": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-slash-11": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-0": {
    "base_px": [
-    90,
-    54
+    98,
+    51
    ],
    "tip_px": [
-    116,
-    48
+    124,
+    45
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-1": {
    "base_px": [
-    96,
-    24
+    95,
+    22
    ],
    "tip_px": [
-    122,
-    18
+    121,
+    16
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-2": {
    "base_px": [
-    96,
-    23
+    94,
+    21
    ],
    "tip_px": [
-    122,
-    17
+    120,
+    15
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-3": {
    "base_px": [
-    96,
-    21
+    94,
+    19
    ],
    "tip_px": [
-    122,
-    15
+    120,
+    13
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-4": {
    "base_px": [
-    98,
+    96,
     28
    ],
    "tip_px": [
-    124,
+    122,
     22
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-5": {
    "base_px": [
-    113,
-    63
+    106,
+    50
    ],
    "tip_px": [
-    139,
-    57
+    132,
+    44
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-6": {
    "base_px": [
-    116,
-    66
+    110,
+    54
    ],
    "tip_px": [
-    142,
-    60
+    136,
+    48
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-7": {
    "base_px": [
-    118,
-    68
+    112,
+    56
    ],
    "tip_px": [
-    144,
-    62
+    138,
+    50
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-8": {
    "base_px": [
-    118,
-    66
+    113,
+    60
    ],
    "tip_px": [
-    144,
-    60
+    139,
+    54
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-9": {
    "base_px": [
-    117,
-    65
+    112,
+    57
    ],
    "tip_px": [
-    143,
-    59
+    138,
+    51
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-10": {
    "base_px": [
-    97,
-    57
+    105,
+    55
    ],
    "tip_px": [
-    123,
-    51
+    131,
+    49
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavy-11": {
    "base_px": [
-    95,
-    56
+    103,
+    53
    ],
    "tip_px": [
-    121,
-    50
+    129,
+    47
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-0": {
    "base_px": [
-    118,
-    68
+    112,
+    56
    ],
    "tip_px": [
-    144,
-    62
+    138,
+    50
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-1": {
    "base_px": [
-    120,
-    70
+    114,
+    60
    ],
    "tip_px": [
-    146,
-    64
+    140,
+    54
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-2": {
    "base_px": [
-    120,
-    69
+    114,
+    57
    ],
    "tip_px": [
-    146,
-    63
+    140,
+    51
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-3": {
    "base_px": [
-    119,
-    68
+    113,
+    55
    ],
    "tip_px": [
-    145,
-    62
+    139,
+    49
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-4": {
    "base_px": [
-    99,
-    60
+    107,
+    57
    ],
    "tip_px": [
-    125,
-    54
+    133,
+    51
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-5": {
    "base_px": [
-    98,
-    57
+    106,
+    55
    ],
    "tip_px": [
-    124,
-    51
+    132,
+    49
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-6": {
    "base_px": [
-    97,
-    57
+    105,
+    54
    ],
    "tip_px": [
-    123,
-    51
+    131,
+    48
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-7": {
    "base_px": [
-    96,
-    56
+    104,
+    53
    ],
    "tip_px": [
-    122,
-    50
+    130,
+    47
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-8": {
    "base_px": [
-    95,
-    55
+    103,
+    52
    ],
    "tip_px": [
-    121,
-    49
+    129,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-9": {
    "base_px": [
-    94,
-    55
+    102,
+    52
    ],
    "tip_px": [
-    120,
-    49
+    128,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-10": {
    "base_px": [
-    93,
-    55
+    101,
+    52
    ],
    "tip_px": [
-    119,
-    49
+    127,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyhit-11": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-0": {
    "base_px": [
-    118,
-    68
+    112,
+    56
    ],
    "tip_px": [
-    144,
-    62
+    138,
+    50
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-1": {
    "base_px": [
-    121,
-    70
+    116,
+    62
    ],
    "tip_px": [
-    147,
-    64
+    142,
+    56
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-2": {
    "base_px": [
-    122,
-    73
+    117,
+    61
    ],
    "tip_px": [
-    148,
-    67
+    143,
+    55
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-3": {
    "base_px": [
-    122,
-    71
+    117,
+    61
    ],
    "tip_px": [
-    148,
-    65
+    143,
+    55
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-4": {
    "base_px": [
-    88,
-    81
+    104,
+    91
    ],
    "tip_px": [
-    114,
-    75
+    130,
+    85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-5": {
    "base_px": [
-    87,
-    81
+    104,
+    91
    ],
    "tip_px": [
-    113,
-    75
+    130,
+    85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-6": {
    "base_px": [
-    101,
-    60
+    109,
+    57
    ],
    "tip_px": [
-    127,
-    54
+    135,
+    51
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-7": {
    "base_px": [
-    98,
-    57
+    106,
+    55
    ],
    "tip_px": [
-    124,
-    51
+    132,
+    49
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-8": {
    "base_px": [
-    97,
-    57
+    105,
+    54
    ],
    "tip_px": [
-    123,
-    51
+    131,
+    48
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-9": {
    "base_px": [
-    95,
-    56
+    103,
+    53
    ],
    "tip_px": [
-    121,
-    50
+    129,
+    47
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-10": {
    "base_px": [
-    94,
-    55
+    102,
+    52
    ],
    "tip_px": [
-    120,
-    49
+    128,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavymiss-11": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-0": {
    "base_px": [
-    115,
-    64
+    110,
+    56
    ],
    "tip_px": [
-    141,
-    58
+    136,
+    50
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-1": {
    "base_px": [
-    75,
-    36
+    77,
+    25
    ],
    "tip_px": [
-    101,
-    30
+    103,
+    19
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-2": {
    "base_px": [
-    73,
-    72
+    89,
+    80
    ],
    "tip_px": [
-    99,
-    66
+    115,
+    74
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-3": {
    "base_px": [
-    71,
-    73
+    88,
+    80
    ],
    "tip_px": [
-    97,
-    67
+    114,
+    74
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-4": {
    "base_px": [
-    70,
-    73
+    86,
+    81
    ],
    "tip_px": [
-    96,
-    67
+    112,
+    75
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-5": {
    "base_px": [
-    71,
-    76
+    88,
+    83
    ],
    "tip_px": [
-    97,
-    70
+    114,
+    77
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-6": {
    "base_px": [
-    88,
-    56
+    96,
+    52
    ],
    "tip_px": [
-    114,
-    50
+    122,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-7": {
    "base_px": [
-    89,
-    55
+    97,
+    51
    ],
    "tip_px": [
-    115,
-    49
+    123,
+    45
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-8": {
    "base_px": [
-    90,
-    55
+    98,
+    52
    ],
    "tip_px": [
-    116,
-    49
+    124,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-9": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-10": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-heavyparried-11": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-0": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-1": {
    "base_px": [
-    76,
-    37
+    78,
+    27
    ],
    "tip_px": [
-    102,
-    31
+    104,
+    21
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-2": {
    "base_px": [
-    77,
-    37
+    79,
+    26
    ],
    "tip_px": [
-    103,
-    31
+    105,
+    20
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-3": {
    "base_px": [
-    76,
-    39
+    79,
+    28
    ],
    "tip_px": [
-    102,
-    33
+    105,
+    22
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-4": {
    "base_px": [
-    75,
-    38
+    76,
+    27
    ],
    "tip_px": [
-    101,
-    32
+    102,
+    21
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-5": {
    "base_px": [
-    74,
-    39
+    76,
+    28
    ],
    "tip_px": [
-    100,
-    33
+    102,
+    22
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-6": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-7": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-8": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-9": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-10": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-parry-11": {
    "base_px": [
-    92,
-    55
+    100,
+    52
    ],
    "tip_px": [
-    118,
-    49
+    126,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-thrust-0": {
    "base_px": [
-    89,
-    54
+    97,
+    50
    ],
    "tip_px": [
-    115,
-    48
+    123,
+    44
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-thrust-1": {
    "base_px": [
-    111,
-    60
+    105,
+    50
    ],
    "tip_px": [
-    137,
-    54
+    131,
+    44
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-thrust-2": {
    "base_px": [
-    116,
-    63
+    110,
+    51
    ],
    "tip_px": [
-    142,
-    57
+    136,
+    45
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-thrust-3": {
    "base_px": [
-    117,
-    64
+    112,
+    58
    ],
    "tip_px": [
-    143,
-    58
+    138,
+    52
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-thrust-4": {
    "base_px": [
-    97,
-    56
+    105,
+    54
    ],
    "tip_px": [
-    123,
-    50
+    131,
+    48
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-thrust-5": {
    "base_px": [
-    93,
-    55
+    101,
+    52
    ],
    "tip_px": [
-    119,
-    49
+    127,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-counter-0": {
    "base_px": [
-    76,
-    37
+    78,
+    26
    ],
    "tip_px": [
-    102,
-    31
+    104,
+    20
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-counter-1": {
    "base_px": [
-    115,
-    64
+    109,
+    51
    ],
    "tip_px": [
-    141,
-    58
+    135,
+    45
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-counter-2": {
    "base_px": [
-    118,
-    66
+    112,
+    54
    ],
    "tip_px": [
-    144,
-    60
+    138,
+    48
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-counter-3": {
    "base_px": [
-    119,
-    65
+    114,
+    59
    ],
    "tip_px": [
-    145,
-    59
+    140,
+    53
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-counter-4": {
    "base_px": [
-    118,
-    64
+    113,
+    56
    ],
    "tip_px": [
-    144,
-    58
+    139,
+    50
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-counter-5": {
    "base_px": [
-    98,
-    56
+    106,
+    54
    ],
    "tip_px": [
-    124,
-    50
+    132,
+    48
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-counter-6": {
    "base_px": [
-    95,
-    56
+    103,
+    53
    ],
    "tip_px": [
-    121,
-    50
+    129,
+    47
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-counter-7": {
    "base_px": [
-    93,
-    55
+    101,
+    52
    ],
    "tip_px": [
-    119,
-    49
+    127,
+    46
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-charge-0": {
    "base_px": [
-    100,
-    28
+    98,
+    26
    ],
    "tip_px": [
-    126,
-    22
+    124,
+    20
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-charge-1": {
    "base_px": [
-    100,
-    27
+    98,
+    25
    ],
    "tip_px": [
-    126,
-    21
+    124,
+    19
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-charge-2": {
    "base_px": [
-    97,
-    28
+    95,
+    26
    ],
    "tip_px": [
-    123,
-    22
+    121,
+    20
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-charge-3": {
    "base_px": [
-    98,
-    28
+    96,
+    26
    ],
    "tip_px": [
-    124,
-    22
+    122,
+    20
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-charge-4": {
    "base_px": [
-    100,
-    28
+    98,
+    26
    ],
    "tip_px": [
-    126,
-    22
+    124,
+    20
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavpulse-charge-5": {
    "base_px": [
-    100,
-    28
+    98,
+    26
    ],
    "tip_px": [
-    126,
-    22
+    124,
+    20
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-slash-0": {
    "base_px": [
-    98,
+    106,
     91
    ],
    "tip_px": [
-    124,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-slash-1": {
    "base_px": [
-    96,
+    104,
     91
    ],
    "tip_px": [
-    122,
+    130,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-slash-2": {
    "base_px": [
-    97,
-    80
+    105,
+    75
    ],
    "tip_px": [
-    123,
-    74
+    131,
+    69
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-slash-3": {
    "base_px": [
-    101,
-    81
+    109,
+    77
    ],
    "tip_px": [
-    127,
-    75
+    135,
+    71
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-slash-4": {
    "base_px": [
-    103,
-    83
+    110,
+    76
    ],
    "tip_px": [
-    129,
-    77
+    136,
+    70
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-slash-5": {
    "base_px": [
-    103,
-    82
+    111,
+    76
    ],
    "tip_px": [
-    129,
-    76
+    137,
+    70
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-slash-6": {
    "base_px": [
-    102,
-    81
+    110,
+    76
    ],
    "tip_px": [
-    128,
-    75
+    136,
+    70
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-slash-7": {
-   "base_px": [
-    100,
-    91
-   ],
-   "tip_px": [
-    126,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-slash-8": {
-   "base_px": [
-    99,
-    91
-   ],
-   "tip_px": [
-    125,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-slash-9": {
-   "base_px": [
-    98,
-    91
-   ],
-   "tip_px": [
-    124,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-slash-10": {
-   "base_px": [
-    97,
-    91
-   ],
-   "tip_px": [
-    123,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-slash-11": {
-   "base_px": [
-    97,
-    91
-   ],
-   "tip_px": [
-    123,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-0": {
-   "base_px": [
-    98,
-    91
-   ],
-   "tip_px": [
-    124,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-1": {
-   "base_px": [
-    102,
-    71
-   ],
-   "tip_px": [
-    128,
-    65
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-2": {
-   "base_px": [
-    101,
-    66
-   ],
-   "tip_px": [
-    127,
-    60
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-3": {
-   "base_px": [
-    102,
-    66
-   ],
-   "tip_px": [
-    128,
-    60
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-4": {
-   "base_px": [
-    104,
-    73
-   ],
-   "tip_px": [
-    130,
-    67
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-5": {
-   "base_px": [
-    98,
-    81
-   ],
-   "tip_px": [
-    124,
-    75
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-6": {
-   "base_px": [
-    102,
-    87
-   ],
-   "tip_px": [
-    128,
-    81
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-7": {
-   "base_px": [
-    104,
-    86
-   ],
-   "tip_px": [
-    130,
-    80
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-8": {
-   "base_px": [
-    104,
-    86
-   ],
-   "tip_px": [
-    130,
-    80
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-9": {
-   "base_px": [
-    104,
-    90
-   ],
-   "tip_px": [
-    130,
-    84
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-10": {
-   "base_px": [
-    100,
-    91
-   ],
-   "tip_px": [
-    126,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavy-11": {
-   "base_px": [
-    99,
-    91
-   ],
-   "tip_px": [
-    125,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-0": {
-   "base_px": [
-    104,
-    86
-   ],
-   "tip_px": [
-    130,
-    80
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-1": {
-   "base_px": [
-    105,
-    88
-   ],
-   "tip_px": [
-    131,
-    82
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-2": {
-   "base_px": [
-    106,
-    89
-   ],
-   "tip_px": [
-    132,
-    83
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-3": {
-   "base_px": [
-    104,
-    87
-   ],
-   "tip_px": [
-    130,
-    81
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-4": {
-   "base_px": [
-    89,
-    90
-   ],
-   "tip_px": [
-    115,
-    84
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-5": {
-   "base_px": [
-    101,
-    91
-   ],
-   "tip_px": [
-    127,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-6": {
-   "base_px": [
-    101,
-    91
-   ],
-   "tip_px": [
-    127,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-7": {
-   "base_px": [
-    100,
-    91
-   ],
-   "tip_px": [
-    126,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-8": {
-   "base_px": [
-    100,
-    91
-   ],
-   "tip_px": [
-    126,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-9": {
-   "base_px": [
-    99,
-    91
-   ],
-   "tip_px": [
-    125,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-10": {
-   "base_px": [
-    98,
-    91
-   ],
-   "tip_px": [
-    124,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavyhit-11": {
-   "base_px": [
-    97,
-    91
-   ],
-   "tip_px": [
-    123,
-    85
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavymiss-0": {
-   "base_px": [
-    104,
-    86
-   ],
-   "tip_px": [
-    130,
-    80
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavymiss-1": {
-   "base_px": [
-    107,
-    89
-   ],
-   "tip_px": [
-    133,
-    83
-   ],
-   "method": "boss auto: farthest upper alpha pixel"
-  },
-  "btp-scavarc-heavymiss-2": {
    "base_px": [
     108,
     91
@@ -2387,7 +2046,238 @@
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
-  "btp-scavarc-heavymiss-3": {
+  "btp-scavarc-slash-8": {
+   "base_px": [
+    108,
+    91
+   ],
+   "tip_px": [
+    134,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-slash-9": {
+   "base_px": [
+    107,
+    91
+   ],
+   "tip_px": [
+    133,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-slash-10": {
+   "base_px": [
+    106,
+    91
+   ],
+   "tip_px": [
+    132,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-slash-11": {
+   "base_px": [
+    106,
+    91
+   ],
+   "tip_px": [
+    132,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-0": {
+   "base_px": [
+    106,
+    91
+   ],
+   "tip_px": [
+    132,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-1": {
+   "base_px": [
+    99,
+    58
+   ],
+   "tip_px": [
+    125,
+    52
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-2": {
+   "base_px": [
+    100,
+    59
+   ],
+   "tip_px": [
+    126,
+    53
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-3": {
+   "base_px": [
+    100,
+    55
+   ],
+   "tip_px": [
+    126,
+    49
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-4": {
+   "base_px": [
+    101,
+    58
+   ],
+   "tip_px": [
+    127,
+    52
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-5": {
+   "base_px": [
+    106,
+    75
+   ],
+   "tip_px": [
+    132,
+    69
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-6": {
+   "base_px": [
+    110,
+    78
+   ],
+   "tip_px": [
+    136,
+    72
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-7": {
+   "base_px": [
+    112,
+    80
+   ],
+   "tip_px": [
+    138,
+    74
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-8": {
+   "base_px": [
+    113,
+    85
+   ],
+   "tip_px": [
+    139,
+    79
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-9": {
+   "base_px": [
+    112,
+    77
+   ],
+   "tip_px": [
+    138,
+    71
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-10": {
+   "base_px": [
+    108,
+    91
+   ],
+   "tip_px": [
+    134,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavy-11": {
+   "base_px": [
+    107,
+    91
+   ],
+   "tip_px": [
+    133,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-0": {
+   "base_px": [
+    112,
+    80
+   ],
+   "tip_px": [
+    138,
+    74
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-1": {
+   "base_px": [
+    113,
+    83
+   ],
+   "tip_px": [
+    139,
+    77
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-2": {
+   "base_px": [
+    114,
+    81
+   ],
+   "tip_px": [
+    140,
+    75
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-3": {
+   "base_px": [
+    113,
+    81
+   ],
+   "tip_px": [
+    139,
+    75
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-4": {
+   "base_px": [
+    108,
+    90
+   ],
+   "tip_px": [
+    134,
+    84
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-5": {
    "base_px": [
     109,
     91
@@ -2398,508 +2288,618 @@
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
-  "btp-scavarc-heavymiss-4": {
+  "btp-scavarc-heavyhit-6": {
    "base_px": [
-    114,
-    48
+    109,
+    90
    ],
    "tip_px": [
-    140,
-    42
+    135,
+    84
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-7": {
+   "base_px": [
+    108,
+    91
+   ],
+   "tip_px": [
+    134,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-8": {
+   "base_px": [
+    109,
+    91
+   ],
+   "tip_px": [
+    135,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-9": {
+   "base_px": [
+    108,
+    91
+   ],
+   "tip_px": [
+    134,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-10": {
+   "base_px": [
+    107,
+    91
+   ],
+   "tip_px": [
+    133,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavyhit-11": {
+   "base_px": [
+    106,
+    91
+   ],
+   "tip_px": [
+    132,
+    85
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavymiss-0": {
+   "base_px": [
+    112,
+    80
+   ],
+   "tip_px": [
+    138,
+    74
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavymiss-1": {
+   "base_px": [
+    115,
+    85
+   ],
+   "tip_px": [
+    141,
+    79
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavymiss-2": {
+   "base_px": [
+    116,
+    85
+   ],
+   "tip_px": [
+    142,
+    79
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavymiss-3": {
+   "base_px": [
+    116,
+    84
+   ],
+   "tip_px": [
+    142,
+    78
+   ],
+   "method": "boss auto: farthest upper alpha pixel"
+  },
+  "btp-scavarc-heavymiss-4": {
+   "base_px": [
+    109,
+    90
+   ],
+   "tip_px": [
+    135,
+    84
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavymiss-5": {
    "base_px": [
-    113,
-    43
+    111,
+    91
    ],
    "tip_px": [
-    139,
-    37
+    137,
+    85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavymiss-6": {
    "base_px": [
-    90,
+    109,
     90
    ],
    "tip_px": [
-    116,
+    135,
     84
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavymiss-7": {
    "base_px": [
-    101,
+    109,
     91
    ],
    "tip_px": [
-    127,
+    135,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavymiss-8": {
    "base_px": [
-    100,
-    91
+    108,
+    90
    ],
    "tip_px": [
-    126,
-    85
+    134,
+    84
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavymiss-9": {
    "base_px": [
-    99,
+    107,
     91
    ],
    "tip_px": [
-    125,
+    133,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavymiss-10": {
    "base_px": [
-    99,
+    108,
     91
    ],
    "tip_px": [
-    125,
+    134,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavymiss-11": {
    "base_px": [
-    97,
+    106,
     91
    ],
    "tip_px": [
-    123,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-0": {
    "base_px": [
-    102,
-    89
+    110,
+    76
    ],
    "tip_px": [
-    128,
-    83
+    136,
+    70
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-1": {
    "base_px": [
-    122,
-    87
+    109,
+    82
    ],
    "tip_px": [
-    148,
-    81
+    135,
+    76
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-2": {
    "base_px": [
-    98,
-    30
+    100,
+    84
    ],
    "tip_px": [
-    124,
-    24
+    126,
+    78
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-3": {
    "base_px": [
-    95,
-    31
+    98,
+    87
    ],
    "tip_px": [
-    121,
-    25
+    124,
+    81
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-4": {
    "base_px": [
-    95,
-    32
+    97,
+    85
    ],
    "tip_px": [
-    121,
-    26
+    123,
+    79
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-5": {
    "base_px": [
-    96,
-    35
+    97,
+    87
    ],
    "tip_px": [
-    122,
-    29
+    123,
+    81
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-6": {
    "base_px": [
-    93,
+    104,
     91
    ],
    "tip_px": [
-    119,
+    130,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-7": {
    "base_px": [
-    97,
+    105,
     91
    ],
    "tip_px": [
-    123,
+    131,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-8": {
    "base_px": [
-    95,
+    104,
     91
    ],
    "tip_px": [
-    121,
+    130,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-9": {
    "base_px": [
-    96,
+    105,
     91
    ],
    "tip_px": [
-    122,
+    131,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-10": {
    "base_px": [
-    97,
+    106,
     91
    ],
    "tip_px": [
-    123,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-heavyparried-11": {
    "base_px": [
-    97,
+    106,
     91
    ],
    "tip_px": [
-    123,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-0": {
    "base_px": [
-    97,
+    106,
     91
    ],
    "tip_px": [
-    123,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-1": {
    "base_px": [
-    120,
-    91
+    109,
+    86
    ],
    "tip_px": [
-    146,
-    85
+    135,
+    80
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-2": {
    "base_px": [
-    121,
-    91
+    111,
+    87
    ],
    "tip_px": [
-    147,
-    85
+    137,
+    81
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-3": {
    "base_px": [
-    121,
-    91
+    111,
+    87
    ],
    "tip_px": [
-    147,
-    85
+    137,
+    81
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-4": {
    "base_px": [
-    120,
-    91
+    109,
+    86
    ],
    "tip_px": [
-    146,
-    85
+    135,
+    80
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-5": {
    "base_px": [
-    119,
-    91
+    108,
+    86
    ],
    "tip_px": [
-    145,
-    85
+    134,
+    80
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-6": {
    "base_px": [
-    98,
+    107,
     91
    ],
    "tip_px": [
-    124,
+    133,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-7": {
    "base_px": [
-    97,
+    106,
     91
    ],
    "tip_px": [
-    123,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-8": {
    "base_px": [
-    97,
+    106,
     91
    ],
    "tip_px": [
-    123,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-9": {
    "base_px": [
-    97,
+    106,
     91
    ],
    "tip_px": [
-    123,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-10": {
    "base_px": [
-    97,
+    106,
     91
    ],
    "tip_px": [
-    123,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-parry-11": {
    "base_px": [
-    97,
+    106,
     91
    ],
    "tip_px": [
-    123,
+    132,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-thrust-0": {
    "base_px": [
-    97,
+    105,
     90
    ],
    "tip_px": [
-    123,
+    131,
     84
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-thrust-1": {
    "base_px": [
-    97,
-    80
+    105,
+    75
    ],
    "tip_px": [
-    123,
-    74
+    131,
+    69
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-thrust-2": {
    "base_px": [
-    102,
-    81
+    110,
+    77
    ],
    "tip_px": [
-    128,
-    75
+    136,
+    71
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-thrust-3": {
    "base_px": [
-    104,
-    83
+    111,
+    76
    ],
    "tip_px": [
-    130,
-    77
+    137,
+    70
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-thrust-4": {
    "base_px": [
-    101,
-    91
+    108,
+    90
    ],
    "tip_px": [
-    127,
-    85
+    134,
+    84
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-thrust-5": {
    "base_px": [
-    99,
+    108,
     91
    ],
    "tip_px": [
-    125,
+    134,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-counter-0": {
    "base_px": [
-    120,
-    91
+    110,
+    87
    ],
    "tip_px": [
-    146,
-    85
+    136,
+    81
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-counter-1": {
    "base_px": [
-    101,
-    82
+    109,
+    75
    ],
    "tip_px": [
-    127,
-    76
+    135,
+    69
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-counter-2": {
    "base_px": [
-    104,
-    87
+    112,
+    78
    ],
    "tip_px": [
-    130,
-    81
+    138,
+    72
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-counter-3": {
    "base_px": [
-    105,
-    85
+    114,
+    84
    ],
    "tip_px": [
-    131,
-    79
+    140,
+    78
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-counter-4": {
    "base_px": [
-    105,
-    89
+    113,
+    76
    ],
    "tip_px": [
-    131,
-    83
+    139,
+    70
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-counter-5": {
    "base_px": [
-    102,
-    91
+    109,
+    90
    ],
    "tip_px": [
-    128,
-    85
+    135,
+    84
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-counter-6": {
    "base_px": [
-    99,
+    107,
     91
    ],
    "tip_px": [
-    125,
+    133,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"
   },
   "btp-scavarc-counter-7": {
    "base_px": [
-    98,
+    107,
     91
    ],
    "tip_px": [
-    124,
+    133,
     85
    ],
    "method": "boss auto: farthest upper alpha pixel"

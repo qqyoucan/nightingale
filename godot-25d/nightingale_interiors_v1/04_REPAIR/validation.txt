@@ -1,0 +1,13 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS R01 extent=(1.1, 2.25, 0.55) bottom=0.0 centerXZ=(-0.0, 0.0) meshes=1
+PASS R02 extent=(2.2, 2.15, 0.85) bottom=0.0 centerXZ=(0.0, 0.0) meshes=1
+PASS R03 extent=(1.2, 1.65, 0.8) bottom=0.00000002980232 centerXZ=(-0.0, 0.0) meshes=1
+PASS R04 extent=(0.75, 1.15, 0.68) bottom=-0.00000005960464 centerXZ=(0.0, -0.0) meshes=1
+PASS R05 extent=(1.75, 2.25, 0.62) bottom=0.0 centerXZ=(0.0, 0.0) meshes=1
+PASS R06 extent=(1.65, 1.19, 0.7) bottom=0.0 centerXZ=(0.0, 0.0) meshes=1
+PASS R07 extent=(0.48, 0.63, 0.48) bottom=0.00000003352761 centerXZ=(0.0, 0.0) meshes=1
+PASS R08 extent=(0.55, 0.55, 0.45) bottom=0.0 centerXZ=(0.0, 0.0) meshes=1
+PASS R09 extent=(0.58, 0.68, 0.48) bottom=-0.00000000372529 centerXZ=(0.0, 0.0) meshes=1
+PASS R10 extent=(0.65, 0.87, 0.5) bottom=0.00000004470348 centerXZ=(0.0, 0.0) meshes=1
+Validated 10 / 10 fail=0

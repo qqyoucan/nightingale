@@ -1,0 +1,3025 @@
+{
+  "meta": {
+    "schema": "nightingale_ch01_dialogue_v1",
+    "chapter": "第一章《零件》",
+    "not_executable": true,
+    "source_baseline": "1955eedd text snapshot; latest local office build must be consulted",
+    "existing_original_opening": "retain existing P1-4 story and side quests; only extend from p14_done + corpse_handled",
+    "evidence_case": "fictional NIGHTINGALE identity accounting protocol, Y-17, K-23, MK-03-17; no real records",
+    "input": "existing dialogue UI manual/auto/skip. Skip may skip animation duration but must finalize intended action/event once, do not auto-select choices.",
+    "requires_note": "declarative adapter: flag/not_flag stored once; clear/not_clear actual encounter victory; existing/legacy/world/result/production_battle_win map actual persistent live code; money conditions before commit; stage gate and scene availability. any uses | to denote OR; all other rows AND. Actual latest source must map adapters; never invent satisfied flags.",
+    "reward_note": "only apply reward with unique once_key at node completion; fixed fight cash/XP from previous encounter registry only; no cash duplicated by script.",
+    "scene_note": "Only real-time in-engine actions in existing rooms and sprites. Generic scene IDs reused with current floor and speaker parameters; actual animation names validate against latest files."
+  },
+  "nodes": [
+    {
+      "id": "M000",
+      "location": "安全屋→街道",
+      "trigger": "P1-4正式完成后，首次能够出门",
+      "requires": [
+        "existing:p14_done",
+        "existing:story_dead",
+        "existing:corpse_handled"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "清晨不比夜里干净。积水退了一半，昨晚的垃圾还是昨晚的垃圾。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "妈的。睡三个钟头，伤没好，人也没活过来。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "墙得修，玻璃得换。房东要是问起来，我该说家里遭贼，还是说有人把我床上的女人打死了？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "她临死前把那块黑牌塞我手里。环里面一条线。阿May认得。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我可不是什么替死人伸冤的好人。谁他妈把账算到我头上，我就去把账对回来。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "先弄把像样的家伙。没钱就干活，靠嘴可不会有人赔我。"
+        }
+      ],
+      "set_flags": [
+        "ch1_started"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C1",
+      "scene": "A00",
+      "repeat": "once"
+    },
+    {
+      "id": "M001",
+      "location": "BAR",
+      "trigger": "主线前可选回访阿May，第一次交谈",
+      "requires": [
+        "flag:ch1_started"
+      ],
+      "lines": [
+        {
+          "speaker": "阿May",
+          "text": "哦，醒了？我还以为你又要躺尸，让我再找个人收拾你。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "给我说点有用的，别他妈拿我逗乐。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "东边那栋楼，街上说封了三年。可每个月都有人订货，连咖啡钱都不用现金付。门面叫MEDITECH，医疗科技，名字听着多慈悲。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "他们找映月干什么？"
+        },
+        {
+          "speaker": "阿May",
+          "text": "我又没跟她睡过。你问我？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "她从来不说她在哪干活。说是做翻译，我也懒得管。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "不管别人的事是你最大的优点。可你这次偏偏管上了。先想想，有没有哪一刻你见过她害怕得连烟都点不着。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……有。那晚她让我把窗帘拉严实点。我还笑她怕别人看。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "你看，你脑子不是完全坏了。东侧地下车库，先从那里问起。别拿我名字当通行证，真他妈不值钱。"
+        }
+      ],
+      "set_flags": [
+        "may_warning_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A01",
+      "repeat": "once"
+    },
+    {
+      "id": "M002",
+      "location": "东街／办公楼侧门",
+      "trigger": "玩家尚未完成原街道遭遇时的任务说明",
+      "requires": [
+        "flag:ch1_started",
+        "not_clear:ST00"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "门口那点路，我以前一晚上能走十趟。现在却得先过一个想弄死我的混蛋。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "打不过就回去。活着再来，死了就真他妈什么都没了。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "M003",
+      "location": "B1 X0–6侧门",
+      "trigger": "进入原办公楼入口，首次",
+      "requires": [
+        "flag:ch1_started",
+        "existing:office_entry_allowed"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "卷帘门缝里吹出干冷的气。不是冷库的霉味，是被消毒剂盖过的旧机油味。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "封了三年？这电费看着可没停过。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "外头是烂楼，里头是公司。搞得真像电影院换幕布。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "消防梯从里面锁着。先过去看看车上运的什么。"
+        }
+      ],
+      "set_flags": [
+        "office_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A02",
+      "repeat": "once"
+    },
+    {
+      "id": "M010",
+      "location": "B1 X10.5",
+      "trigger": "遭遇B01首次接近；对话后第一次挑战提示",
+      "requires": [
+        "flag:office_seen",
+        "not_clear:B01"
+      ],
+      "lines": [
+        {
+          "speaker": "勤务员",
+          "text": "喂！喂！这边不能进。你干什么的？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "找人。"
+        },
+        {
+          "speaker": "勤务员",
+          "text": "找人走前台。等等，你是从侧门钻进来的？你谁啊？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们不都下班三年了吗？怎么还打卡？工资挺舒服吧。"
+        },
+        {
+          "speaker": "勤务员",
+          "text": "少来这套。仓库没访客权限，我他妈就拿三千块，别给我添乱子。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "三千？你老板一晚上赚你一年的钱吧。你有那工夫操心我，不如操心工资。"
+        },
+        {
+          "speaker": "勤务员",
+          "text": "你说够没有？我再说一次，出去！"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你说八次也一样。我今天就是来让你们不痛快的。"
+        },
+        {
+          "speaker": "勤务员",
+          "text": "……你非逼我下手是不是？服了，真他妈倒霉。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "交锋",
+          "next": "M010A"
+        },
+        {
+          "label": "先回街区准备",
+          "next": "M010R"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A03",
+      "repeat": "once"
+    },
+    {
+      "id": "M010A",
+      "location": "B1 X10.5",
+      "trigger": "确认挑战",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "勤务员",
+          "text": "行。那你别怪我。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "省点气，动手吧。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": "B01",
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "until_clear",
+      "on_start_rule": "read actual encounter registry; debug battles forbidden; dialogue once, retry confirmation short; outcome must come from real battle runner"
+    },
+    {
+      "id": "M010R",
+      "location": "B1 X10.5",
+      "trigger": "取消挑战，只能撤回已通行区域",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "算了。现在跟一条看门的命换命，亏得慌。"
+        },
+        {
+          "speaker": "勤务员",
+          "text": "滚远点，别逼我再喊人。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "M011",
+      "location": "B1 X10.5",
+      "trigger": "B01胜利后",
+      "requires": [
+        "clear:B01"
+      ],
+      "lines": [
+        {
+          "speaker": "勤务员",
+          "text": "……别。哥，我家还有小孩。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "小孩知道你在这儿干什么吗？"
+        },
+        {
+          "speaker": "勤务员",
+          "text": "我只负责看门，卸货单签字。我连箱子都不准开。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你他妈最好是真的不知道。"
+        },
+        {
+          "speaker": "勤务员",
+          "text": "收货桌有单子。工牌借你看，后面的门我真开不了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "趴着。没让你起来，就别起来。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "勤务员的手仍攥着他的廉价胸牌。他没有再说话。"
+        }
+      ],
+      "set_flags": [
+        "b01_aftermath_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A04",
+      "repeat": "once"
+    },
+    {
+      "id": "M012",
+      "location": "B1 收货办公桌／B05",
+      "trigger": "调查运货清单，获得主线证据",
+      "requires": [
+        "clear:B01"
+      ],
+      "lines": [
+        {
+          "speaker": "终端",
+          "text": "MEDITECH · 夜间批次 K-23。收货：6件。来源：注销账户。目的地：2F冷藏库。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "注销账户？给死人发快递？"
+        },
+        {
+          "speaker": "终端",
+          "text": "交割人：Y-17。备注：原登记地址失效。改投临时联系地址。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "Y-17……操，这个编号……"
+        },
+        {
+          "speaker": "Hao",
+          "text": "先记下来。装卸记录和冷柜号能对上，就不是我看花了眼。"
+        },
+        {
+          "speaker": "终端",
+          "text": "请保存交割凭证。未经授权，无权检索人员姓名。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "连货主是谁都不让看。你们真他妈讲隐私。"
+        }
+      ],
+      "set_flags": [
+        "fact_manifest",
+        "fact_k23",
+        "fact_y17",
+        "fact_address_changed"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A05",
+      "repeat": "once"
+    },
+    {
+      "id": "M013",
+      "location": "B1 X21.8",
+      "trigger": "B02首次接近",
+      "requires": [
+        "clear:B01",
+        "flag:fact_manifest",
+        "not_clear:B02"
+      ],
+      "lines": [
+        {
+          "speaker": "清道夫",
+          "text": "勤务员没按时回报。你手上的工牌从哪来的？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "他借的。人挺客气，躺下之后话也少了。"
+        },
+        {
+          "speaker": "清道夫",
+          "text": "这里不属于你。放下东西，跪下。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "谁派你来的？昨晚去我家的也是你们？"
+        },
+        {
+          "speaker": "清道夫",
+          "text": "我只清理没有授权的人员。家庭地址不是我的工作范围。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们这种人一开口就像公司客服。开票吗？"
+        },
+        {
+          "speaker": "清道夫",
+          "text": "最后一次。放下。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "省省吧，我昨晚听够了命令。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "交锋",
+          "next": "M013A"
+        },
+        {
+          "label": "撤回街区准备",
+          "next": "M013R"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A03",
+      "repeat": "once"
+    },
+    {
+      "id": "M013A",
+      "location": "B1 X21.8",
+      "trigger": "确认B02",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "清道夫",
+          "text": "未授权侵入。记录处置。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "记好。别他妈记错人。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": "B02",
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "until_clear",
+      "on_start_rule": "read actual encounter registry; debug battles forbidden; dialogue once, retry confirmation short; outcome must come from real battle runner"
+    },
+    {
+      "id": "M013R",
+      "location": "B1 X21.8",
+      "trigger": "取消挑战",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "我记下你这张脸了。等会儿再谈。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "M014",
+      "location": "B1 员工门禁／警卫岗",
+      "trigger": "B02胜利后核验真实员工卡，开启原楼梯",
+      "requires": [
+        "clear:B02",
+        "flag:fact_manifest"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "这鬼东西居然有心跳。面罩一摘，就是个领工资的人。"
+        },
+        {
+          "speaker": "终端",
+          "text": "岗亭授权已解除。员工卡有效至本次班次结束。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们从不问死人叫什么。门倒是认识死人。"
+        },
+        {
+          "speaker": "终端",
+          "text": "一层行政区通行权限已授予。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "上去。钱要是花完了，至少我知道怎么下楼。"
+        }
+      ],
+      "set_flags": [
+        "fact_employee_access"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A06",
+      "repeat": "once"
+    },
+    {
+      "id": "M020",
+      "location": "1F 东侧接待区",
+      "trigger": "首次从B1东楼梯抵达1F",
+      "requires": [
+        "clear:B02",
+        "flag:fact_employee_access"
+      ],
+      "lines": [
+        {
+          "speaker": "接待员",
+          "text": "您好，欢迎来到MEDITECH。请问有预约吗？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这儿不是封楼吗？还挺他妈体面。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "本楼不对外营业，内部业务正常。请出示您的员工或供应商证件。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "昨晚，有你们的人上门服务。打碎一整扇窗，送了我一具尸体。你们受理投诉吗？"
+        },
+        {
+          "speaker": "接待员",
+          "text": "……请您不要在大厅使用这样的措辞。若有纠纷，我可以提供…"
+        },
+        {
+          "speaker": "Hao",
+          "text": "可以提供什么？赔偿？退款？延伸售后？"
+        },
+        {
+          "speaker": "接待员",
+          "text": "请您稍等，我需要核对权限。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "Y-17。你查查这个编号。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "（停顿）那不是访客编号。您从哪里获得的？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你就说查不查。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "我没有人事记录的读取权限。安保正在过来，请您留在原地。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "原来这就是接待服务，妈的。"
+        }
+      ],
+      "set_flags": [
+        "reception_met"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A07",
+      "repeat": "once"
+    },
+    {
+      "id": "M021",
+      "location": "1F X21.5",
+      "trigger": "F01白甲盾出现；开战前",
+      "requires": [
+        "flag:reception_met",
+        "not_clear:F01"
+      ],
+      "lines": [
+        {
+          "speaker": "白甲盾",
+          "text": "访客先生，请把双手放在可以看见的地方。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们公司管杀人叫访客管理？"
+        },
+        {
+          "speaker": "白甲盾",
+          "text": "前台人员不参与处置。请退到标线之外。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你继续这么客气，我就真以为你是个好人了。"
+        },
+        {
+          "speaker": "白甲盾",
+          "text": "我不评价公司业务，也不评价您。我负责这一道门。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "那我就负责把你弄开。"
+        },
+        {
+          "speaker": "接待员",
+          "text": "安保，请尽量不要损坏前台设施……"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你听听。人命无所谓，沙发还挺贵。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "交锋",
+          "next": "M021A"
+        },
+        {
+          "label": "先离开",
+          "next": "M021R"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A08",
+      "repeat": "once"
+    },
+    {
+      "id": "M021A",
+      "location": "1F X21.5",
+      "trigger": "确认F01",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "白甲盾",
+          "text": "访客拒绝配合。记录。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们除了记录还会他妈干什么？"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": "F01",
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "until_clear",
+      "on_start_rule": "read actual encounter registry; debug battles forbidden; dialogue once, retry confirmation short; outcome must come from real battle runner"
+    },
+    {
+      "id": "M021R",
+      "location": "1F X21.5",
+      "trigger": "取消交锋",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "白甲盾",
+          "text": "请按原路离开。不得再进入内部办公区。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你慢慢站岗。我还会回来的。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "M022",
+      "location": "1F 接待台",
+      "trigger": "F01胜利后可再问接待员",
+      "requires": [
+        "clear:F01",
+        "flag:reception_met"
+      ],
+      "lines": [
+        {
+          "speaker": "接待员",
+          "text": "屏保……不，我的意思是，系统会自动记录这个事件。你不能留在这里。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "不用重复。告诉我，哪儿有你们雇员的资料？"
+        },
+        {
+          "speaker": "接待员",
+          "text": "左边是员工办公室。请别把我名字写进去。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我又不是来登记捐款。你干了这份活，还怕别人知道？"
+        },
+        {
+          "speaker": "接待员",
+          "text": "我接电话、访客登记、核对签字。我不知道货箱里是什么。知道了也不能随便辞职。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "谁让你不能辞职？"
+        },
+        {
+          "speaker": "接待员",
+          "text": "我的医保、我的父母，还有每个月从工资里扣的合同押金。你是来讨债的还是来杀人的，我不知道。拜托，别问我第二遍。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……行。给我办公室方向。你要是撒谎，我回来找你。"
+        }
+      ],
+      "set_flags": [
+        "fact_office_location"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A09",
+      "repeat": "once"
+    },
+    {
+      "id": "M023",
+      "location": "1F 员工办公室／文件终端",
+      "trigger": "检查调度资料",
+      "requires": [
+        "clear:F01",
+        "flag:fact_office_location"
+      ],
+      "lines": [
+        {
+          "speaker": "文档",
+          "text": "项目代号：NIGHTINGALE／夜莺。外包分类：身份注销、临床资产管理、交割复核。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "夜莺？谁他妈给这玩意儿起的诗歌名字。"
+        },
+        {
+          "speaker": "文档",
+          "text": "临时协作员 Y-17，职务：翻译、资料核验。权限已收回。合同终止前，所有资料需归还。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "翻译。还真他妈是翻译。"
+        },
+        {
+          "speaker": "文档",
+          "text": "异常：未归还黑色授权牌。最近联系地址变动一次。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "昨晚她说来给我送饭。她不是忘了把那牌子放哪儿，她故意带来我家。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "左边是上楼的门。继续。别他妈在这儿胡猜。"
+        }
+      ],
+      "set_flags": [
+        "fact_nightingale",
+        "fact_y17_role",
+        "fact_token_link"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A05",
+      "repeat": "once"
+    },
+    {
+      "id": "M024",
+      "location": "1F X8.5",
+      "trigger": "F02车轮战首次接近",
+      "requires": [
+        "flag:fact_nightingale",
+        "not_clear:F02"
+      ],
+      "lines": [
+        {
+          "speaker": "勤务员乙",
+          "text": "站住！前台说你伤了人。你是哪个工会的？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我连工作都没有，工会个屁。"
+        },
+        {
+          "speaker": "勤务员乙",
+          "text": "那你往哪钻？楼上是无菌区。出了事，保安部扣的是我们钱。"
+        },
+        {
+          "speaker": "清道夫乙",
+          "text": "他没有通行权限。你先处理，我在后面。"
+        },
+        {
+          "speaker": "勤务员乙",
+          "text": "操，凭什么又是我先上？"
+        },
+        {
+          "speaker": "清道夫乙",
+          "text": "工号已经记录。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们真他妈有趣。他一句话，你就上来送命。他还不用加班。"
+        },
+        {
+          "speaker": "勤务员乙",
+          "text": "闭嘴！"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "交锋",
+          "next": "M024A"
+        },
+        {
+          "label": "改天再来",
+          "next": "M024R"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A10",
+      "repeat": "once"
+    },
+    {
+      "id": "M024A",
+      "location": "1F X8.5",
+      "trigger": "确认F02车轮",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "勤务员乙",
+          "text": "我不想惹麻烦。你自己找的。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "谁他妈想惹麻烦？来。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": "F02",
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "until_clear",
+      "on_start_rule": "read actual encounter registry; debug battles forbidden; dialogue once, retry confirmation short; outcome must come from real battle runner"
+    },
+    {
+      "id": "M024R",
+      "location": "1F X8.5",
+      "trigger": "取消",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "今天还不打算把自己交代给你们。我去挣钱，回来慢慢算。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "M025",
+      "location": "1F 西楼梯门禁",
+      "trigger": "F02全部敌人真败后",
+      "requires": [
+        "clear:F02",
+        "flag:fact_nightingale"
+      ],
+      "lines": [
+        {
+          "speaker": "终端",
+          "text": "行政区封锁已解除。2F临床设施授权：可用。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "两个人。一个吓得要死，一个一脸没事。谁都不知道工资扣完之后值不值得。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们最好别再让我见到更多这种人。"
+        }
+      ],
+      "set_flags": [
+        "access_2f_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A06",
+      "repeat": "once"
+    },
+    {
+      "id": "M030",
+      "location": "2F 消毒前室",
+      "trigger": "首次到达2F",
+      "requires": [
+        "clear:F02",
+        "flag:access_2f_seen"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "灯光从黄白变成冷蓝。空气里的酒精味越来越重，像有人试图把整栋楼洗干净。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这里真他妈冷。连暖气都舍不得给下面的人开。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "墙上写着“生物材料管理”。材料。好一个材料。"
+        },
+        {
+          "speaker": "终端",
+          "text": "请完成授权核验。洁净作业区禁止非员工进入。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们门上这话我都背熟了。开不开？"
+        }
+      ],
+      "set_flags": [
+        "lab_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A11",
+      "repeat": "once"
+    },
+    {
+      "id": "M031",
+      "location": "2F X10.5",
+      "trigger": "M01脉冲手首次近接",
+      "requires": [
+        "flag:lab_seen",
+        "not_clear:M01"
+      ],
+      "lines": [
+        {
+          "speaker": "脉冲手",
+          "text": "冷藏区封锁。工作站报告货物安全。你不要再往前。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "货物安全。人安全不安全，你们不负责是吧？"
+        },
+        {
+          "speaker": "脉冲手",
+          "text": "这批货物已经按规定接收。离开样本柜。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "哪条规定允许把死人寄到公司？"
+        },
+        {
+          "speaker": "脉冲手",
+          "text": "所有问询通过主管。这里没有解释义务。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "他妈的，那么就别解释了。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "交锋",
+          "next": "M031A"
+        },
+        {
+          "label": "撤回准备",
+          "next": "M031R"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A03",
+      "repeat": "once"
+    },
+    {
+      "id": "M031A",
+      "location": "2F X10.5",
+      "trigger": "确认M01",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "脉冲手",
+          "text": "访客无视警告。进入交锋。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们都用同一本话术手册？"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": "M01",
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "until_clear",
+      "on_start_rule": "read actual encounter registry; debug battles forbidden; dialogue once, retry confirmation short; outcome must come from real battle runner"
+    },
+    {
+      "id": "M031R",
+      "location": "2F X10.5",
+      "trigger": "取消",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "你守着你的货。我先照顾我自己的命。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "M032",
+      "location": "2F X7.45 冷藏柜A",
+      "trigger": "M01胜利，检查冷藏库存标签",
+      "requires": [
+        "clear:M01",
+        "flag:fact_manifest"
+      ],
+      "lines": [
+        {
+          "speaker": "终端",
+          "text": "批次K-23：6份。账户状态：注销。用途：临床兼容性研究。交割已确认。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "还是同一批。车库那六个箱子。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "“账户注销”，所以人的身体就成了库存？这帮狗日的连措辞都不用换。"
+        },
+        {
+          "speaker": "终端",
+          "text": "请核对交割记录。库存剩余：6。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "操，真是六个人的东西。单子还对得上。"
+        }
+      ],
+      "set_flags": [
+        "fact_cold_ledger"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A12",
+      "repeat": "once"
+    },
+    {
+      "id": "M033",
+      "location": "2F X9.80 M04 人体样本柜",
+      "trigger": "真实点击透明冷藏柜",
+      "requires": [
+        "clear:M01"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "冷凝水沿着柜壁缓慢滴下来。玻璃后整整齐齐排列着人形前臂和手的样本，所有格子都有编号。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……操。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我以为是他们从医院倒腾的假货。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这只手……手指和我自己的没什么两样。它是有人用过的东西，不是工厂刚做出来的零件。"
+        },
+        {
+          "speaker": "终端",
+          "text": "标本类别：自然组织。身份编号与货单一致。转运授权：注销后生效。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "操，你们还真把人分成部件卖。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "映月，你到底给这帮狗日的做过多少单子？"
+        }
+      ],
+      "set_flags": [
+        "fact_natural_tissue"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A12",
+      "repeat": "once"
+    },
+    {
+      "id": "M034",
+      "location": "2F M06 转运推车",
+      "trigger": "可选环境小物，可重复浏览不发奖励",
+      "requires": [
+        "clear:M01"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "推车上有两张交接贴纸，一张写“自然组织”，另一张写“合成产品”。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "一个车来回推。对他们来说，进货和出货只是换张纸。"
+        }
+      ],
+      "set_flags": [
+        "fact_transfer_process"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "inspect"
+    },
+    {
+      "id": "M040",
+      "location": "2F X19.7 义肢生产线",
+      "trigger": "M02 R-09首次接近",
+      "requires": [
+        "clear:M01",
+        "flag:fact_cold_ledger",
+        "flag:fact_natural_tissue",
+        "not_clear:M02"
+      ],
+      "lines": [
+        {
+          "speaker": "R-09",
+          "text": "不往前走。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你是哪位？看着不像那帮戴面罩的孙子。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "我在这里干活。你别碰工作台。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "那个柜子里一排手。你装这些东西，晚上睡得着吗？"
+        },
+        {
+          "speaker": "R-09",
+          "text": "……我的手也是这儿装的。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "哦？员工福利？"
+        },
+        {
+          "speaker": "R-09",
+          "text": "先拿走，再装回来。算分期。每做一单还一点。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你就不跑？"
+        },
+        {
+          "speaker": "R-09",
+          "text": "跑哪儿？诊所要身份证，买药要钱。我原来的户口没了，名字也没了。现在这只手，他们说还能收回去。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你是被欠债栓在这儿的啊。那还这么忠心？"
+        },
+        {
+          "speaker": "R-09",
+          "text": "我没说我忠心。工作台是我的工作台，你闯进来，我这个月就没了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你这个月没了跟我有什么关系？我昨晚连人带命都差点没了。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "……那你滚。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我滚可以，你得把主管办公室的东西给我。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "给你了，我活不了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "操。我今天也不是来给你续命的。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "交锋",
+          "next": "M040A"
+        },
+        {
+          "label": "暂时离开",
+          "next": "M040R"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A13",
+      "repeat": "once"
+    },
+    {
+      "id": "M040A",
+      "location": "2F X19.7",
+      "trigger": "确认M02",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "R-09",
+          "text": "我没别的路。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "少他妈跟我说路。我还得往上走。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": "M02",
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "until_clear",
+      "on_start_rule": "read actual encounter registry; debug battles forbidden; dialogue once, retry confirmation short; outcome must come from real battle runner"
+    },
+    {
+      "id": "M040R",
+      "location": "2F X19.7",
+      "trigger": "取消",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "R-09",
+          "text": "别回来了。你再回来，我还是得站这儿。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "放心，你的命没那么值钱。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "M041",
+      "location": "2F装配与检测区",
+      "trigger": "M02胜利后",
+      "requires": [
+        "clear:M02"
+      ],
+      "lines": [
+        {
+          "speaker": "R-09",
+          "text": "……手停了。刚才还在响。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你这东西，应该找个修车的给你瞧瞧。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "我的名字不叫R-09。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "那叫啥？"
+        },
+        {
+          "speaker": "R-09",
+          "text": "……我妈叫我阿诚。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "行了，阿诚。你的合同放哪？"
+        },
+        {
+          "speaker": "R-09",
+          "text": "主管终端里有一份。不能看名字，只能看编号。你要找谁？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "找一个把我家当垃圾桶的女人。"
+        },
+        {
+          "speaker": "R-09",
+          "text": "那你不一定想知道最后那份资料是什么。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "不想知道也由不得她。少说两句，留点劲喘气。"
+        }
+      ],
+      "set_flags": [
+        "r09_real_name",
+        "r09_aftermath"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A14",
+      "repeat": "once"
+    },
+    {
+      "id": "M042",
+      "location": "2F M08/M09 义肢工作台与检测",
+      "trigger": "检查装配记录",
+      "requires": [
+        "clear:M02",
+        "flag:fact_cold_ledger",
+        "flag:fact_natural_tissue"
+      ],
+      "lines": [
+        {
+          "speaker": "终端",
+          "text": "生产批次：外壳与接口装配完成。自然组织兼容记录：K-23。成品编号：MK-03-17。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "运输单、冷藏库、装配记录，全是一个批次。"
+        },
+        {
+          "speaker": "终端",
+          "text": "自然组织检测及匹配记录：通过。自然身份信息：已删除。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "先把人的名字抹掉，再把身体算钱。然后卖件“延续生命”的产品给另一个人。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "他们不只卖义肢。他们先把人变成货，再给货贴个合法标签。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "三年前封楼，三年生意照做。妈的，谁批准的？"
+        }
+      ],
+      "set_flags": [
+        "fact_prosthetic_chain",
+        "fact_mk0317"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A15",
+      "repeat": "once"
+    },
+    {
+      "id": "M043",
+      "location": "2F M10 成品义肢架",
+      "trigger": "可选仔细检查成品序号",
+      "requires": [
+        "clear:M02"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "这边的手比冷柜里的手漂亮多了。亮得像新车的保险杠。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "价签没了，只有编号。真正买它的人根本不用知道它曾经需要谁。"
+        }
+      ],
+      "set_flags": [
+        "fact_product_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "inspect"
+    },
+    {
+      "id": "M050",
+      "location": "2F X27.1",
+      "trigger": "M03电弧枪首次接近",
+      "requires": [
+        "clear:M02",
+        "flag:fact_prosthetic_chain",
+        "not_clear:M03"
+      ],
+      "lines": [
+        {
+          "speaker": "电弧枪",
+          "text": "把终端从工作模式退出。供应区的人员已经报告异常。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "报告得倒快。你们是不是连谁用手上厕所都记着？"
+        },
+        {
+          "speaker": "电弧枪",
+          "text": "你看到了不该看的东西。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "人家钱都花了，我看两眼还算盗窃？"
+        },
+        {
+          "speaker": "电弧枪",
+          "text": "越过这条线，主管不再对你的身体安全负责。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "他之前负责过吗？"
+        },
+        {
+          "speaker": "电弧枪",
+          "text": "……没有。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这句终于像人话。来吧。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "交锋",
+          "next": "M050A"
+        },
+        {
+          "label": "先回城补给",
+          "next": "M050R"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A03",
+      "repeat": "once"
+    },
+    {
+      "id": "M050A",
+      "location": "2F X27.1",
+      "trigger": "确认M03",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "电弧枪",
+          "text": "执行。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "执行你妈。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": "M03",
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "until_clear",
+      "on_start_rule": "read actual encounter registry; debug battles forbidden; dialogue once, retry confirmation short; outcome must come from real battle runner"
+    },
+    {
+      "id": "M050R",
+      "location": "2F X27.1",
+      "trigger": "取消",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "枪挺漂亮。等我把自己的刀修好了再来。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "M051",
+      "location": "2F M12主管终端",
+      "trigger": "M03胜利后调查主管电脑",
+      "requires": [
+        "clear:M03",
+        "flag:fact_prosthetic_chain"
+      ],
+      "lines": [
+        {
+          "speaker": "终端",
+          "text": "Y-17：停用。原雇用记录及账户修改内容存储在3F机密档案。"
+        },
+        {
+          "speaker": "终端",
+          "text": "权限变更前，Y-17参与登记注销资料。异常项：24份。待复核。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "二十四份。她是拿钱做的，还是被逼着做的？"
+        },
+        {
+          "speaker": "终端",
+          "text": "雇员申请撤销本人交割。未通过。审批人：行政负责人。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "自己也进去了？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "行。楼上那位应该能把这几行字说成一整句话。"
+        }
+      ],
+      "set_flags": [
+        "fact_y17_24",
+        "fact_own_case",
+        "access_3f_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A05",
+      "repeat": "once"
+    },
+    {
+      "id": "M060",
+      "location": "3F 东楼梯与档案区",
+      "trigger": "首次进3F",
+      "requires": [
+        "clear:M03",
+        "flag:access_3f_seen"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "楼下是低温管道的嗡鸣，楼上是地毯吞掉鞋底响声的安静。暖气正常，墙面没有一块脱漆。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "三层楼而已。下面冷得像停尸间，上面舒服得想脱鞋。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "谁在楼下签字，谁在楼上吃饭。一目了然。"
+        }
+      ],
+      "set_flags": [
+        "exec_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A16",
+      "repeat": "once"
+    },
+    {
+      "id": "M061",
+      "location": "3F X28.1 档案室",
+      "trigger": "E01精锐车轮战首次接近",
+      "requires": [
+        "flag:exec_seen",
+        "not_clear:E01"
+      ],
+      "lines": [
+        {
+          "speaker": "精锐清道夫",
+          "text": "档案室停用。您不是登记访客。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我一层层打上来，你还真当我是来填表的。"
+        },
+        {
+          "speaker": "精锐白甲盾",
+          "text": "阁下已经造成多项财产损失。请暂停侵入行为。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "财产。你们这几张卡，我算人还是算财产？"
+        },
+        {
+          "speaker": "精锐清道夫",
+          "text": "楼下的权限不适用于此处。我先处置。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "真是同一个公司的狗。一个个说的话都一样。"
+        },
+        {
+          "speaker": "精锐白甲盾",
+          "text": "请您选择立刻离开，或承担后果。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "上来就是为了后果。你俩排好队。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "交锋",
+          "next": "M061A"
+        },
+        {
+          "label": "暂时离开",
+          "next": "M061R"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A10",
+      "repeat": "once"
+    },
+    {
+      "id": "M061A",
+      "location": "3F X28.1",
+      "trigger": "确认E01",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "精锐清道夫",
+          "text": "开始。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "少废话。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": "E01",
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "until_clear",
+      "on_start_rule": "read actual encounter registry; debug battles forbidden; dialogue once, retry confirmation short; outcome must come from real battle runner"
+    },
+    {
+      "id": "M061R",
+      "location": "3F X28.1",
+      "trigger": "取消交锋",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "都到这儿了。就差一步，我不拿命赌。回来找你们。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "M062",
+      "location": "3F E11身份档案柜",
+      "trigger": "E01胜利后调查映月本人档案",
+      "requires": [
+        "clear:E01",
+        "flag:fact_y17_24",
+        "flag:fact_own_case"
+      ],
+      "lines": [
+        {
+          "speaker": "档案",
+          "text": "真实姓名：映月。外包协作员 Y-17。经手身份注销记录：24份。工资结算：已付。"
+        },
+        {
+          "speaker": "档案",
+          "text": "其中6份与K-23批次交割记录匹配。12份已转入其他项目，6份记录缺失。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "不是临时翻译。她给你们一个个把人的名字删了。操。"
+        },
+        {
+          "speaker": "档案",
+          "text": "本人账户注销审批：案发前36小时。理由：关键资料非授权复制、合同风险。附带：资产处置待复核。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "在她来找我之前，你们就把她，当死人登记了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "她凌晨还在我家问我要不要吃饭。这里已经开始给她的身体算价格。"
+        },
+        {
+          "speaker": "档案",
+          "text": "审批负责人：行政管理部。收回授权牌及非授权资料：待确认。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……这次不是一场误会。她死得比枪响还早。"
+        }
+      ],
+      "set_flags": [
+        "fact_yue_complicity",
+        "fact_yue_cancelled_before_death",
+        "fact_boss_approval"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A17",
+      "repeat": "once"
+    },
+    {
+      "id": "M063",
+      "location": "3F E12受限终端",
+      "trigger": "读取映月本人留存的备注",
+      "requires": [
+        "flag:fact_yue_complicity",
+        "flag:fact_yue_cancelled_before_death"
+      ],
+      "lines": [
+        {
+          "speaker": "录音·映月",
+          "text": "我把那些名字弄走了。第一份只觉得是在核对，第二份我知道有钱拿，后来做熟了，就没再问。"
+        },
+        {
+          "speaker": "录音·映月",
+          "text": "直到我自己的名字也出现在上面。他们说是系统错误，让我把那块牌交回去。我没交。"
+        },
+        {
+          "speaker": "录音·映月",
+          "text": "Hao，你要是听见这个，别把我想得太好。我找你，是因为我知道你不会主动问我干什么，也不会替谁承担责任。"
+        },
+        {
+          "speaker": "录音·映月",
+          "text": "我没让你救任何人。那不是你会干的事。我只是需要一个他们暂时不知道的地方。"
+        },
+        {
+          "speaker": "录音·映月",
+          "text": "……我后来发现，那个地方也不是安全的。对不起。临时联系人是你，住址是我填进去的。我以为拖一晚上就够了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你他妈……"
+        },
+        {
+          "speaker": "录音·映月",
+          "text": "要是你非去找他们，先查审批时间。不是事后补录，是提前签的。那块牌别交出去。你能换钱，也能保命。别两手空空地去送死。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "录音停在一次压得很轻的呼吸声里。没有告白，没有请求原谅。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "所以我也是你登记表上的一个名字。你早就想好了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……我昨晚还笑你怕别人看。行。操。真行。"
+        }
+      ],
+      "set_flags": [
+        "fact_yue_recording",
+        "fact_hao_address_truth"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A17",
+      "repeat": "once"
+    },
+    {
+      "id": "M064",
+      "location": "3F 档案终端",
+      "trigger": "必须保存证据，三种措辞不同、核心复制不分支",
+      "requires": [
+        "flag:fact_yue_recording",
+        "not_flag:fact_copied"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "时间、审批人、编号和我家地址都对上了。拷贝一份。"
+        },
+        {
+          "speaker": "终端",
+          "text": "检测到敏感信息。请说明导出用途。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "用途？我还用得着跟你说明？"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "把它当筹码",
+          "next": "M064A"
+        },
+        {
+          "label": "留作将来的证据",
+          "next": "M064B"
+        },
+        {
+          "label": "留着，谁也不给",
+          "next": "M064C"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": "A17",
+      "repeat": "once"
+    },
+    {
+      "id": "M064A",
+      "location": "3F 档案终端",
+      "trigger": "选择筹码",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "能卖的东西，才算有价值。我先留在手里，回头让他们出价。"
+        },
+        {
+          "speaker": "终端",
+          "text": "副本已保存。"
+        }
+      ],
+      "set_flags": [
+        "evidence_goal_leverage",
+        "fact_copied"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "M064B",
+      "location": "3F 档案终端",
+      "trigger": "选择证据",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "别误会，我没那么伟大。只是干掉一个人，不代表这帮王八蛋就没法再来一次。"
+        },
+        {
+          "speaker": "终端",
+          "text": "副本已保存。"
+        }
+      ],
+      "set_flags": [
+        "evidence_goal_expose",
+        "fact_copied"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "M064C",
+      "location": "3F 档案终端",
+      "trigger": "选择私藏",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "活着的时候他们拿着她的名字。死了之后，谁都别想来拿我手上的。"
+        },
+        {
+          "speaker": "终端",
+          "text": "副本已保存。"
+        }
+      ],
+      "set_flags": [
+        "evidence_goal_keep",
+        "fact_copied"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2B",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "M070",
+      "location": "3F X10–25 负责人办公室",
+      "trigger": "满足证据及E01后主动进入办公室并点击负责人",
+      "requires": [
+        "clear:E01",
+        "flag:fact_copied",
+        "not_clear:E02",
+        "not_flag:boss_dialogue_seen"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "落地窗外，城市像一块巨大的电子版图。暖灯照在胡桃木桌面上，桌边是一只金属手的艺术品。"
+        },
+        {
+          "speaker": "六臂职员（常服）",
+          "text": "你比我预想的要早。坐，还是站着说？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "不坐。你看起来挺忙，赔我窗户的钱有没有空？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "财务可以处理物业损失。事实上，如果你肯按流程提交，很多损失今天便能解决。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "她呢？一条命走哪个流程？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "您指的是Y-17，还是映月？公司记录两者相同，但在法律层面，状态并不一致。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "别他妈跟我玩文字游戏。她叫映月。你们昨晚把她杀了。"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "我知道。很遗憾。她违约在先，私自保留了涉及数十名客户的信息。我们不得不采取措施。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们“遗憾”的时候，是不是还得盖个章？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "您已经读取了文件。她在公司工作期间也从这份合同中获得了报酬。她签名确认过。她不是您想象的那种无辜雇员。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我知道她不是好女人。我也不是好男人。你不用替我分析她的品德。"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "那我们就有共同语言。把授权牌和副本还给我，一笔赔偿。您离开大楼，身份证明依旧有效。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我打到三楼，你现在才跟我谈赔偿？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "我们是企业，不是街头帮派。我们有运营成本，也有失误纠正机制。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们把人拆开卖了，还他妈有纠错机制？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "人体组织本来就在医疗体系流通。登记、匹配、授权、收费。我们只是用一种更有效率的方式处理无法偿付的资产。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "人什么时候成了资产？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "从他签下第一份需要别人担保的合同时。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……你这张嘴真他妈值钱。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "你毁了我的生活，该怎么赔？",
+          "next": "M071A"
+        },
+        {
+          "label": "你把她的尸体算多少钱？",
+          "next": "M071B"
+        },
+        {
+          "label": "把你们的上级名单交给我",
+          "next": "M071C"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C3",
+      "scene": "A18",
+      "repeat": "once"
+    },
+    {
+      "id": "M071A",
+      "location": "3F 负责人办公室",
+      "trigger": "Hao索偿分支",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "她死了，我得处理她。墙烂了，债我得还。你们来我家打枪，给我留一堆烂摊子。你说赔多少？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "您的名下房产并不稳定。我们可以把您列入特殊援助对象，身份会比现在更可靠。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "少他妈把我塞进你们的名单。我只收钱，不签合同。"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "很抱歉。没有签署文件的赔偿，不属于公司合法支出。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "行，那你把你自己的那份支出拿出来。"
+        }
+      ],
+      "set_flags": [],
+      "next": "M072",
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C3",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "M071B",
+      "location": "3F 负责人办公室",
+      "trigger": "逼问映月价值",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "你们说把人算成资产。告诉我，她值多少钱？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "金额取决于匹配结果和合规级别。我不能公开客户价格。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "她给你们办了那些活，后来她自己也变成了货。她凭什么不跟你们谈涨薪？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "因为在最后一次操作中，她已经不属于在册雇员。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "说得好。昨天你们来的人没干完活。今天我把账送上门了，你亲自算。"
+        }
+      ],
+      "set_flags": [],
+      "next": "M072",
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C3",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "M071C",
+      "location": "3F 负责人办公室",
+      "trigger": "索要上级名单",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "给我批准这一切的人名。不光你一个。我拿着名字，你今天也许还有商量余地。"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "您混淆了公司与个人。审批由系统完成，每个主管只负责自己的部分。没有单一发起者。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "放屁。最后总得有人收钱吧？"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "利润通过合法渠道分配。您无法从一本档案中找到全部董事名单。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "那就先从拿走我家那个人开始。"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "您正在作出极不理智的选择。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我一向不怎么理智。你忍着点。"
+        }
+      ],
+      "set_flags": [],
+      "next": "M072",
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C3",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "M072",
+      "location": "3F 办公室核心地毯",
+      "trigger": "全部谈判分支会合；Boss强制变身前",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "六臂职员",
+          "text": "您明明可以离开。您甚至不必为她感到悲伤。您拥有重新开始的机会。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你他妈错了。我不需要重新开始。我需要你给我付账。"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "那么您的副本也不能离开这里。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我知道。你们昨晚就在我家把这个道理说得很明白。"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "……请您理解。此事已经超出普通违约的处置额度。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "妈的，额度。"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "进行非例行处置。行政主任权限。"
+        }
+      ],
+      "set_flags": [
+        "boss_dialogue_seen"
+      ],
+      "next": null,
+      "options": [
+        {
+          "label": "准备好了，开始交锋",
+          "next": "M073"
+        },
+        {
+          "label": "先回街区补给（不进入正式战斗）",
+          "next": "M072R"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C3",
+      "scene": "A18",
+      "repeat": "once"
+    },
+    {
+      "id": "M072R",
+      "location": "3F 办公室入口",
+      "trigger": "战前退回，未变身未锁战；不触发获胜/失败",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "你这么爱讲程序，那就等我把程序走完。别把自己当已经赢了。"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "我会留在这里。我们还没完成交涉。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "行。我买完东西再谈。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C3",
+      "scene": null,
+      "repeat": "repeatable"
+    },
+    {
+      "id": "M073",
+      "location": "3F 地毯 X17.5",
+      "trigger": "确认不可撤退；播放一次已有六臂变身演出再开战",
+      "requires": [],
+      "lines": [
+        {
+          "speaker": "六臂职员（常服）",
+          "text": "请保持原地。这是最后的提示。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你们提示我的次数，比我今年听过的好话还多。"
+        },
+        {
+          "speaker": "六臂职员（变身）",
+          "text": "风险等级提升。负责人亲自执行。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……操，原来你才是买得起这些手的人。"
+        },
+        {
+          "speaker": "六臂职员（六臂）",
+          "text": "是我司产品。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "那我给你做个售后。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": "E02",
+      "reward": null,
+      "stage": "C3",
+      "scene": "A19",
+      "repeat": "until_clear",
+      "on_start_rule": "read actual encounter registry; debug battles forbidden; dialogue once, retry confirmation short; outcome must come from real battle runner"
+    },
+    {
+      "id": "M074",
+      "location": "B1 安全出口侧门",
+      "trigger": "Boss战败，被现有流程送回，无结局",
+      "requires": [
+        "result:E02:lose",
+        "not_clear:E02"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "HAO在车库边醒来，耳鸣还没散。手臂和胸口都疼，身上的东西少了一点。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "操……还活着？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "六只手是吧。老子上去的时候就该买那件破甲。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "偏偏得回去求人。钱没赚到，还欠一屁股账。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "妈的，先治伤。死人没办法讨债。"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C3",
+      "scene": "A20",
+      "repeat": "per_attempt"
+    },
+    {
+      "id": "M075",
+      "location": "3F 负责人办公室",
+      "trigger": "Boss真胜，战斗结束后唯一结尾动画；不可测试模式触发",
+      "requires": [
+        "clear:E02",
+        "production_battle_win:E02"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "刀尖与刀尖最后一次碰在一起。音乐退去，只剩沉闷的金属回响。"
+        },
+        {
+          "speaker": "六臂职员（六臂）",
+          "text": "……未完成……授权程序……"
+        },
+        {
+          "speaker": "Hao",
+          "text": "去你妈的程序。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "负责人失去支撑。六臂的动作迟了一瞬。HAO踉跄着站稳；最后一击落下后，画面只看见倒地的负责人与失去力量的机械臂。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……完了？"
+        },
+        {
+          "speaker": "旁白",
+          "text": "HAO想用左手撑住桌沿，却撑空了。他低头。镜头停在肩膀和脱力的身体，随后遮挡切画；不展示创口细节。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我的手……操。操操操！"
+        },
+        {
+          "speaker": "六臂职员",
+          "text": "（气息散去）……记录……"
+        },
+        {
+          "speaker": "Hao",
+          "text": "记录你妈。你他妈再记一条。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "城市的灯继续亮着。落地窗里倒映着房间，但没有人来问是谁赢了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……我现在才知道，这帮畜生为什么卖这么贵的手。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "先出去。操，先活着出去。"
+        }
+      ],
+      "set_flags": [
+        "boss_cinematic_completed",
+        "arm_missing_wrapped",
+        "chapter1_escape_started"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "D1",
+      "scene": "A21",
+      "repeat": "once",
+      "state_transition": {
+        "arm_state": {
+          "from": "intact",
+          "to": "missing_wrapped"
+        },
+        "commit": "scene_complete_or_skip_once; no additional HP loss"
+      }
+    },
+    {
+      "id": "M076",
+      "location": "3F 消防通道／实际内侧门",
+      "trigger": "BOSS胜利后真实点击消防门",
+      "requires": [
+        "clear:E02",
+        "flag:boss_cinematic_completed"
+      ],
+      "lines": [
+        {
+          "speaker": "终端",
+          "text": "行政权限已失效。消防通道：紧急手动通行。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "之前怎么不说能走就走？妈的。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "门上绿色指示灯亮起。消防楼梯下方传来管道的低鸣。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "电梯我懒得找。快点出去，老子不想在这儿也变成货。"
+        }
+      ],
+      "set_flags": [
+        "shortcut_opened_story"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "D1",
+      "scene": "A22",
+      "repeat": "once"
+    },
+    {
+      "id": "M077",
+      "location": "夜市／诊所入口",
+      "trigger": "主角成功离开办公楼；临时缺臂状态不再强制战斗",
+      "requires": [
+        "flag:chapter1_escape_started",
+        "flag:shortcut_opened_story",
+        "world:street_after_office"
+      ],
+      "lines": [
+        {
+          "speaker": "阿May",
+          "text": "（电话）人呢？你他妈别告诉我你真上去了。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "别叫。沈医生在不在？"
+        },
+        {
+          "speaker": "阿May",
+          "text": "你声音怎么这样？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "少了一只手，能听出来吗？"
+        },
+        {
+          "speaker": "阿May",
+          "text": "……Cazzo。你在哪？现在，告诉我。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "街口。你把那老不死的叫起来。我要活的，不要你再找收尸人。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "别挂。听着，我给他打电话。你他妈先走到诊所，别逞英雄，老娘没欠你这么多。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我什么时候逞过英雄？"
+        }
+      ],
+      "set_flags": [
+        "clinic_referred_postboss"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "D2",
+      "scene": "A23",
+      "repeat": "once"
+    },
+    {
+      "id": "M078",
+      "location": "诊所／治疗床",
+      "trigger": "缺臂状态进入沈医生诊所，正式治疗剧情；不得因没钱卡死",
+      "requires": [
+        "flag:clinic_referred_postboss",
+        "flag:arm_missing_wrapped",
+        "not_flag:implant_installed_once"
+      ],
+      "lines": [
+        {
+          "speaker": "沈医生",
+          "text": "坐下。先把话说清：你是不是自己从那里走回来的？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "不然呢？我他妈还要跳一段探戈给你看？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "那你少说一句，省点气。左前臂没了，人还在。这账先从人算起。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "能装回来吗？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "原来的？不能。可以装个二手基础款，能恢复你需要的日常活动。高级的等有钱再谈。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "多少钱？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "一百二。欠着也行，你活着，比我现在跟你讨帐有用。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你真会说话。跟楼上那帮王八蛋一个行业。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "区别是我先救活你，再跟你算账。他们通常反过来。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "别装好人。我知道你以前给公司装过东西。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "当然。我的执照就是那时没的。你要继续吵，还是要一只手？"
+        }
+      ],
+      "set_flags": [],
+      "next": null,
+      "options": [
+        {
+          "label": "付€120，安装基础款（余额≥120）",
+          "next": "M078A",
+          "requires": [
+            "money:>=120"
+          ]
+        },
+        {
+          "label": "记账欠€120，先安装（始终可选）",
+          "next": "M078B"
+        }
+      ],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "D2",
+      "scene": "A24",
+      "repeat": "once"
+    },
+    {
+      "id": "M078A",
+      "location": "诊所／治疗床",
+      "trigger": "余额足才可确认安装，原子事务后续与M079共同完成",
+      "requires": [
+        "money:>=120",
+        "not_flag:implant_installed_once"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "钱给你。别装个他妈半夜自己开机的玩意儿。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "钱收了才能说放心？你真是这条街的好客户。"
+        }
+      ],
+      "set_flags": [
+        "implant_payment_cash_pending"
+      ],
+      "next": "M079",
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "D2",
+      "scene": null,
+      "repeat": "once",
+      "exclusive_choice": "implant_payment",
+      "payment_mode": "cash"
+    },
+    {
+      "id": "M078B",
+      "location": "诊所／治疗床",
+      "trigger": "赊账选择，欠款不阻断故事",
+      "requires": [
+        "not_flag:implant_installed_once"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "先装。钱我以后给你。别指望我这两天还能搬货。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "放心，我会记账。你这种人，记账比许愿有用。"
+        }
+      ],
+      "set_flags": [
+        "implant_payment_debt_pending"
+      ],
+      "next": "M079",
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "D2",
+      "scene": null,
+      "repeat": "once",
+      "exclusive_choice": "implant_payment",
+      "payment_mode": "debt"
+    },
+    {
+      "id": "M079",
+      "location": "诊所／治疗台",
+      "trigger": "真实播放治疗过渡动画后完成装配事务；安装过程中跳过仅快进同一引擎场景",
+      "requires": [
+        "flag:arm_missing_wrapped",
+        "any:implant_payment_cash_pending|implant_payment_debt_pending",
+        "arm_state:missing_wrapped",
+        "not_flag:implant_installed_once"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "诊所里只剩器械指示灯和远处冰箱的低响。时间经过；画面仍在同一个治疗室内，不插外部素材。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "慢一点。看着自己的手。试着握一下。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……它怎么不听使唤？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "第一次用，别跟铁块较劲。你不是换了把刀，是换了自己的一部分。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这玩意儿以后要是坏了，我是不是连自己都修不起？"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "你可以去找老周。他认识这套接口。先别硬拽，装置的保养比你那把刀麻烦。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "HAO看着冷色灯下的左手。手指第一次缓缓收拢，发出很轻的机械响声。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "真他妈丑。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "你有手了，要求真多。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……谢谢？别得寸进尺。账归账，人情归人情。"
+        },
+        {
+          "speaker": "沈医生",
+          "text": "不用谢。我记性比你长。"
+        }
+      ],
+      "set_flags": [
+        "prosthetic_basic",
+        "implant_installed_once"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": {
+        "type": "implant_transaction",
+        "cash_cost": 120,
+        "debt_cost": 120,
+        "once_key": "ch1_implant",
+        "exclusive_payment": "selected_pending_flag",
+        "atomic_payment_and_install": true
+      },
+      "stage": "D2",
+      "scene": "A24",
+      "repeat": "once",
+      "state_transition": {
+        "arm_state": {
+          "from": "missing_wrapped",
+          "to": "prosthetic_basic"
+        },
+        "clear_pending": [
+          "implant_payment_cash_pending",
+          "implant_payment_debt_pending"
+        ],
+        "commit": "atomic with payment, no duplicate; state not a new random injury"
+      }
+    },
+    {
+      "id": "M080",
+      "location": "维修铺",
+      "trigger": "装义肢后可选回访老周（首章尾声）",
+      "requires": [
+        "flag:prosthetic_basic"
+      ],
+      "lines": [
+        {
+          "speaker": "老周",
+          "text": "伸手。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "你他妈能不能先问一句我疼不疼？"
+        },
+        {
+          "speaker": "老周",
+          "text": "问了也不疼了？伸手。"
+        },
+        {
+          "speaker": "老周",
+          "text": "……这序号，MK-03-17。公司线出来的。不是我店里那些旧货。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "我在楼上成品架上见过一眼。操，绕了一圈，还是买了他们的东西。"
+        },
+        {
+          "speaker": "老周",
+          "text": "你买的是能用的手。至于它从哪来，你不是已经知道了吗？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "所以你现在跟我说坏了只能找公司？"
+        },
+        {
+          "speaker": "老周",
+          "text": "我能修一些。别指望我给你换成新款。先用，真有问题再来。记账也得记。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "行。你们这条街除了记账还他妈会什么。"
+        },
+        {
+          "speaker": "老周",
+          "text": "活着。"
+        }
+      ],
+      "set_flags": [
+        "zhou_prosthesis_serial_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "D2",
+      "scene": "A25",
+      "repeat": "once"
+    },
+    {
+      "id": "M081",
+      "location": "安全屋／阳台",
+      "trigger": "安装义肢后首次回家，章节结算；如副本选择未完成仍保留",
+      "requires": [
+        "flag:prosthetic_basic",
+        "world:return_home"
+      ],
+      "lines": [
+        {
+          "speaker": "旁白",
+          "text": "街上还是那条街。BAR有人喝咖啡，林姨的招牌已经亮了，楼下有人用意大利语骂停车位。没有人知道昨天晚上发生过什么。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "少了一只手，多了一堆债。人没要回来，答案倒是找了一份。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "她把我地址填上去，我也没问过她的生活。我以为睡完觉就能走人，没想到他妈连人带地址都入了账。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "那帮人还活着。一个负责人死了，公司又不跟人一样会断气。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "……别再骗自己了。你不是要救谁。你只是不能再当那个被他们随便填上去的人。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "HAO用新的左手捏住烟盒，停了一下。窗外远处，列车驶过轨道枢纽。厨房的冰箱仍在响。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "明天还得打工。操。"
+        },
+        {
+          "speaker": "界面",
+          "text": "第一章《零件》结束。保留现有城市、装备、等级、债务、支线选择与永久义肢状态。"
+        }
+      ],
+      "set_flags": [
+        "chapter1_complete"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "D2",
+      "scene": "A26",
+      "repeat": "once"
+    },
+    {
+      "id": "M090",
+      "location": "街区／任意败退返回后",
+      "trigger": "第一次普通办公楼败北的短反馈",
+      "requires": [
+        "world:office_defeat_return",
+        "not_flag:first_defeat_comment"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "妈的，我上去不是去给他们做免费样品的。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "还剩这点钱。去修刀、包扎。没钱就搬箱子。反正我现在有的是脸可以丢。"
+        }
+      ],
+      "set_flags": [
+        "first_defeat_comment"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": "A20",
+      "repeat": "once"
+    },
+    {
+      "id": "M091",
+      "location": "办公楼／已清除关卡安全通道",
+      "trigger": "再次回来，首次发现已击败的关键守卫未刷新",
+      "requires": [
+        "world:reenter_after_real_clear",
+        "not_flag:return_progress_comment"
+      ],
+      "lines": [
+        {
+          "speaker": "Hao",
+          "text": "刚才那混蛋不在了。门还是开着的。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "这就对了。老子花钱买的伤不能白挨。"
+        }
+      ],
+      "set_flags": [
+        "return_progress_comment"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    },
+    {
+      "id": "M092",
+      "location": "BAR／败退后的日常回访",
+      "trigger": "有至少一次败北，可选闲聊",
+      "requires": [
+        "world:has_lost_office"
+      ],
+      "lines": [
+        {
+          "speaker": "阿May",
+          "text": "你连走路都在骂人。输了？"
+        },
+        {
+          "speaker": "Hao",
+          "text": "今天不顺。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "别他妈不好意思。赢不赢跟尊严没关系。你欠我钱没还，活着才是你最该有的尊严。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "给我找点活。我不喝酒。"
+        },
+        {
+          "speaker": "阿May",
+          "text": "洗杯子、跑腿，选一个。Madonna mia，我居然有一天要靠你干正经事。"
+        },
+        {
+          "speaker": "Hao",
+          "text": "少笑。工资照付。"
+        }
+      ],
+      "set_flags": [
+        "may_defeat_chat_seen"
+      ],
+      "next": null,
+      "options": [],
+      "start_encounter": null,
+      "reward": null,
+      "stage": "C2A",
+      "scene": null,
+      "repeat": "once"
+    }
+  ]
+}

@@ -54,28 +54,35 @@ def remove_police(cell: Image.Image, pose: str) -> Image.Image:
     return img
 
 def cutout_flood(cell):
-    """只洪泛去底, 不做严格背景色清除(暗色人物身体不被吃掉)。"""
+    """去底根修(Hao 2026-12-24 19:59 脉冲/电弧几乎不显示):
+    旧条件把暗蓝灰身体当背景吃掉(脉冲帧不透明仅329px)。
+    新法: 背景为平板色~(32,43,60), 只认与背景色距离<18 的像素,
+    从面板内侧环形种子洪泛(边框挡不住), 精确背景色 dist<11 全图清除。"""
     from collections import deque
     a = np.array(cell.convert("RGB")).astype(int)
     h, w, _ = a.shape
-    r, gg, b = a[:, :, 0], a[:, :, 1], a[:, :, 2]
-    bg = ((b > r + 6) & (b >= gg - 2) & (b < 125)) | ((r < 28) & (gg < 34) & (b < 48))
+    bgc = np.array([32, 43, 60])
+    dist = np.sqrt(((a - bgc) ** 2).sum(axis=2))
+    bg = dist < 18
+    inset = 10
     seen = np.zeros((h, w), bool); dq = deque()
-    for x in range(w):
-        for y in (0, h - 1):
-            if bg[y, x] and not seen[y, x]: seen[y, x] = True; dq.append((y, x))
-    for y in range(h):
-        for x in (0, w - 1):
-            if bg[y, x] and not seen[y, x]: seen[y, x] = True; dq.append((y, x))
+    seeds = []
+    for x in range(inset, w - inset):
+        seeds += [(inset, x), (h - inset - 1, x)]
+    for y in range(inset, h - inset):
+        seeds += [(y, inset), (y, w - inset - 1)]
+    for y, x in seeds:
+        if bg[y, x] and not seen[y, x]:
+            seen[y, x] = True; dq.append((y, x))
     while dq:
         y, x = dq.popleft()
-        for dy, dx in ((1,0),(-1,0),(0,1),(0,-1)):
-            ny, nx = y+dy, x+dx
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ny, nx = y + dy, x + dx
             if 0 <= ny < h and 0 <= nx < w and not seen[ny, nx] and bg[ny, nx]:
                 seen[ny, nx] = True; dq.append((ny, nx))
-    alpha = np.where(seen, 0, 255).astype(np.uint8)
-    for y in range(h - 40, h):
-        if (alpha[y] > 0).sum() > w * 0.55: alpha[y, :] = 0
+    alpha = np.where(seen | (dist < 11), 0, 255).astype(np.uint8)
+    alpha[:inset, :] = 0; alpha[-inset:, :] = 0
+    alpha[:, :inset] = 0; alpha[:, -inset:] = 0
     alpha = g._despeckle(alpha, 90)
     return Image.fromarray(np.dstack([a.astype(np.uint8), alpha]), "RGBA")
 
@@ -89,7 +96,7 @@ def load_type_poses(sheet, t_idx):
         r, c = divmod(i, 3)
         cell = sheet.crop((col_x[c] + 14, y_base + row_y[r] + 14,
                            col_x[c] + 490, y_base + row_y[r] + row_h[r] - 14))
-        arr = np.array(cell); arr[:52, :] = arr[0, 0]  # 姿态中文标签
+        arr = np.array(cell); arr[:52, :] = [32, 43, 60]  # 姿态中文标签涂背景色
         cell = Image.fromarray(arr)
         if TYPES[t_idx] == "shield" and name not in ("down", "death"):
             cell = remove_police(cell, name)
@@ -104,9 +111,11 @@ def main():
     total = 0
     for t_idx, tname in enumerate(TYPES):
         poses = load_type_poses(sheet, t_idx)
-        # 统一缩放: idle 体高 -> 76px
+        # 体型(Hao 2026-12-24 19:59): 三型都比主角高一点, 白甲最壮,
+        # 脉冲/电弧略高于主角约半头(主角帧体高约73px)
+        target_h = {"shield": 88.0, "pulse": 84.0, "arc": 84.0}[tname]
         idle_h = poses["idle"].getchannel("A").getbbox()
-        scale = 76.0 / (idle_h[3] - idle_h[1])
+        scale = target_h / (idle_h[3] - idle_h[1])
         base = {n: g.normalize(p, scale) for n, p in poses.items()}
         seqs = dict(g.SEQUENCES)
         if tname == "pulse":
