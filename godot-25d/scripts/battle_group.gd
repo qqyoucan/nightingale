@@ -382,8 +382,10 @@ const V3_SLOTS := {
 		"break": [0, 0, 1, 1, 2, 2, 3, 3],
 		"dodge": [0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3]}}
 var npc6_slots: Dictionary = {}
+var npc6_loaded := false  # 只尝试加载一次: 文件缺失/损坏时不再每帧重读和刷错误日志
 func _npc6_frame(who: String, act: String, idx: int) -> String:
-	if npc6_slots.is_empty():
+	if not npc6_loaded:
+		npc6_loaded = true
 		var raw = JSON.parse_string(FileAccess.get_file_as_string("res://assets/npc6_legacy_slot_map.json"))
 		npc6_slots = raw.get("actors", {}) if raw is Dictionary else {}
 	if who not in npc6_slots:
@@ -398,6 +400,8 @@ func _npc6_frame(who: String, act: String, idx: int) -> String:
 	if a not in npc6_slots[who]:
 		a = "idle"; idx = 0
 	var slots: Array = npc6_slots[who][a]
+	if slots.is_empty():
+		return ""
 	return String(slots[clampi(idx, 0, slots.size() - 1)]).trim_suffix(".png")
 var tex_cache := {}
 var asset_blade_anchors: Dictionary = {}  # 人物帧大包逐帧刀根/刀尖(像素坐标)
@@ -577,7 +581,7 @@ var info_ui: Poster         # 攻击倍率小标记(无敌人意图/无距离档
 var swap_btn: Poster
 var hand_flash_t := 0.0     # 牌型成立短暂视觉提示
 var player_level := 1
-var valid_actions := 0  # C1 有效动作(命中/格挡/闪避/招架)供失败练习结算
+var valid_actions := 0  # C1 有效动作: 命中/格挡/闪避/招架均算, 被格挡的攻击也有交锋同样计(审阅确认保持)
 var _straight_begun := 0
 var _triple_bonus_used := false
 var chain_active := false   # 顺子真衔接: 敌人攻击不能插入/不被击退
@@ -858,7 +862,11 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	if not members.is_empty():
 		# C2固定遭遇: members=敌人ID数组, 1V1/车轮依次上(画外等待)
 		for n in members.size():
-			var sp: Array = ENEMY_PROFILES[String(members[n])]
+			var mid := String(members[n])
+			if not ENEMY_PROFILES.has(mid):
+				push_error("battle_group: 未知敌人ID '%s', 已跳过" % mid)
+				continue
+			var sp: Array = ENEMY_PROFILES[mid]
 			var eu := _mk_unit(1 + n, String(sp[0]), 1, false,
 				1.55 if n == 0 else 9.5 + n * 1.5, 0.0,
 				float(sp[3]), float(sp[4]), Color(2.58, 2.48, 2.38))
@@ -2017,11 +2025,12 @@ func _strike(u: Dictionary) -> void:
 		dmg *= 1.25  # 环境卡积水反光: 剑/锤伤害+25%
 	var uhand: Dictionary = u.get("poker", {})
 	dmg *= float((u.get("cur_entry", {}) as Dictionary).get("dmg_mult", 1.0))
+	var _triple_bonus_pending := false
 	if u.get("is_player", false):
 		dmg *= float(u.get("level_dmg_mult", 1.0))  # C1 等级攻击系数
 		var _ce: Dictionary = u.get("cur_entry", {})
-		if player_level >= 7 and String(_ce.get("ht_kind", "")) == "triple" and bool(_ce.get("triple_last", false)) and not _triple_bonus_used:
-			dmg *= 1.05; _triple_bonus_used = true  # Lv7 三条末次进攻命中+5%(每轮一次)
+		# Lv7 三条末次+5%: 只标记待结算, 真正命中(未被格挡)才消耗(审阅修复)
+		_triple_bonus_pending = player_level >= 7 and String(_ce.get("ht_kind", "")) == "triple" and bool(_ce.get("triple_last", false)) and not _triple_bonus_used
 	if act == "counter" and float(u["stam"]) < 1.0:
 		dmg *= 0.5
 	u["anim_outcome"] = "hit"
@@ -2081,6 +2090,9 @@ func _strike(u: Dictionary) -> void:
 	_wear(u, act, 1.6 if defending else 1.0)  # 命中磨损; 被格挡磨得更狠
 	if defending:
 		_wear(tgt, "counter", 0.8)  # 格挡方武器也磨
+	if _triple_bonus_pending and not defending:
+		dmg *= 1.05
+		_triple_bonus_used = true  # 伤害结算后: 命中才消耗, 被格挡保留
 	tgt["hp"] -= dmg
 	log_line = "%s对%s造成%d伤害%s" % [u["name"], tgt["name"],
 		maxi(1, int(round(dmg))), "（格挡减伤）" if defending else ""]

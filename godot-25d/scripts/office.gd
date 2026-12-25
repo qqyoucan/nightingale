@@ -1,7 +1,8 @@
 extends Node3D
 # P2-2A 办公楼灰盒（docs/14）：独立脚本，main.gd 只委托。
 # level=4, OFF_X=200, OFF_W=34, 楼层 B1-3.4/1F0/2F+3.4/3F+6.8。
-# 本批只做空间/路线/门禁/捷径/存档；警卫/证据/BOSS场预留，不触发BOSS战/断臂。
+# 现状: 灰盒+B1/1F/2F/3F环境已装配, C2固定遭遇战(B01-E01)已布怪可打;
+# E02 BOSS战/断臂/第一章结尾属C3未授权, 不提前触发。
 
 var m: Node  # main.gd
 var root: Node3D
