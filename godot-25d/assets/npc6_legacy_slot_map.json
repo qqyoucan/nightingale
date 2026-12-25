@@ -1,0 +1,326 @@
+{
+  "note": "Fixed FRAME_N compatibility lookup per actor only. Repeated slots mean holds of real unique drawings, not extra source drawings. Do not change global FRAME_N. heavyhit/heavymiss/heavyparried/thrust/counter/parry are not newly drawn action animations; retain current logic and visually test appropriate existing actions, do not claim independent assets.",
+  "actors": {
+    "citypatrol": {
+      "idle": [
+        "btp-citypatrol-key-idle-0.png",
+        "btp-citypatrol-key-idle-3.png"
+      ],
+      "stance": [
+        "btp-citypatrol-key-stance-0.png",
+        "btp-citypatrol-key-stance-0.png",
+        "btp-citypatrol-key-stance-1.png",
+        "btp-citypatrol-key-stance-1.png",
+        "btp-citypatrol-key-stance-1.png",
+        "btp-citypatrol-key-stance-1.png",
+        "btp-citypatrol-key-stance-2.png",
+        "btp-citypatrol-key-stance-2.png",
+        "btp-citypatrol-key-stance-2.png",
+        "btp-citypatrol-key-stance-2.png",
+        "btp-citypatrol-key-stance-3.png",
+        "btp-citypatrol-key-stance-3.png"
+      ],
+      "slash": [
+        "btp-citypatrol-key-slash-0.png",
+        "btp-citypatrol-key-slash-0.png",
+        "btp-citypatrol-key-slash-1.png",
+        "btp-citypatrol-key-slash-1.png",
+        "btp-citypatrol-key-slash-1.png",
+        "btp-citypatrol-key-slash-1.png",
+        "btp-citypatrol-key-slash-2.png",
+        "btp-citypatrol-key-slash-2.png",
+        "btp-citypatrol-key-slash-2.png",
+        "btp-citypatrol-key-slash-2.png",
+        "btp-citypatrol-key-slash-3.png",
+        "btp-citypatrol-key-slash-3.png"
+      ],
+      "heavy": [
+        "btp-citypatrol-key-heavy-0.png",
+        "btp-citypatrol-key-heavy-0.png",
+        "btp-citypatrol-key-heavy-1.png",
+        "btp-citypatrol-key-heavy-1.png",
+        "btp-citypatrol-key-heavy-1.png",
+        "btp-citypatrol-key-heavy-1.png",
+        "btp-citypatrol-key-heavy-2.png",
+        "btp-citypatrol-key-heavy-2.png",
+        "btp-citypatrol-key-heavy-2.png",
+        "btp-citypatrol-key-heavy-2.png",
+        "btp-citypatrol-key-heavy-3.png",
+        "btp-citypatrol-key-heavy-3.png"
+      ],
+      "guard": [
+        "btp-citypatrol-key-guard-0.png",
+        "btp-citypatrol-key-guard-1.png",
+        "btp-citypatrol-key-guard-2.png",
+        "btp-citypatrol-key-guard-2.png",
+        "btp-citypatrol-key-guard-3.png"
+      ],
+      "sidestep": [
+        "btp-citypatrol-key-dodge-0.png",
+        "btp-citypatrol-key-dodge-0.png",
+        "btp-citypatrol-key-dodge-1.png",
+        "btp-citypatrol-key-dodge-1.png",
+        "btp-citypatrol-key-dodge-1.png",
+        "btp-citypatrol-key-dodge-1.png",
+        "btp-citypatrol-key-dodge-2.png",
+        "btp-citypatrol-key-dodge-2.png",
+        "btp-citypatrol-key-dodge-2.png",
+        "btp-citypatrol-key-dodge-2.png",
+        "btp-citypatrol-key-dodge-3.png",
+        "btp-citypatrol-key-dodge-3.png"
+      ],
+      "walk": [
+        "btp-citypatrol-key-walk-0.png",
+        "btp-citypatrol-key-walk-0.png",
+        "btp-citypatrol-key-walk-1.png",
+        "btp-citypatrol-key-walk-1.png",
+        "btp-citypatrol-key-walk-2.png",
+        "btp-citypatrol-key-walk-2.png",
+        "btp-citypatrol-key-walk-3.png",
+        "btp-citypatrol-key-walk-3.png"
+      ],
+      "hit": [
+        "btp-citypatrol-key-hit-0.png",
+        "btp-citypatrol-key-hit-1.png",
+        "btp-citypatrol-key-hit-2.png",
+        "btp-citypatrol-key-hit-3.png"
+      ],
+      "break": [
+        "btp-citypatrol-key-break-0.png",
+        "btp-citypatrol-key-break-0.png",
+        "btp-citypatrol-key-break-1.png",
+        "btp-citypatrol-key-break-1.png",
+        "btp-citypatrol-key-break-2.png",
+        "btp-citypatrol-key-break-2.png",
+        "btp-citypatrol-key-break-3.png",
+        "btp-citypatrol-key-break-3.png"
+      ],
+      "down": [
+        "btp-citypatrol-key-down-0.png",
+        "btp-citypatrol-key-down-1.png",
+        "btp-citypatrol-key-down-2.png",
+        "btp-citypatrol-key-down-3.png"
+      ],
+      "getup": [
+        "btp-citypatrol-key-getup-0.png",
+        "btp-citypatrol-key-getup-1.png",
+        "btp-citypatrol-key-getup-2.png",
+        "btp-citypatrol-key-getup-3.png"
+      ]
+    },
+    "ruinraider": {
+      "idle": [
+        "btp-ruinraider-key-idle-0.png",
+        "btp-ruinraider-key-idle-1.png"
+      ],
+      "stance": [
+        "btp-ruinraider-key-idle-0.png",
+        "btp-ruinraider-key-idle-0.png",
+        "btp-ruinraider-key-idle-0.png",
+        "btp-ruinraider-key-idle-0.png",
+        "btp-ruinraider-key-idle-0.png",
+        "btp-ruinraider-key-idle-0.png",
+        "btp-ruinraider-key-idle-1.png",
+        "btp-ruinraider-key-idle-1.png",
+        "btp-ruinraider-key-idle-1.png",
+        "btp-ruinraider-key-idle-1.png",
+        "btp-ruinraider-key-idle-1.png",
+        "btp-ruinraider-key-idle-1.png"
+      ],
+      "slash": [
+        "btp-ruinraider-key-light-0.png",
+        "btp-ruinraider-key-light-0.png",
+        "btp-ruinraider-key-light-1.png",
+        "btp-ruinraider-key-light-1.png",
+        "btp-ruinraider-key-light-1.png",
+        "btp-ruinraider-key-light-1.png",
+        "btp-ruinraider-key-light-2.png",
+        "btp-ruinraider-key-light-2.png",
+        "btp-ruinraider-key-light-2.png",
+        "btp-ruinraider-key-light-2.png",
+        "btp-ruinraider-key-light-3.png",
+        "btp-ruinraider-key-light-3.png"
+      ],
+      "heavy": [
+        "btp-ruinraider-key-heavy-0.png",
+        "btp-ruinraider-key-heavy-0.png",
+        "btp-ruinraider-key-heavy-1.png",
+        "btp-ruinraider-key-heavy-1.png",
+        "btp-ruinraider-key-heavy-1.png",
+        "btp-ruinraider-key-heavy-1.png",
+        "btp-ruinraider-key-heavy-2.png",
+        "btp-ruinraider-key-heavy-2.png",
+        "btp-ruinraider-key-heavy-2.png",
+        "btp-ruinraider-key-heavy-2.png",
+        "btp-ruinraider-key-heavy-3.png",
+        "btp-ruinraider-key-heavy-3.png"
+      ],
+      "guard": [
+        "btp-ruinraider-key-guard-0.png",
+        "btp-ruinraider-key-guard-1.png",
+        "btp-ruinraider-key-guard-2.png",
+        "btp-ruinraider-key-guard-2.png",
+        "btp-ruinraider-key-guard-3.png"
+      ],
+      "sidestep": [
+        "btp-ruinraider-key-dodge-0.png",
+        "btp-ruinraider-key-dodge-0.png",
+        "btp-ruinraider-key-dodge-1.png",
+        "btp-ruinraider-key-dodge-1.png",
+        "btp-ruinraider-key-dodge-1.png",
+        "btp-ruinraider-key-dodge-1.png",
+        "btp-ruinraider-key-dodge-2.png",
+        "btp-ruinraider-key-dodge-2.png",
+        "btp-ruinraider-key-dodge-2.png",
+        "btp-ruinraider-key-dodge-2.png",
+        "btp-ruinraider-key-dodge-3.png",
+        "btp-ruinraider-key-dodge-3.png"
+      ],
+      "walk": [
+        "btp-ruinraider-key-walk-0.png",
+        "btp-ruinraider-key-walk-0.png",
+        "btp-ruinraider-key-walk-0.png",
+        "btp-ruinraider-key-walk-0.png",
+        "btp-ruinraider-key-walk-1.png",
+        "btp-ruinraider-key-walk-1.png",
+        "btp-ruinraider-key-walk-1.png",
+        "btp-ruinraider-key-walk-1.png"
+      ],
+      "hit": [
+        "btp-ruinraider-key-hit-0.png",
+        "btp-ruinraider-key-hit-1.png",
+        "btp-ruinraider-key-hit-2.png",
+        "btp-ruinraider-key-hit-3.png"
+      ],
+      "break": [
+        "btp-ruinraider-key-break-0.png",
+        "btp-ruinraider-key-break-0.png",
+        "btp-ruinraider-key-break-1.png",
+        "btp-ruinraider-key-break-1.png",
+        "btp-ruinraider-key-break-2.png",
+        "btp-ruinraider-key-break-2.png",
+        "btp-ruinraider-key-break-3.png",
+        "btp-ruinraider-key-break-3.png"
+      ],
+      "down": [
+        "btp-ruinraider-key-down-0.png",
+        "btp-ruinraider-key-down-1.png",
+        "btp-ruinraider-key-down-2.png",
+        "btp-ruinraider-key-down-3.png"
+      ],
+      "getup": [
+        "btp-ruinraider-key-getup-0.png",
+        "btp-ruinraider-key-getup-1.png",
+        "btp-ruinraider-key-getup-2.png",
+        "btp-ruinraider-key-getup-3.png"
+      ]
+    },
+    "ruinforeman": {
+      "idle": [
+        "btp-ruinforeman-v2-idle-0.png",
+        "btp-ruinforeman-v2-idle-1.png"
+      ],
+      "stance": [
+        "btp-ruinforeman-v2-idle-0.png",
+        "btp-ruinforeman-v2-idle-0.png",
+        "btp-ruinforeman-v2-idle-0.png",
+        "btp-ruinforeman-v2-idle-0.png",
+        "btp-ruinforeman-v2-idle-0.png",
+        "btp-ruinforeman-v2-idle-0.png",
+        "btp-ruinforeman-v2-idle-1.png",
+        "btp-ruinforeman-v2-idle-1.png",
+        "btp-ruinforeman-v2-idle-1.png",
+        "btp-ruinforeman-v2-idle-1.png",
+        "btp-ruinforeman-v2-idle-1.png",
+        "btp-ruinforeman-v2-idle-1.png"
+      ],
+      "slash": [
+        "btp-ruinforeman-v2-light-0.png",
+        "btp-ruinforeman-v2-light-0.png",
+        "btp-ruinforeman-v2-light-1.png",
+        "btp-ruinforeman-v2-light-1.png",
+        "btp-ruinforeman-v2-light-1.png",
+        "btp-ruinforeman-v2-light-1.png",
+        "btp-ruinforeman-v2-light-2.png",
+        "btp-ruinforeman-v2-light-2.png",
+        "btp-ruinforeman-v2-light-2.png",
+        "btp-ruinforeman-v2-light-2.png",
+        "btp-ruinforeman-v2-light-3.png",
+        "btp-ruinforeman-v2-light-3.png"
+      ],
+      "heavy": [
+        "btp-ruinforeman-v2-heavy-0.png",
+        "btp-ruinforeman-v2-heavy-0.png",
+        "btp-ruinforeman-v2-heavy-1.png",
+        "btp-ruinforeman-v2-heavy-1.png",
+        "btp-ruinforeman-v2-heavy-1.png",
+        "btp-ruinforeman-v2-heavy-1.png",
+        "btp-ruinforeman-v2-heavy-2.png",
+        "btp-ruinforeman-v2-heavy-2.png",
+        "btp-ruinforeman-v2-heavy-2.png",
+        "btp-ruinforeman-v2-heavy-2.png",
+        "btp-ruinforeman-v2-heavy-3.png",
+        "btp-ruinforeman-v2-heavy-3.png"
+      ],
+      "guard": [
+        "btp-ruinforeman-v2-guard-0.png",
+        "btp-ruinforeman-v2-guard-1.png",
+        "btp-ruinforeman-v2-guard-2.png",
+        "btp-ruinforeman-v2-guard-2.png",
+        "btp-ruinforeman-v2-guard-3.png"
+      ],
+      "sidestep": [
+        "btp-ruinforeman-v2-dodge-0.png",
+        "btp-ruinforeman-v2-dodge-0.png",
+        "btp-ruinforeman-v2-dodge-1.png",
+        "btp-ruinforeman-v2-dodge-1.png",
+        "btp-ruinforeman-v2-dodge-1.png",
+        "btp-ruinforeman-v2-dodge-1.png",
+        "btp-ruinforeman-v2-dodge-2.png",
+        "btp-ruinforeman-v2-dodge-2.png",
+        "btp-ruinforeman-v2-dodge-2.png",
+        "btp-ruinforeman-v2-dodge-2.png",
+        "btp-ruinforeman-v2-dodge-3.png",
+        "btp-ruinforeman-v2-dodge-3.png"
+      ],
+      "walk": [
+        "btp-ruinforeman-v2-walk-0.png",
+        "btp-ruinforeman-v2-walk-1.png",
+        "btp-ruinforeman-v2-walk-1.png",
+        "btp-ruinforeman-v2-walk-2.png",
+        "btp-ruinforeman-v2-walk-2.png",
+        "btp-ruinforeman-v2-walk-3.png",
+        "btp-ruinforeman-v2-walk-3.png",
+        "btp-ruinforeman-v2-walk-4.png"
+      ],
+      "hit": [
+        "btp-ruinforeman-v2-hit-0.png",
+        "btp-ruinforeman-v2-hit-1.png",
+        "btp-ruinforeman-v2-hit-1.png",
+        "btp-ruinforeman-v2-hit-2.png"
+      ],
+      "break": [
+        "btp-ruinforeman-v2-break-0.png",
+        "btp-ruinforeman-v2-break-0.png",
+        "btp-ruinforeman-v2-break-1.png",
+        "btp-ruinforeman-v2-break-1.png",
+        "btp-ruinforeman-v2-break-2.png",
+        "btp-ruinforeman-v2-break-2.png",
+        "btp-ruinforeman-v2-break-3.png",
+        "btp-ruinforeman-v2-break-3.png"
+      ],
+      "down": [
+        "btp-ruinforeman-v2-down-0.png",
+        "btp-ruinforeman-v2-down-1.png",
+        "btp-ruinforeman-v2-down-2.png",
+        "btp-ruinforeman-v2-down-3.png"
+      ],
+      "getup": [
+        "btp-ruinforeman-v2-getup-0.png",
+        "btp-ruinforeman-v2-getup-1.png",
+        "btp-ruinforeman-v2-getup-2.png",
+        "btp-ruinforeman-v2-getup-3.png"
+      ]
+    }
+  }
+}

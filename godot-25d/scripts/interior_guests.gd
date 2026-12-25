@@ -12,6 +12,12 @@ var host: Node  # main.gd: 提供 sprite/blob/load_tex/_register_char_lighting �
 var cfg: Dictionary = {}
 var guests: Array = []  # {spr,blob,kind,state,path,seat,act,act_t,stay,phase,scale_y,base_y}
 var spawn_acc := 0.0
+var bubble_t := 6.0  # 低频发言计时
+var bubble_guest: Dictionary = {}
+var bubble_left := 0.0
+const BUBBLE_LINES := ["这雨下得没完。", "东街口今晚查证件，少往那边走。",
+	"听说办公楼夜里有灯。", "吃点热的再走吧。", "最近夜里总有动静。",
+	"账先记着，命先留着。", "外面冷，坐会儿。"]
 var rng := RandomNumberGenerator.new()
 const KINDS := ["amb_man", "amb_woman", "amb_old", "amb_teen",
 	"amb_man", "amb_woman", "amb_man", "amb_teen"]
@@ -95,6 +101,7 @@ func _spawn(seat_i: int, instant: bool) -> void:
 	var spr: Sprite3D = host.sprite(self, host._frames(kind),
 		Vector3(origin + start.x, 0.95, -start.y), 0.045 * h_scale, base)  # 与主角等高(主角室内约1.75m)
 	spr.scale.x = w_scale
+	spr.render_priority = -2  # 不遮主角/关键NPC(透明层序靠后)
 	spr.flip_h = int(seat.get("face", 1)) < 0
 	var bl: MeshInstance3D = host.blob(self,
 		Vector3(origin + start.x, 0.02, -start.y + 0.05), 0.85)
@@ -106,6 +113,18 @@ func _spawn(seat_i: int, instant: bool) -> void:
 		"act_t": rng.randf_range(0.0, 6.0),
 		"stay": rng.randf_range(90.0, 300.0),  # 低频换位/离场(真实秒)
 		"phase": rng.randf_range(0.0, 8.0), "h": h_scale}
+	var blab := Label3D.new()
+	blab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	blab.no_depth_test = false
+	blab.render_priority = 15
+	blab.pixel_size = 0.0046
+	blab.font_size = 44
+	blab.modulate = Color(0.96, 0.97, 1.0, 0.0)
+	blab.outline_size = 10
+	blab.outline_modulate = Color(0.02, 0.03, 0.05, 0.55)
+	blab.position = spr.position + Vector3(0, 1.18, 0.08)
+	add_child(blab)
+	g["bubble"] = blab
 	guests.append(g)
 	_apply_pose(g, 0.0)
 
@@ -120,6 +139,8 @@ func _despawn(g: Dictionary) -> void:
 			host.char_light_entries.remove_at(i)
 	g["spr"].queue_free()
 	g["blob"].queue_free()
+	if g.has("bubble") and is_instance_valid(g["bubble"]):
+		g["bubble"].queue_free()
 	guests.erase(g)
 
 func populate_instant() -> void:
@@ -129,7 +150,15 @@ func populate_instant() -> void:
 		var free := _free_seats()
 		if free.is_empty():
 			break
-		_spawn(int(free[rng.randi() % free.size()]), true)
+		# 优先靠墙卡座/后排座, 吧台凳最后, 少遮关键NPC与主角
+		free.sort_custom(func(a, b):
+			var ka := String(cfg["seats"][int(a)].get("kind", "stand"))
+			var kb := String(cfg["seats"][int(b)].get("kind", "stand"))
+			var ra := 0 if ka == "sit" else (1 if ka == "stand" else 2)
+			var rb := 0 if kb == "sit" else (1 if kb == "stand" else 2)
+			return ra < rb)
+		var pool := free.slice(0, maxi(1, free.size() - 2)) if free.size() > 3 else free
+		_spawn(int(pool[rng.randi() % pool.size()]), true)
 
 func _apply_pose(g: Dictionary, t: float) -> void:
 	var spr: Sprite3D = g["spr"]
@@ -158,75 +187,45 @@ func _apply_pose(g: Dictionary, t: float) -> void:
 		spr.position.y = 0.95 * float(g["h"]) + bob
 	g["blob"].position = Vector3(spr.position.x, 0.02, spr.position.z + 0.05)
 
+func force_bubble(g: Dictionary, text: String, dur := 4.0) -> void:
+	bubble_guest = g
+	bubble_left = dur
+	if g.has("bubble"):
+		g["bubble"].text = text
+
 func update_guests(dt: float, t: float, hero_local: Vector2, hero_here: bool) -> void:
 	if host == null:
 		return
-	# 人数向时段目标收敛: 缺人从门进, 多人低频离场(不瞬移消失)
-	spawn_acc += dt
-	var want := target_count()
-	if spawn_acc > 4.0:
-		spawn_acc = 0.0
-		if active_count() < want:
-			var free := _free_seats()
-			if not free.is_empty():
-				_spawn(int(free[rng.randi() % free.size()]), false)
-		elif active_count() > want:
-			for g in guests:
-				if g["state"] == "seated":
-					g["state"] = "leaving"
-					g["path"] = _path_to(cfg["seats"][int(g["seat"])]["pos"], true)
-					g["seat"] = -1
-					break
-	var origin := float(cfg["origin_x"])
-	for g in guests.duplicate():
+	# Hao 2026-12-25: 顾客固定位置, 不进出走动/不换座/不挡通道与关键NPC;
+	# 人数只在进店 populate_instant 时按时段定, 店内不再增减
+	for g in guests:
+		g["state"] = "seated"
 		var spr: Sprite3D = g["spr"]
-		var local := Vector2(spr.position.x - origin, -spr.position.z)
-		if g["state"] in ["entering", "leaving"]:
-			if not g["path"].is_empty():
-				var tgt: Vector2 = g["path"][0]
-				var d := tgt - local
-				# 不挡玩家: 靠近玩家先停步让行
-				var blocked := hero_here and local.distance_to(hero_local) < 0.55 \
-					and tgt.distance_to(hero_local) < local.distance_to(hero_local)
-				if d.length() < 0.05:
-					g["path"].pop_front()
-				elif not blocked:
-					var step := minf(d.length(), dt * 0.72)
-					local += d.normalized() * step
-					g["phase"] = float(g["phase"]) + step / 0.40
-					if absf(d.x) > 0.04:
-						spr.flip_h = d.x < 0.0
-					spr.position.x = origin + local.x
-					spr.position.z = -local.y
-					host._anim_smooth(spr, float(g["phase"]))
-			if g["path"].is_empty():
-				if g["state"] == "leaving":
-					_despawn(g)
-					continue
-				g["state"] = "seated"
-				var seat: Dictionary = cfg["seats"][int(g["seat"])]
-				spr.flip_h = int(seat.get("face", 1)) < 0
-		else:
-			g["act_t"] = float(g["act_t"]) + dt
-			g["stay"] = float(g["stay"]) - dt
-			if float(g["act_t"]) > rng.randf_range(7.0, 14.0):
-				g["act_t"] = 0.0
-				g["act"] = ["drink", "phone", "talk", "idle"][rng.randi() % 4]
-			if float(g["stay"]) <= 0.0:
-				# 低频换位或离场
-				var free := _free_seats()
-				if not free.is_empty() and rng.randf() < 0.45 \
-						and active_count() <= want:
-					var old_seat := int(g["seat"])
-					g["seat"] = int(free[rng.randi() % free.size()])
-					g["state"] = "entering"
-					var via := _path_to(cfg["seats"][old_seat]["pos"], true)
-					via.pop_back()  # 去掉门, 经通道换座
-					via.append_array(_path_to(cfg["seats"][int(g["seat"])]["pos"]))
-					g["path"] = via
-				else:
-					g["state"] = "leaving"
-					g["path"] = _path_to(cfg["seats"][int(g["seat"])]["pos"], true)
-					g["seat"] = -1
-				g["stay"] = rng.randf_range(90.0, 300.0)
+		var seat: Dictionary = cfg["seats"][int(g["seat"])]
+		var sp: Vector2 = seat["pos"]
+		spr.position.x = float(cfg["origin_x"]) + sp.x
+		spr.position.z = -sp.y
+		spr.flip_h = int(seat.get("face", 1)) < 0
+		g["act_t"] = float(g["act_t"]) + dt
+		if float(g["act_t"]) > 9.0:
+			g["act_t"] = 0.0
+			g["act"] = ["drink", "phone", "talk", "idle"][rng.randi() % 4]
 		_apply_pose(g, t)
+		if g.has("bubble"):
+			var blab: Label3D = g["bubble"]
+			blab.position = spr.position + Vector3(0, 1.18, 0.08)
+			var target_a := 0.82 if bubble_guest == g and bubble_left > 0.0 else 0.0
+			blab.modulate.a = lerpf(blab.modulate.a, target_a, clampf(dt * 5.0, 0.0, 1.0))
+			blab.visible = blab.modulate.a > 0.02
+	# 低频头顶透明气泡发言, 不需点击, 一次一人
+	if bubble_left > 0.0:
+		bubble_left -= dt
+		if bubble_left <= 0.0:
+			bubble_guest = {}
+			bubble_t = rng.randf_range(14.0, 26.0)
+	else:
+		bubble_t -= dt
+		if bubble_t <= 0.0 and not guests.is_empty():
+			var g2: Dictionary = guests[rng.randi() % guests.size()]
+			var lines: Array = cfg.get("bubble_lines", BUBBLE_LINES)
+			force_bubble(g2, String(lines[rng.randi() % lines.size()]), 3.6)

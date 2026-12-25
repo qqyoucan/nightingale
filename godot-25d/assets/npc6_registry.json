@@ -1,0 +1,4592 @@
+{
+  "actors": {
+    "citypatrol": {
+      "role": "市政巡警",
+      "actions": {
+        "exploration": {
+          "idle": [
+            "citypatrol-idle-0.png",
+            "citypatrol-idle-1.png",
+            "citypatrol-idle-2.png",
+            "citypatrol-idle-3.png"
+          ],
+          "walk": [
+            "citypatrol-walk-0.png",
+            "citypatrol-walk-1.png",
+            "citypatrol-walk-2.png",
+            "citypatrol-walk-3.png"
+          ],
+          "run": [
+            "citypatrol-run-0.png",
+            "citypatrol-run-1.png",
+            "citypatrol-run-2.png",
+            "citypatrol-run-3.png"
+          ],
+          "talk": [
+            "citypatrol-talk-0.png",
+            "citypatrol-talk-1.png",
+            "citypatrol-talk-2.png"
+          ],
+          "patrol": [
+            "citypatrol-patrol-0.png",
+            "citypatrol-patrol-1.png",
+            "citypatrol-patrol-2.png",
+            "citypatrol-patrol-3.png"
+          ]
+        },
+        "battle": {
+          "idle": [
+            "btp-citypatrol-key-idle-0.png",
+            "btp-citypatrol-key-idle-1.png",
+            "btp-citypatrol-key-idle-2.png",
+            "btp-citypatrol-key-idle-3.png"
+          ],
+          "walk": [
+            "btp-citypatrol-key-walk-0.png",
+            "btp-citypatrol-key-walk-1.png",
+            "btp-citypatrol-key-walk-2.png",
+            "btp-citypatrol-key-walk-3.png"
+          ],
+          "run": [
+            "btp-citypatrol-key-run-0.png",
+            "btp-citypatrol-key-run-1.png",
+            "btp-citypatrol-key-run-2.png",
+            "btp-citypatrol-key-run-3.png"
+          ],
+          "down": [
+            "btp-citypatrol-key-down-0.png",
+            "btp-citypatrol-key-down-1.png",
+            "btp-citypatrol-key-down-2.png",
+            "btp-citypatrol-key-down-3.png"
+          ],
+          "stance": [
+            "btp-citypatrol-key-stance-0.png",
+            "btp-citypatrol-key-stance-1.png",
+            "btp-citypatrol-key-stance-2.png",
+            "btp-citypatrol-key-stance-3.png"
+          ],
+          "slash": [
+            "btp-citypatrol-key-slash-0.png",
+            "btp-citypatrol-key-slash-1.png",
+            "btp-citypatrol-key-slash-2.png",
+            "btp-citypatrol-key-slash-3.png"
+          ],
+          "heavy": [
+            "btp-citypatrol-key-heavy-0.png",
+            "btp-citypatrol-key-heavy-1.png",
+            "btp-citypatrol-key-heavy-2.png",
+            "btp-citypatrol-key-heavy-3.png"
+          ],
+          "guard": [
+            "btp-citypatrol-key-guard-0.png",
+            "btp-citypatrol-key-guard-1.png",
+            "btp-citypatrol-key-guard-2.png",
+            "btp-citypatrol-key-guard-3.png"
+          ],
+          "dodge": [
+            "btp-citypatrol-key-dodge-0.png",
+            "btp-citypatrol-key-dodge-1.png",
+            "btp-citypatrol-key-dodge-2.png",
+            "btp-citypatrol-key-dodge-3.png"
+          ],
+          "hit": [
+            "btp-citypatrol-key-hit-0.png",
+            "btp-citypatrol-key-hit-1.png",
+            "btp-citypatrol-key-hit-2.png",
+            "btp-citypatrol-key-hit-3.png"
+          ],
+          "break": [
+            "btp-citypatrol-key-break-0.png",
+            "btp-citypatrol-key-break-1.png",
+            "btp-citypatrol-key-break-2.png",
+            "btp-citypatrol-key-break-3.png"
+          ],
+          "getup": [
+            "btp-citypatrol-key-getup-0.png",
+            "btp-citypatrol-key-getup-1.png",
+            "btp-citypatrol-key-getup-2.png",
+            "btp-citypatrol-key-getup-3.png"
+          ]
+        }
+      },
+      "manifest": "citypatrol.json",
+      "visual_aliases": {
+        "sidestep": "dodge",
+        "light": "slash"
+      }
+    },
+    "ruinraider": {
+      "role": "废楼掠夺者",
+      "actions": {
+        "battle": {
+          "idle": [
+            "btp-ruinraider-key-idle-0.png",
+            "btp-ruinraider-key-idle-1.png"
+          ],
+          "walk": [
+            "btp-ruinraider-key-walk-0.png",
+            "btp-ruinraider-key-walk-1.png"
+          ],
+          "run": [
+            "btp-ruinraider-key-run-0.png",
+            "btp-ruinraider-key-run-1.png"
+          ],
+          "light": [
+            "btp-ruinraider-key-light-0.png",
+            "btp-ruinraider-key-light-1.png",
+            "btp-ruinraider-key-light-2.png",
+            "btp-ruinraider-key-light-3.png"
+          ],
+          "heavy": [
+            "btp-ruinraider-key-heavy-0.png",
+            "btp-ruinraider-key-heavy-1.png",
+            "btp-ruinraider-key-heavy-2.png",
+            "btp-ruinraider-key-heavy-3.png"
+          ],
+          "down": [
+            "btp-ruinraider-key-down-0.png",
+            "btp-ruinraider-key-down-1.png",
+            "btp-ruinraider-key-down-2.png",
+            "btp-ruinraider-key-down-3.png"
+          ],
+          "getup": [
+            "btp-ruinraider-key-getup-0.png",
+            "btp-ruinraider-key-getup-1.png",
+            "btp-ruinraider-key-getup-2.png",
+            "btp-ruinraider-key-getup-3.png"
+          ],
+          "guard": [
+            "btp-ruinraider-key-guard-0.png",
+            "btp-ruinraider-key-guard-1.png",
+            "btp-ruinraider-key-guard-2.png",
+            "btp-ruinraider-key-guard-3.png"
+          ],
+          "dodge": [
+            "btp-ruinraider-key-dodge-0.png",
+            "btp-ruinraider-key-dodge-1.png",
+            "btp-ruinraider-key-dodge-2.png",
+            "btp-ruinraider-key-dodge-3.png"
+          ],
+          "hit": [
+            "btp-ruinraider-key-hit-0.png",
+            "btp-ruinraider-key-hit-1.png",
+            "btp-ruinraider-key-hit-2.png",
+            "btp-ruinraider-key-hit-3.png"
+          ],
+          "break": [
+            "btp-ruinraider-key-break-0.png",
+            "btp-ruinraider-key-break-1.png",
+            "btp-ruinraider-key-break-2.png",
+            "btp-ruinraider-key-break-3.png"
+          ]
+        },
+        "exploration": {
+          "idle": [
+            "btp-ruinraider-key-idle-0.png",
+            "btp-ruinraider-key-idle-1.png"
+          ],
+          "walk": [
+            "btp-ruinraider-key-walk-0.png",
+            "btp-ruinraider-key-walk-1.png"
+          ],
+          "run": [
+            "btp-ruinraider-key-run-0.png",
+            "btp-ruinraider-key-run-1.png"
+          ]
+        }
+      },
+      "manifest": "ruinraider.json",
+      "visual_aliases": {
+        "slash": "light",
+        "sidestep": "dodge"
+      },
+      "exploration_override": {
+        "canvas": [
+          160,
+          112
+        ],
+        "root": [
+          80,
+          104
+        ],
+        "pixel_size": 0.024,
+        "note": "Same physical world scale as 2x exploration .012; reuse native battle canvas. Do not stretch into 152x168."
+      }
+    },
+    "ruinforeman": {
+      "role": "废楼精英拾荒工头",
+      "actions": {
+        "battle": {
+          "idle": [
+            "btp-ruinforeman-v2-idle-0.png",
+            "btp-ruinforeman-v2-idle-1.png"
+          ],
+          "walk": [
+            "btp-ruinforeman-v2-walk-0.png",
+            "btp-ruinforeman-v2-walk-1.png",
+            "btp-ruinforeman-v2-walk-2.png",
+            "btp-ruinforeman-v2-walk-3.png",
+            "btp-ruinforeman-v2-walk-4.png"
+          ],
+          "run": [
+            "btp-ruinforeman-v2-run-0.png",
+            "btp-ruinforeman-v2-run-1.png",
+            "btp-ruinforeman-v2-run-2.png",
+            "btp-ruinforeman-v2-run-3.png",
+            "btp-ruinforeman-v2-run-4.png"
+          ],
+          "light": [
+            "btp-ruinforeman-v2-light-0.png",
+            "btp-ruinforeman-v2-light-1.png",
+            "btp-ruinforeman-v2-light-2.png",
+            "btp-ruinforeman-v2-light-3.png"
+          ],
+          "heavy": [
+            "btp-ruinforeman-v2-heavy-0.png",
+            "btp-ruinforeman-v2-heavy-1.png",
+            "btp-ruinforeman-v2-heavy-2.png",
+            "btp-ruinforeman-v2-heavy-3.png"
+          ],
+          "guard": [
+            "btp-ruinforeman-v2-guard-0.png",
+            "btp-ruinforeman-v2-guard-1.png",
+            "btp-ruinforeman-v2-guard-2.png",
+            "btp-ruinforeman-v2-guard-3.png"
+          ],
+          "dodge": [
+            "btp-ruinforeman-v2-dodge-0.png",
+            "btp-ruinforeman-v2-dodge-1.png",
+            "btp-ruinforeman-v2-dodge-2.png",
+            "btp-ruinforeman-v2-dodge-3.png"
+          ],
+          "hit": [
+            "btp-ruinforeman-v2-hit-0.png",
+            "btp-ruinforeman-v2-hit-1.png",
+            "btp-ruinforeman-v2-hit-2.png"
+          ],
+          "break": [
+            "btp-ruinforeman-v2-break-0.png",
+            "btp-ruinforeman-v2-break-1.png",
+            "btp-ruinforeman-v2-break-2.png",
+            "btp-ruinforeman-v2-break-3.png"
+          ],
+          "down": [
+            "btp-ruinforeman-v2-down-0.png",
+            "btp-ruinforeman-v2-down-1.png",
+            "btp-ruinforeman-v2-down-2.png",
+            "btp-ruinforeman-v2-down-3.png"
+          ],
+          "getup": [
+            "btp-ruinforeman-v2-getup-0.png",
+            "btp-ruinforeman-v2-getup-1.png",
+            "btp-ruinforeman-v2-getup-2.png",
+            "btp-ruinforeman-v2-getup-3.png"
+          ]
+        },
+        "exploration": {
+          "idle": [
+            "btp-ruinforeman-v2-idle-0.png",
+            "btp-ruinforeman-v2-idle-1.png"
+          ],
+          "walk": [
+            "btp-ruinforeman-v2-walk-0.png",
+            "btp-ruinforeman-v2-walk-1.png",
+            "btp-ruinforeman-v2-walk-2.png",
+            "btp-ruinforeman-v2-walk-3.png",
+            "btp-ruinforeman-v2-walk-4.png"
+          ],
+          "run": [
+            "btp-ruinforeman-v2-run-0.png",
+            "btp-ruinforeman-v2-run-1.png",
+            "btp-ruinforeman-v2-run-2.png",
+            "btp-ruinforeman-v2-run-3.png",
+            "btp-ruinforeman-v2-run-4.png"
+          ]
+        }
+      },
+      "manifest": "ruinforeman.json",
+      "visual_aliases": {
+        "slash": "light",
+        "sidestep": "dodge"
+      },
+      "exploration_override": {
+        "canvas": [
+          160,
+          112
+        ],
+        "root": [
+          80,
+          104
+        ],
+        "pixel_size": 0.024,
+        "note": "Same physical world scale as 2x exploration .012; reuse native battle canvas. Do not stretch into 152x168."
+      }
+    },
+    "elderwoman": {
+      "role": "老妇人 / 寻亲者",
+      "mode": "exploration only",
+      "action_counts": {
+        "idle": 4,
+        "walk": 4,
+        "talk": 4,
+        "phone": 4,
+        "giveitem": 4
+      },
+      "manifest": "civilians.json"
+    },
+    "nightworker": {
+      "role": "夜班女工 / 目击者",
+      "mode": "exploration only",
+      "action_counts": {
+        "idle": 4,
+        "walk": 4,
+        "talk": 4,
+        "phone": 4,
+        "giveitem": 4
+      },
+      "manifest": "civilians.json"
+    },
+    "informant": {
+      "role": "男性街头线人",
+      "mode": "exploration only",
+      "action_counts": {
+        "idle": 4,
+        "walk": 4,
+        "talk": 4,
+        "phone": 4,
+        "giveitem": 4
+      },
+      "manifest": "civilians.json"
+    }
+  },
+  "files": {
+    "btp-citypatrol-key-walk-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "681dade2472a49b3d96ef82d9762f3ae55bd8a182e56972e315df255c9487b59",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "eda295a7ab891f4e8b285b0e4272df1f47aaabb8da2288d00f5ac7ded75de612",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5eeba59db143dc8b1eb7b9d7491c40881a14570ef080468673a9c13bc7c6db93",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3b099150f723b4c4556445b11f5dcdc17e598a95f624a48c4c847a76615a2e07",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a4021602c6184e66cf3254d9430692482a21a3b3405f4c9f0b478741ce05dc27",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "679b5a17da902318456aa774297c124dc179d606b9cd994808bdbfe33904cc9e",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b43b8febce4fe4aee4b852c0bb194be97f3c38d9c4a97c792f374b3dd0bc7fcc",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "816088e40cb2573a5ca72509351069a214fb955262b4624640e853157b54dbed",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e77bc6838a5d73e6c17c115cb59e0617ca7f7e7f40bbbce47b2fa2bb483c0855",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3a1dcbf10f64139652471e1fcbdc541597cf44ce91e50cc37fe6e0b0ac162344",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c86517aff38afa64531904f4e662165b70b828708563d658f1ee70e055c8cf74",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7757008e660bc91a468fcab88dfe2415155f7fd11e3154608aad5209f20cde8d",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f6ecd17c4aa42d15e1e92c695bf07b91f9c7e3b208b0147d7cb7ed4f6f7879da",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5cf09f6e4750ebdad1028862aba93612fa504f2765f80f0ed3dac1f4ac36a899",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "559c179c7d9f1949d850c3deda1f9db7c58adbb2a7afdbc189092cf7706af7a8",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-idle-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "a83c7cdc5cc75b3edc7a57228d1a7e13425022e859f7362790953224c0e0b405",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6098bf97e239e9e580926f92e52f7c67c298d5584be1a379bff4555a2d205071",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "38682b30c3dfcec69c35fa0107498b04f21208b8cd9c576d3ba701881a1f2aa2",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "citypatrol-idle-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "a1299fe53a8b4a3e1120b47a6798fbc75bd34abeee7f83023e3b8669cf5ad863",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "837be39aaf6bde49d5f0814abc9fbf6e0f9a15f5afe041f814a2e82422e67095",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "19373a7eede95594cf5af3e9c24e7180868c3b154317a665b0b57e244ae5a81c",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "860e374860a8335da624a22d2fc2f0256701e38c3ab6c1ddf077e4c206a07de0",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "4af74123561d450b313d12f3631ab315cb41a0993389f3ba6ff1aaa465d40b4b",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1a535d959345972981cb04710e60643756424c3fbfc29ca49fc320d09b53de12",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b365fd9e787d04ac5c818fa831658c616105b74a1855c832d16c6c56f6122e06",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ef32aa18ce6a3fd80803fcb038f5e68ec2cf1409f6a49ff20ca913bc1064b8ef",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1a5fefe7afe4852fe96d54c599fb5393cb5370c2961046a30d336a115e90cbbb",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e8d0b9895ecba0c38c49b5ccac3c4cd6969d5a033a13ad2a461cbe81ad752352",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "97a7b4c3ca7f3d2786d23b3556ca858d8ab7679cc18fcfe44d61927345d19dad",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "af4e6c05a33f9d772e7f8f9d54f03b6dafa5dbbf6e9819e05d212595b1ff254d",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ca83659d3e7aec302ab91518bd07c5fc45d3bbd0ebbe60502ec83b99f7ac46d8",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b7fd1b73aad723147f64ce3fdc8a72705e68fb5fad3b45ab4f6e4f276f49e0e0",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "37f5ea4bdcfe5e472377266ff9569f7fdbf98924db9eeadec1ba8ddc99e36876",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "983f1eb35ef3462d3e695a5b8ab93177731b676e47d49e7a60a8b6a33440e417",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0607edb1a13535fd2fa3d78921ebf6d33a1f1dca78150cca3e516fa68010331a",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8d9caac0ddff2a61b7d406eef99878669c0fa5161180cd4161caff95ac28b2d8",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "citypatrol-walk-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "e431acf64c85e49d430dd70e62fb85c09aa5398c41b2374c54f75b8a75a0efa3",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "58f24f1bfd70ae1d2a6a141fdb11b1c04413cdebf2dc86175786d40dded67a3b",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "bf37be7589831a4e9d4a37e8499a36ac3a1fddec462468e6b396b1dae2362640",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "2f5497da30acb819b3b83663ae958ceeb994c50f342f00c0e869527525b8a475",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e4acd1529d730bb2ac0484002ab42c7229928b2f08474e2a9fb3ea7b4a768527",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-run-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "bceba4fb8fe32c20efeec1b1ba8acabd6c27280f49c1030431027aace68a195a",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b7e98fcf9778718e497e0c818574bbd9aa95f41583701f40c5882f149cda3a89",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "718daf114d64a975159fc0e4959af3ce54970986faa188478feb170d1881ca45",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "citypatrol-run-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "0b7c7c260d0139e3c29fecc10aa14e75fdfcc47cdceddeedcc31e246da103156",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "citypatrol-patrol-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "ddc4bb4902d36f374faa49fb1025be075c5c9eeb0cfd6b01428a564edc3926f3",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "abc7aca232977a3d26c3611e663b26fb00afa71da4fab5efaf2070d869659724",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-talk-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "9c7b6c2c4b2f84ab3982082aabe3fc1374ff309dd89752941a1ac54ec9eda704",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "032d6441cfb8a1ec85d690f0d92441509d85f753f6316715c0a0935b481e226c",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "cbcf42cb074395cc807d2c37aa3ab63df8b3eccd4eb7309c4c5b7592018a3c9a",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "12d9461bd2c0876a4be2974d50d77a1effafcb6e9c71fffda9a82639629ee520",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d005d01a75eb390edd9ec5528c91b3933b84830669befe794ad2d7595b9e08f5",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9b272873f870945340b085d6e5f8e0e06f1c7ba9c370ee7e36fdbb9417df891b",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c62c13689d2e00b7a3463e3fd7e23a3afe295751a41a43267a379dd01cd80f10",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-run-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "2722781bf23d74cb46425faf7a9c85a30fa5fa64e78ce5093d949adce63d1207",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "08c6848edce12852fac8c6fa2b2bac12f90c019056d9861507380c12ffc09db2",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "80f9ba26d9821301c69bd34cd87ee079c96573eac6d6fd7c929ac7fe110d0042",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "cc24d8cfe67e216b0cf2c0992426fc6f95533cd53dbffe16f6d8c39464d481cb",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0618321c285881b9cd0de497e07ecee8853e7d5532283c5e14d41346cfa70a1f",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d87b88ae174978b533f8bc0f454bc5e8d5bdf3dba41de450529ad660ca9341cb",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e86e5f19fa50801d0ed6d667620d54aa179169c48cb06447a5b4391a4c351111",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "79da902fdf0b775d6ec8c9e76da4cdac12c80664b64e27f178bece485062b273",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "84f85e4dbb607b01a08a5d7c8b3b7e30d2ff8232dd88d7a7a3f5a140378c9133",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "bf1144cca50c7005acabca597ae16ee7dba3ce79ac2038be7fcd4b6913848c59",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "090669b0e0c5a8da9b83fb60f903f49d7a9334e577ac212a4f9890a46138601c",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f43296826131aeec3e9c126c4397728a20b2286277542726f807944e51577781",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "03557cd6d01d3081c05b0c1c96f78d1ae70e53b44530e3dc9b1a38d4831a62c6",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f6aa8a51a53a8248a3526dd79e145b2774e792d0569fbe4d3134efb0ab4248f3",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "2e6367c3b8c6b215130f6e7e664a78d57682a3d4092649deaf0ebda0eaa0a887",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "456be9b101271a6f86e6e5aeb628c1079904a4de27c30167b9a2f866acef63db",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1413f032d8ad0a1042e8adb25016f960a2a3943a324c8eafacfe2524f8303d0f",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "fa88b4fade77da60dc8e993688e3d163dadbb4ac95bd288ed5e14d2f23d41482",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "fba4bebd537c7621bc1157edecb1beb0ea40482280bd145661ce3fbc542b70db",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3dc4091346609870832ab59158ef79bc831fc72cb578e18876cc32a2e8aaf815",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ccf02cc75c000680a7797d637f1e0bdcbecf27e65440045ab4d062f30be1d022",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "33ba85fb677f12672fb7891f5f6d5890d2dde77f127e519cefc7db5f64c3f1e8",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7055e8faf2a4741f74dc739e8ca6126feb76a934910a9439aecde7b753e4eda8",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "af4af71ded53442e9e3d3b42f9d9dce8415a9085eea7d2be6d47968f9d129210",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b06109b4bc198a54447e108a36c97cfb0b523d228f71751962ecda99d68b907f",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "2c69391f4534ad88057698a5ff76c6827dcfa1860ab053ddb30e68e59e4094b8",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6078b9e428490225695bb56370e7b472919f9fe3218da0af4edaf48f1d63224d",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "97a602deeebf9927f3b8f2585d4cf41616c5561af91ef8bb037028352939bfbe",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f545d53b121fc1e907fa4566837616ac61af59c5e1fbaa9792ed07bc9358362a",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "44169ce6e7ae107cb916ad255748225bbd3cd8530cf8a5f732c6bba093b3a3aa",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9cbdc45ee0a3cec30650c607439a0be5ab9cae11f727e11efcf03db71ec3505b",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "cdf212d1f5f3ca599bbbe1b108e5de3dbdab7a2aeddba69a907c8cff7cfff488",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f545ff9a81369d83a22d62c285b4e340d31d7217b53d41a87869797cf2c4cf0f",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "209be371eb3434e3e68553a7f3870d4716650ab98abb76df947af206f8a9f9ec",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "caef4d84a26770d697890d0860ff794286a3d8bd9d171a2ba8db82a99825dc7a",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "cdbe41962a7763722de4da4598dd78753bd2b92b5c49a15d89f94cba881f9c66",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "56c1148d3253351e02ce017f26eac5ed8f9ffe97f199f05c8cedcd66f14873e5",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b2e53d173d2d4a6ebdc97d363352c9a693aacbac2cf6764e634ebd603409f2ce",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "citypatrol-walk-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "e52bd0c66b6066225a4dfcb115e4e946c95e5f1143d6347d6931fc2490ae6da2",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9041eb6dba70d12ae67c6a735993281a81d81fd11fe1b2ab46b1f436daf47ac8",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "382b9c736480e40e8e7ef0032df7acf784e0970abf9dd381efae432cec3283e6",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-talk-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "efaba79a77a6e772cb909c74dc2364666ac983bcb3bdf0a8c85d3006bfc7575c",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "57b6cab8c5f957246db3e8b2d40e0130e229750b83ec6cbbe4b3f0d145192675",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8ed827dfe04aa27c506e0315edf7a9958752dc26d382c280e14e0ab182258b54",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3d6a5321caef8178a8339aaf8c66449fdf345bb70211bb262fda793ffe753fc6",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "dc60c875daeb6c4d03c54bd5de98199013e8aeed152bdd269d0931f9481bad23",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6d4b07cf9f24c19534bcbf6141d72f79736daa46d7a054670dd9c2e22cfe62c4",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "citypatrol-run-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "e842023c97481e11fb3bd83cec7c0beef7ed07972358e2c652a6412545566a51",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "citypatrol-talk-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "2e35e21839bb9acea7a2829b8aabd2c745c66b2764f904837c3c1ef59b0510a0",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "83915ab3e6a5159d78852c6bf0c22e2b897d1e6f796dcc8b4b4ce596dbd19cb3",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1d23155d8a034ca5f9805419d659a5247b341cf449bbf8883d4b638ad41853cb",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "668239cec5bebf423001ef5e167ef6d719e712105605628ac2ff9e568a032f48",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8c475f4cb95557ce6de24a652387f31bc2de26cbc53f9a82a3d91b8d64fdb08b",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d866017925efab53e3f64a12144ab1adf6a37f0da6139a75a4926574e7ca500a",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f5ec998a7841890e11bbc54e4eccc39dd53a26b367c6fc450b3b643fbd4d2542",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7ff3c9406c37b5bf0c095127f3bb43133f62db968867904630f634cd933cb0af",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "citypatrol-patrol-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "4e1c4e3044c39f979daf996abb56cb02798264a90454b61fe00a6295d85383a9",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "76c6c3aac21031a35c6834ee5e14db2ab92daafe3299306c27921dc5bfe08d7c",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a70529799024c402da9c9a313b90d3303a59ba07237ad308e3a0588b548de94f",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-idle-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "b9b0ddff187ab3bdbbc9f65c28ca154200bba705fafff607f5b269fde26678ed",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "4697dedf8fb487254265e318353e6bbfb0ac24a3ca2a89dcc944a80826b5ffb1",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b318169e71ded695b35a0208e2c144d183c3e3969777fb5bcd46e8377849dea5",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f145d01e8e9c19a95f4b8a41d473a4b07e2cd9d71a67b87fec4bf5a9e04c07b5",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ada0bb84f65db78f70dab017bfc7218cf293c2fb31f34be30216be4705e33c25",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a11a860bceb32f09c2245ed9490e1ccefd3ce3ce7f0fa0f37b76c60411388abc",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "39904d5149d1a8c19e754a421f4d4a830b9257fa7a677094b585c3feee2f45e8",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9115bca1f3792722be51d0d8f6a40d7a20b36a9cca3858dab4ea2b607006f5d6",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1c56b6a7388dc25262ca0d6ab42a53080d15dcd4f4b84651d9d5731b2e95e00e",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-walk-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "e9e76b8337b2983bd88c05860b2847c472e66cc18c6c5a31d472dfef2f7f85c0",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "57ecf5581c4f239ad259e9a1a34864756b6789bcf5eb34003846dab6e6a49c9c",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-patrol-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "d5f1638923113e20dc990a4f348818089a237fe526a5dac468ffd1f120359191",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7b958d5991489b8fe5f4fb4145c81f977f93a03dacf590247e306ea3413eb74d",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "78fb7378d667df29673fa96641d8107bf5d5b3d328106c86552e5db04697f84e",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "dfd43fb54b72159184b05fb034f8737d3b29d9a000edf6a9554cb55d2248bd49",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "63c46945d62b34dd6a4c6129671cc4a59df64f656fc7ff1ae4080593c5cca552",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8f5495ab76a469eeba4bfb8dda026582e4dd8746babcca1b8071893d56b64161",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d396acae8b9a10daf5c6c0d9b22697195496cea562cf2a67f50132b9ae347e20",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-down-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "da50667cac23329031af7ae9a3553510437f2ab6646921efd59c2494af56f7ee",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3734ee5643e7260fa7f9d5ae3152b13fb1a765d198bff812344986dfc4b1af31",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "fd63d015327cb3377bde64f4a4f03161d57eb4840dc59dfa4f6bcd114b90df54",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-idle-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "1e2ea56fd233cbbb76bb5516379cc67567388dd473754a78c79f96c980c6e5bc",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8e12900b1d29ab79c4693462fd25e40c5ca04f4787df3fc39c0b9e8bf8dfdd23",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "90df808167d92174f315e4f2fb9c4a3c8199688dd6404ba17517a124572bff61",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "eff019db0f3e1478b7e6ec7109d833e57824c310ca8a32e1077c577c90103fce",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d9cf37ae81b9481e44ede1a86a45469d7a7bb178047616c990200f95d1f0a86d",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "992eb567dd06eb50006f26bb26489fbccbfff0c465442dfe293869da6051289e",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ac8e308a5ef37b1bde3e9c0687723c6be186e1ca84bcfc486c3ee2acaf1068ca",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "898a9cec1618a3754a0a85d8ebce46664b87ce02c6fcb2f4bbee7c9fd331e7a1",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "38799461fa7949fda08fab573d0f43518eac065c8c98f0dc04a7dbe99c0853b2",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "873d7f7adabbec7991279895be10e3ceeff2a16acb62773640642da27852b935",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b42a296d605f341157ff1e7253fbe16f2f7f5bfcc56636b48622905420b7017a",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "cf7e4dacda5c0c71b13f9a35b595f42ded64daea4fa00062160dfd153bc4a359",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d120d34aa34f1ab40d275b8d6e08b10ea7b1d0c935f9642e93041c7910c31015",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-walk-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c6e04d6bb4ffd1212c8fd07ae3feadf35dd6925d3d294a77399c4ed9b1ec8f37",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-getup-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c9f5694bb6b38c3db869fe061f863e5e15409a0eb663b0e47cbfd6688f7939c1",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-run-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0ce54bc986de4fd3d3b168cf6d5a63432af88ab5e8c91200b72470d7800d4abe",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-stance-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "17064f8bdc3edabb6ea52677b5f4226a053ec80dbc31a37474d4561367a19514",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ac9c6b9feefbd277991873043cfb9ce49719297f39b122807ecf0c1afc1e81aa",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-idle-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c413551f3f0fddc2b1784564156145624fc8fd0d10f2fabb2cfcf37b21042eb6",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "73aef59a62604bc46f1aa199e6ca51365005dbfbd09578da9e604886059ebd9c",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-heavy-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "bbc66de5a0564cd68d7c3f249962bceb6281bc60ee895f7a6c97a97b7d6b4edc",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-guard-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a99b1836eb44bce27857869a2edbc7a3f11bdbf33d35b6347878d31aa98d7714",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-break-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "13581476e339dfc275178f040f0de1407ac5f8273815bdda2016bb27981d8d66",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "citypatrol-patrol-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "47b1e2fd3ecb9ae2bb555905ca57797afb0cd077a1eb654ab7007510800901a8",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-slash-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ed6b83df2761cbbe4e6d3f51b07ec756ce7b9f76b01a39b6d85fdcd66e9e0f7d",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0336fbc44fd941e320c8d2b3178c4af3e9b4cd036db9bab943ae8a85dd717db5",
+      "kind": "rim",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-hit-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c36bf4fee5c8a6e14550e380e1a1246e36b69972c5067ad42ce83ec917768548",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-citypatrol-key-dodge-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "168952b4572f8299a8c20e5fb69fb995142cfb919ff3bdd2198350ef5ca432ad",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "citypatrol-walk-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "1cfd5acaaf3dbbe99f01eb007f163c6ad44eb3aea2fb024a4c01d37c24a20288",
+      "kind": "body",
+      "group": "citypatrol"
+    },
+    "btp-ruinraider-key-getup-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "98e271422f9f184b57c671fccc93e83bf398bf05a5ff3e8f180688d7ae36547c",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a236512a7c1ee997f292824b13f4f4daec18623119b0ff596dff85e3e9be1c6f",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-idle-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b35b9702f7e8655d1096d115eed640cb384ff8470ba55441b9c60859093b0fb2",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3b9d561e0e75a12dd11e20fc2651baeeb026401db0bf0f0edff878e5530a1679",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "49b767b40cb570683044dc216e364af1d3a74d296081b15426a9a634ff11ad96",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-run-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b546ded9d71004547e3979581fac5859ad44c8533580250e7f5a02df4fd95c5a",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "59fd0e00c58f11acf33f3afb33c52dd4a7980088e96eebb1a8f1b7c285a18489",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "37184d7ae4d39f1814497e52a8abb0bbc107ccc07a98a87fdc7ff236d5354242",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "25b3a9f6fd4b42af64024136b44d5fa7cac751f82ac1e3d6f80ee8e4edd6eeed",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-walk-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f6e278986c10dff8cfe4330e6b89a3f80186adc6b7c23981e5e86c81dcf4bc24",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "4da6cd5566335c6fdcb28e4051b3bb24d7a8538a769fe05ff32dacd819bda98e",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5ffbe8645151acee1de152261fb58e4c2d3042a0d5c5f09cebe443f91a6f41f5",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d1f9e15be5cec0fb75720751bada4573d6c4079dbe2c0cd5d7f0ad3c0eb1a7e9",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d0c4692abf694762cfb95aac09dbf2dff82ae58a19716543274637111ad7a3e1",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3d311983be7385fdea32ab0c26b35702daa83e2658c3b7f89b1b8941331f0a62",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6f016da97dafcac79c45456a2e34d6b82c88f5d9e327d92b7a6b6690e97ee6b4",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7009e58c7f8ba5f0bbb56ba9459c176d88a3df7faf07d7b3c51b33ef96942b11",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "48ef9eb4e5b69b2d1685d8534363efa776b408e1abdbddef9e3ae3213d47c48d",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "606c2dd5fc690eae8d2907e501866c4161b58b8be1067223b7856df21464720f",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-walk-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ab11de8d0744d0a1e189d4c3d52b17af29de4bd787df33621cab21b6641b4187",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "21cb6e7ecf640bdc0fc5e4007d5797a6452077eaf06c3f8336e06d84e47e796f",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "2a42eb61349b4410aef764fceb0acfdf876412d129a0fb38fcfe195fd0e35d24",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e21d5fe5c9a9ad32e48a2e4dac49d3dafe9437f58848b2aeb428a2666c879d32",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ec56221ad113e3ab1ac4f188c05d96363db3768896e4344b0fad60e2e1fbf335",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1b36104bd1e90483e8c09d064ac2a6c9744226495e5b3f7973e50faad1725aff",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "51f23aae0fe8674b0394613c6c31bf06371ec33e490dd77e211af233c2a5fb91",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3e05dc583c13c88fea40db48d7f953302d8ef318582385df216438dc6e51da47",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-run-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "cb04ab1fc482a05970017f56ea354de2aeb5e32d18779b98d9c2809ca896fd79",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "76becf2b34345da90b8d59eb99a1866073c2b076d03638dea4f26b5c771458f7",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "4eae9b33131ee243469dc3c059a84d4b8ffcfccdae76f57c5f0f4a5f2505980a",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "08066c6d0813e147d6941de1ad5f8c17e7502d0bdcc16a1044e94945cd3d6380",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-idle-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a66dbbd5e9cab5f6e8809487bcd005afa2bcb426ff5a8fb6b00f6d62efa9fb94",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "11b3ebd3897505aadf9a198cb9b914fe872ffe5ed4402e3768d3d3701d149539",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ebb35d19599843741cd532dc7f471a2edb370a4247e285cca81040f608e31302",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "74b1d3e5586b18f04d7e8008a771b2b4764a720caa16ecec56008f4d4e3fa318",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1dca0bbc8e83a63f97e33043cd8135bff7dbb05794f0f2ccddd218c5050ed680",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3c4cfa2ab75ade37857fad1902d7dfc778030fc6a62bd838c03d99b61ba9ba98",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ce8fe4de21066bf200b867ee9871e4289e58f76363be9e5e68b222902918ba0a",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "216e16798476ca816df1bf36a336980849090ffe6c06c0fab091ae3d0daf3ba2",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ced2b53ad1bde90690d7a35da2f2443c9e9a524427ecdcb1dbe8d92b0ebf2f70",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "bd5ff5943c5b6a62b9d1ab6ec8c336869e52300372aa8b27d60c82cd31357c70",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "10b285527f626c998d398794f08d70b81730752b3005189875fc8ece85a00526",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-walk-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "fd9153d644d7a78da242e9524784b2f09dff27139a1d71f9242b130d965be369",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-run-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e14a09eb514b48f6549ff0ea581a521d0458070ff58104b0968c9775471521ab",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "11e440a17330ef3f0707c5d52f735290b2ce790ad13e619021ce8572e7e06c87",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "22691386a44a5d14ad5aa1e04ec634ea60fa91d47b4c360381b8b2d2ed787b09",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b88dcab8a3f14d92955bf7ee772280eb60a7eb0b925ec6d64825970f8918524d",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "389568f1533e066c8af20ccf357dddccceab7d8d20fd0c47d0aeb1dc81a3f7f9",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7133bb4f9a0582fb8a6a8058b287ee841220d552654f4406333d67466264c454",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f66ba6b55290be31c96c1c6aec250c87c71c6ea370eca8756d665af6998bb66d",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "62cb2dd9384d9cae553f1290734e634913a356e03eb4a5c467828eab7bddd84f",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "45a064eb88026da71b68836a2e3e9e8f3d1e94b57fe3bb0f594de6a376ec85a4",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9c627e69cf1501ae0ff3125f1c9408b349e974f0eace8b839eadfa97245af24f",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-run-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "24fc9e1f2822da7e71223c7de6d6f0bfb04be0b8f3a2c850f2ea8ed92a0851f5",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5d2f9beb697857d5aad4fa257cfc38334442787e3a94e19776258300f8c3f8bb",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8c4c83cf43c3754aac2e655cf1be21b4574fe03f2d8eed1f00b84ae1330e83b8",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "00b2d55def3992fb0be4340d033d745e88eefbc3c275a01187a171627bff9d05",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-run-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "2032b514d73f77da1331c9e48c79cdcb9b1040041fdb7a6f0107358f3252cd4c",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0ec231be46edac75c6cd87fb5aef38185203aa551e73da13154bd90239e4b2e5",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9e19d5283092551c0db3f8b8c1446cc52d45a40d9af3c94069f873c7bd9b5a2e",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "17cd4d98d9131207ef2b3e6e2b704f12cd49366802c5bf3d80d42242e1f0dc1d",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "03c863cf6c2605e8f96f79a3f759889f225cb0f865a46706d3d2ff139eabfc28",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-walk-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5d8a3a3fb1d53524936600f437ba4267ca59ed6276097a2ff5923e0228d7dbc5",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "cc79838955c2679e5142b66d03092399fd63461488288def0d41b7f5e1bbb80c",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b1051bdc4f9bb6490641485f73e44cb9b0e45c2029b4758555fdc87e2c09c891",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0528431e59cc7b3c00dc174babe0fd372984be86bdc6b01a52553a75e9307481",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "eda827cd068e7f2ffa668eaed42c0c0b3b7770253423f5cc2eaa8bd5611f1206",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "38eced951969ec0791071fb42e2890d708ee93ee717a73e5dea93352f3e282dc",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b871755675422d913d9cef0fa37efb9da622c163849b969abae022bb81a6c8a3",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "98e1b6ad919882e1a9653d50211d3c33e2daafe4e2b47b992559a50b6f1ee70d",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "180135054135cb7311ca3a7b73dbfb15f2a80f95173c28a71f01058ee29431fe",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f41f9f9c242064b49adc6c99d00763a3b345d6f833fb518ff948e0fc9a7e6f7e",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "66fd67747307a93728829d627e92e87d054c80cafce6f06167f74bde04b36f3f",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "280c24e146d86645f7397ebbe954aab3b025f2d8c48c96201af6bdfeb56fb0e5",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5d025d61c7fede0937923659307800ad8691f076c5d534df4e10d15a56564250",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-hit-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3ee3e07b608c408820b666de59f8f866034ee377199e3b50502b3eb9aa38a95e",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-idle-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5fc8c19d005d95c61c3f4c3625b8046f61be2b7356cfd620b66cffcf7641ed74",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5ade0e4f4f40d106b229ad0ac99206b304d38380280d4b26255be74af9befbc0",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1dd05dac978a46e79fd92cdc563428c0b234e4c804d00367d2987721f7ded2b8",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "805a8e7e85fa8186b34063fd251206443f8d97ccdf5b8033e0b1ea611098b4c0",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-idle-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a31b6a8b1c0078089bc3ea49a6766dc2ed9c3e2ca5069138a773fdf8d1bf4558",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d4c8710d0fdec711ff2fac58164b1934597da098eb405262235d967b3b0c7d51",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "64964bdb54d2fe46f45a11135a9b49cc6eedb993f90ca1e3317ec78d874d36c7",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "884c0fb512816afa35fd3e9c8d385bf9f27a5ea8af80087d1f45a874fe547058",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ed2f9b9e83c96888cd86ee9e06bfa30cf4046550bfb78e17f4e81a94a1939bec",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d7287e13f9b6ce39579ace5b92bcb0a45d5ccd37acbd70194d2a9d113eb06d94",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f9f588f04c606fb6576dd86ad1ccae50774308b943214a56d29b74e9e69bfa40",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "dd1388703864f32fba287cc6df6e6033c40a8cb2b819da85f4fe443134acdc7d",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-run-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e95972b2efd9fdbc569be26085d993393418b760cd4bf49c90f4ad9f9449aa9c",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "022dcb732e112b2badb98c8844c71d9c1d0b35ddf2853d8c7efbd9a00560da87",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "314a7a495cf313fbec75b6f254d142b88f1b63193a4f1bd7224584244f90b984",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ddf121d14ded24362ea766172c13eae75cbed8a740a7a9e83c9ad1e2ef3bd349",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "050ea022b206e998d6ef1bca480a38a67ee3b63f819acad39243b9804165cea5",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a33e4c630f29df8f0a9405226a55100471f133b89c2aec1e580f638db4aa741e",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "30e77796a3beec12afea695b4170211ca65aed533ccb90f31178a1a5fda0aee5",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "2026c66fe3d851ee73bbe1e7dc0c3e895303733fc91187fb22153809aec5165a",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-guard-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "83592b18d9c8d80319bde535adfcfff0389baab95bb7788efd67c33de32eb763",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e5d2b7c79348788d2a269ea9209a867b8c4ed91b0737efb4040d62f431f73c2b",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1ca1010711722ade78fc1727f30fd34def9c8971222a6e6f78eda12e78158bf8",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-idle-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d40babf8d267231ba052af505055039b3217a6c9db4af6e8a9d56e777ff4900a",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "14ec41201213c81d516c55b87d85589c358e6b209173e106fb17b75b6750640f",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0c28306296d36152d3819fc3d3714231f0b7e1efda6db38f74729959d0bbc363",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "45d1b7559c690b5d07f3126a6d5dd4d56beee524f251fedd49d5a1d536b3939d",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f05c695ff7542b506795cfd314377ef84ed5278f342e4fec6fe8a9acb58b9790",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-idle-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "26f83cfd87cd81e0a7c282fe48e894345d29aa6287d827f6e09df0340c6962e5",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-dodge-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "48d8af2258862c86fc7e799b21ff08d6f075b2da0ab592b29e4de233e24ca89b",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-heavy-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "38742b6ec318546f1e7c850b148e211d0949c0e8d9b11977da1c171153537cd3",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-walk-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0586c6160971c140535090defc7ddb599209db7c084db290a0a9dbd5fee1a32f",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1c20b65deddfd0659c7b98b3d7878f8d19433dbf170fa083ab7fc1596c11b297",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-walk-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f4c9a49c0651301d4f821722dd5d6e5cbd3d41c02f8ab7070693cf799410453a",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-light-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a3b6a620a9d560241b0df6b3a38690c12a95c0472635ac97b86f6358def68a74",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-break-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9cd9b736948f062f810b4199086a3e7a6220a07ed793d84b0aea007eb5059c30",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-down-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e5d09c48514589af626b89d49e8868f1567fd75a185a2daff00e36c029f721fe",
+      "kind": "rim",
+      "group": "ruinraider"
+    },
+    "btp-ruinraider-key-getup-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3e47f2060cbefd708eee2885e741360697585b80160873c564983233de9fc7bf",
+      "kind": "body",
+      "group": "ruinraider"
+    },
+    "btp-ruinforeman-v2-guard-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "89e4f1537eceac42c86c4950f1af7b7770baab9e63e06d3a5bcbc64aef166a52",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "93520346847014cf470151d370255ca5b89267756d002d7a782baa205fb04993",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1c2e4f2896a3580e917e961207b87b1687a0bad7c1f58ce4109489f73b2c0280",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-4-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "db24a6a2006dfe09361d4b68df69d79826ef3cda4339878d77b10359db94028c",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e4140882c229bdf6a4a586f77dcea2f0e5cd36003e7a3b0ef568690e564dc571",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6f9dc9fc1770adba56b22e243fd10438d89056cea89bd4d5d2632ee3d0fec2bc",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "21869d0f7176f796affaa0192f01026ac21aee0491bd35a44546e84b5208728d",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d6cc0230633b71d431b71323d89e8f54430304e145df1d20eaa07ace14abd7f8",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "580b2fe064c472a721c87abb7ea68b756f11610953dae0ac46d4a6cb1db72ae9",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-hit-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f2bb4f02508ffed98cecb2308c33d222bf693cd024cebb747212560d23784de6",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7756ef5c1b91ceb6c39f8d54471c7103c75a76e121a9a1515cded68fc9aa9624",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "551cd2b9b0ce34dbeaf831f390eda12fc387161fe5fbbc7f92d06ee96edeaadc",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-idle-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "cda4ca6e6c8fa86e8b92a5f68d873c6307605a10b83da7055bb22fb4410cf57c",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6ee3694da96ecfe0a7c306c887e0f45599c27b24cff0ec517d76caf766e9af4c",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "267ff6d1f8907ef0c97117efcb33f076eceb9f4ee3b77eed2a3b334f9a3c8bd4",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "84a8c99a0d548be66223e770c89feedddaf985c3203efad91a9fb56ad2ff9a47",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8e3ef5fd805905c018255ff3c87f864e5795be1ef76030ea04847ed98ddcb33e",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9837a308043b8a25d16a6340ce196dd9574acb8ccfd564c06296a253b31939ce",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "4ae2f48a774a77db5590128ebbada0997af197a8717fec32cc141a1dcea3fda4",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down_optional-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "4a1d1628aa836fff77258ee72de6ec8c426e9a82dab45c2b20982f519434ebc7",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-hit-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a9b7364a79faeac0c0d54137967b80db0adb30c0918a8485213e6a41fa5bbe6a",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "13809c8b5c6c49de9086c6d7f737bdb430f0cfc375b6306d4f5070b49262fa7a",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8ef48c3e7079ec317b6d0f98673a5523b4ebd74d142eaaf5e5c9909f40276d33",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7b96613192a09b83d5458ac82b7a8d8561a8978602a45363a687e8c63762505a",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e4a6a282461927665feb90e65db9f6021ae237561ad481d42b5d16c00312305b",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5544541e869f19a69126c4ec5d5510da07afc45e753e68d8faf1010e42aed073",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-hit-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "63abd3bd12ecf9116073004b685b6c191a4cdb4b6c3bd6b96e27afbf6d491498",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-hit-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f21f29fe2aeb3097bafaf2b9a362a50057db8927c57fd00517992d291ffcb89f",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "4643dd95ea463eaa9a08246ab822bb7e01852e56211cb1359bf367d3b2816515",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c43edf754da07cf8d6d0fd9262005b9172d495c976722da4b048f94b3f8e9c2c",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e15fa6271bf84fa5b05103c9a4edd01355e7c6892cbcc9419d6b2b7559acccb2",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-4-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "07607565ba3c0b2a31a9f7b929f22b73eda808fbc199c488277440f2069ffe89",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "988f0e72df981b7b27d333b461f6e91d6ffd89c5655e372fe4facd877d7129ae",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down_optional-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "283b9d37950ce169be192d2a0200325d9076ef2ccc87a8d3130131164fc2428c",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "359f7769eb4333211d00f6ddb94419a012e993407e3742c3b3f32450b4d9e773",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "601368dd01c5c0adab9df39a316bc9f546b5d16590c9c3fac1c10f083a7c950e",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-idle-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ab99d6e6510ed390fba586740ccb3d0ccbb2d5f4cefdb74595ad05bc471a5794",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3408e7a2fb25d4ba1f01b1c2d256e21e74f6388f439e90cded14927d510a2488",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e81b04849abdd5316d3327e92df41d687264acd114f006a57f2d9e9dc2092bf6",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8799269e5a903809a49fd63fd811ba0a0d3b805cafe8f52b17c0dbcffeeca7bb",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ec1ab2e6e97c08126969882ab518a1de4c2925a0728e661bbae24602fc88adf6",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "170b43c1099a79c6626124738d13f399e7b5103d1c8dc213a0c96b060ee18df5",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "40606d6f4498c57e911da5220906b30aac3318555357a52223b71b7f904a3ebb",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8dbbbf8edcd62743a4cd8c820ff466adad3da83edcdc3c0b934a1ddfae43efa7",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-hit-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "57597c82a5f774f29796de43b88c83fd285eb3e6969d3f34131991394d209f64",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6694a20b4193bd2f8feb3396565dd1b5e282947fefb0f153ed912622cfae0cb6",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "431a24e66642e756c5afb6516c5b3a52e743d5d52623bbd88dcd3d87d0f1697d",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6c93151e5b3c16aa0b233b9108d0d86c038d5400ceeb4e30b10c9113efbe6c93",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1c34b3c8a38bdda5142734aec351393a3dabe1049afd64adc71ab154a237a90f",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "57bac7ac9e7abed5b3783954d6813e6c226e772dc45633e54b0b3c492573024c",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "8dd71e411414c9df901a958691c07186a1640939b6ddab9f0caf63bd80ce99ec",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "af049fc5cc43802a55d6447218f178a673be00889b704f869ca85480736f02a0",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "2f1776f8a442a5a84693401a2a38ee616c490e60fe7808ee18ccacab3ec50e35",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9dfde742753aaeb9c77c8b995a27c3cfa31248f862ef8bb0f796dcc7a8194385",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-4.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "24d234515ec3a92ba41b9dc91c967a8342527565e9752a9a823a35ecbe2fc3a8",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6f586efb0559818c2cc92eb1bfbe8bd0dd716b33b6358fbd01c7ffd21fa37cb1",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-hit-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "caff25ba58f65eb73b9176daf659f4ed43203223e03b8e4fa9b6a521d6fbe64c",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c063c0fda93f884ef4dd263350fee5ca4a37c17aeb948b4fa260f909d1198484",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d4714e51d26e905ff8c40ec98f8a397f703fb3f0bd69639bb36eea94b863bd38",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f82a2391e64e16a7ef0b9c60e0c0b5380511535f9250a4f8f566bc129d2a0c2d",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d779de089cf26c7929c5c61670fffa554cce5074619be64eeccb2a7477645847",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a543471a3b227029822df09c7940bedcd678be2e10e8f59d55906957d7877657",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9a235bd4515840c2a47a68c69bf06eaffc6ee7688572a02285adfd3605cd8c76",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "4b01bd84bc08d468623ab4e7e21796de5127ea3138f2c6fd1acd2611595c7903",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c5c5cf999e3b7dfb4d6ced0ea5fc9a4c0e20a89893be3a34630521181f700760",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down_optional-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "eb972f1105ec0dabe2650801f925c3f8d3427053b2b10e0cf8751afad7861036",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "31fef2be393211fca343b3db7620f62ed1c4b677f4f96c6d6bd8945691f4f317",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "32b5f844adf31d9e23e41edff03414476a54448f2a24ebee1891ff07c81582ee",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-4-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "84eee7addd5bc594cedbc85b297755afb4b972cb9ea83d0395d0470aefd05a8a",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "bfb27b8d5d308cf9e509a030fc01b93c4ae0809c21f2cf374f21d5ec3c5e4d47",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f23074ca60b0f465d8f61324640d98cfaf5c5e7b73f9d7a70e640532b351d255",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e134be9c32297385f1d269fc4b42cac59d66466de7ec2fcc8a04bcf69e8642d8",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ef4fd0d6ab3682ff687e91ea431638ce732567afd18b102d8a9761f28f58d206",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "92d5bef5a4c91987ad27d555adc7b79280864ebb322035cdefb61d92fcd2d276",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "35e8ebea7f72764caef50712572b2e600f7023ca2ea1a829db114a968ec16570",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ae597c4d4927c44aa826862b5428f794064a6fe87a09cef33c40bb49fbd1d868",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6d59b0521b9491baea8a42226212b91454221ce477b31594518bed3583da0495",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "de05e093ef3c1dbf0d5493a1ecd0e1d35d45a13c8f7c89357e999b07b1ae57e8",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d1003b70f08f5378813cb64230d184ff2163e9843783212bc8bad79c682c61b9",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "dd94cae98c6fbe5b95705d756a8422ee5f6889a455d0694a5feb55b17dad7f1a",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "b49315674adaa527b375129ebe086bbb1e9b2fa1929494b74e02559f99abf86d",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-0.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9b79cb4530042ad520744247ebab2e142471cb8aed58208b1fc5a54816902b31",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-4-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "750cb4422c2239d0696b26c5b7c78ab458f4e1a42f97253a432f1e83ede2f7b8",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7a488c9ce3046e8d23fdf928e4bc268b0adf9faeab9cdc0bf0b66a47be9323f8",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ca132c62e1ad603b484928f5d8b7598ecc572f23d6c8b93eb3ffa33256c8338b",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5f31e4fb918218807f39e37194d12407b5554425e9016e01d9270d6051c9e178",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-hit-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "5e300519b2a8837a3b14755d792bc260c117092f7acf63df92199cd39690a5ec",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c2b9fc72474a3620f3ac804678e963fa13ec02aeeec6fc50bbeee0bcd52a746b",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "fef2013cf0922693e25115609eb37cf07ae6d4b8d5895f8a5c4457b13777903f",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "bbca3ac761fe793e38e6a4122347c3ad1d456d2005a7adf186dac3fb713b86bc",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "51123ea1bdfecb768243716dad464dc6a72bf2e9513a87133607f3601d7911bb",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "ebbf28e357151faec1462e924ff9cdaf018dd6963e4d119ce656c615f3c2a350",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9c890f232bb2ed7ebf30e74e2a2c9461a772d5d5b1ec7bfbaf33c96d9cd99a2e",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-heavy-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "9ce682a247696a6c9056090d749e8035b4ebb644ab28b2496c269812b2badc1b",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "3d37b2a0f69ff9b9f6af8a23e7fc54197b9361ca36fa8d3007932f1d2f9cf21a",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "87bda463bd73231a57b73e645f8d21607341a32e333f431797d6db485b1a3301",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "fbca861af60796269dfd3e644765d179e384df06773e116896b4bc07a018575d",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "fd6b6e2030dba2b3bf8c380af6a2a461cba551aba58e80035e9571516274f0c6",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-idle-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d7e25db190eac5b371435170e6f5f1b9bb509f50f2cf6e087967556144763b6f",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-idle-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "2af64b90ba5040a5bed089a12eb379a45255a05a32140b6ab7c14fed53635cb5",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "36f54b19929f3bdc3cfc4a868b745cdb169563e6e3c1e1e54ed62d89f54c92be",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d60b4171269d7302de32d1555c80cc78aa949ac322533be6b614f2b0612cbe6c",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "dd58e645f3a7a0cbe6ed70d76e97695426c9f0d42aa0186d21906649d3cceba3",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-idle-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f868ed250f67eca8c2be5c3b5deed3f5d63774a3c73ca167e8bc9ba38205e701",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "1d68391de9827cb7dbd8cdc936a506e47ca4636f30b0581443b128270d479ae5",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "87df51756e1fa62975f134d890d3f9d9f7a5647ff2a7727a3b723c424153acbb",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "19071d6da81bcbbc65a22e21e4b1bc85d78d221f378a74a04b320d00e417efee",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e09abb3bbba519e6f3c8465eb1dcb40cd4285ef7838671363b2c0626af2d81e0",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "26ae2a9d044ea61c226ebf3223be00d241123afdd517574371c9b6996f39c82b",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "858ebce5e2f5385a306e7dedf580c6162acc7d84580a73acab44846447eea8e0",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-idle-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "dc21dd7bc49db1cea70dc994ad7da2cf603ad732f86849d255a0b58d9c4a0de7",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0ff6b0f8a1560d07dd36bec2a57d40692a02ada09994edb69e0756f9d227951c",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "7f748279505d2dcd738855ef48e293db2b4eefdbaefcb901467de3f91b85d56c",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-guard-1.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "579685830b1cc8edd205879a173e2ec366a81a16774e48e377e0bdcf4ae6e231",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f0eaf6ad5c7789bf447a127aa8c4de5f622fe017c14f76c196a420187a29c789",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-hit-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "f063c66e83e44d6f14eb9a2b1d2779209c150a8cc4ac20450b188085eafdd2d3",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "095f177ef1876c2e1807443ea803801dde953ab8d326e78e6d6b17c03ddf42e7",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-break-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "4d215a11a3ba4bb7656aa944fe6daef656d352b28a80e9e2fca811a7e81c4a42",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-getup-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "0c1f37947eb9b9008624678f82ebf34c5f442231948f11520c4be5a3cc7b5765",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-1-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "6d250ef62d4b8b5d0e5b2ac521988d29dc91c717abc1c2c29042cc2c58451db1",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-2-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "65b46037faed776bc670015395c592ca6292cc39644499467601c6665c0a560e",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-2-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "93b022ec82a665e7a975feb4f1a69684d67db3e1da695c9c98a8e115752ccc37",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-run-4.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c82f68a905179aea23838b1b94580e1d0b2e2048c7fb0146a2e81cd10293f10d",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-0-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "e0055043914d62bc5696b2e1b18302c1c4f338d7f844db0b85a10a3707e14873",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-2.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "14e7a7d41e316981c46879b15fa28471f3f342464624407330db0deb997b6019",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-hit-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "a964c95a1cec7f6c804d08f9cb7389769e0365f3892a7ed12682c5e174889ecd",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-dodge-3.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "46e73824ffb73ca220f145a4ab01f2442b090df016e593ea17275c08a50f11d5",
+      "kind": "body",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-down-3-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "61624d4d3a87a3cec63acfcbb283df5a60f08d37825273805192ae74f26e1bba",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "2f84a53f639215245986dc2d99d21e7626a1eceeb08895ac3db49beb21ac6153",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-0-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "bbf99085d60ad5e2d0b4464d7f214da84d3fd8aa07014a0b55919ae794532ab3",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-light-1-rimr.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "d178dbb10fa7aa9c35317066c302a3cff94daf37056efed2d59eaf506543687a",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "btp-ruinforeman-v2-walk-3-riml.png": {
+      "size": [
+        160,
+        112
+      ],
+      "sha256": "c591390282b9e54a17177fa1a417aaa462f1b1c5af12b955278bbb52ff9aa63e",
+      "kind": "rim",
+      "group": "ruinforeman"
+    },
+    "civil-elderwoman-idle-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "612b65b6cb7e952387f93c3438e8181094a630cfa768f7b60cd00a746fc4c6e2",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-idle-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "b7722ca46cdc326f86e2e94d597ebe5f6d4dd06cf58655c0c24323bb375181d0",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-idle-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "480cd2973b7ac5e297783a5683e0d35830b56dc663986c3c24132b862eba980a",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-phone-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "2bc871373de374f7880d98b7864be709c07a3ab605c5e87b404ee6b6142120d7",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-phone-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "851a2366b6f75a42562e1a72c375817851267853bf8e2184e7e241bfe7d5459b",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-talk-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "ae8c05d5860d6d613ebec12ab12cde3a60a5908eb0179bd80e18236d26007282",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-phone-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "10a7e8126f7d3e5d2e57e7b1c6c2db2189fb2e8ae88c1f0a3604ed9a088658e2",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-walk-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "783d9ac67241c671870e9bf637c0d1051045bf97a66f80542e4fe3dbf74a0cd4",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-giveitem-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "3b40d4f5b7b794f0ab42446d8675dc199e447a4beff0d7b2ea6d85c80115b224",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-walk-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "01c20845b1037e1fa3949f320f553be5df306e7cc52565cfddd3876ba212bf81",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-walk-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "6d91f6d694fcba28bcba7c2cb453296022ff7adf8bcc35900db50e2af4cd0da5",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-talk-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "74f29f3fcf0890802392cd69fe89653c7e42cdcc844019920314724aeb4ccc3a",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-walk-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "7572cfbcc55151a4103520f515eee26db0c1492560706e41929072198427f809",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-walk-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "1ffa29f6f3b27423898f894fdc811055f7d1ea5a3c3d55dba9485bc49ab9d7b7",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-talk-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "14833079575a068be2ce6f32ee918b8aea56c35e961eea1c24fd930e8cac98c3",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-talk-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "5d2567832246d8a733027e6ba2a1ce6480eae362d9c5e5be6f02cb8ece2a06bd",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-talk-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "f77931b562b543fc4d2e57ae0f592b71d7f81277a28774b4b9be1eae70a0c14f",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-idle-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "c0d78522c7a53a42b0a2aabd4d4f49eb6c03c669eeff9a15c7c28462ad319dcb",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-phone-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "7960c5ff2cd4036b5fc863d462322756b2dd475fa2493296678b09f4c6b2be38",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-giveitem-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "1bbac1ed9f6451d73f6c53f91ce7fe10c653adbfd2ea114246e3a7d42cba62a1",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-walk-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "53453efec7c6caa6f6ec954535b8298ffb73924ddab8653428bf1eb54c0301f6",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-talk-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "c2e2df6813bf156d2c786133b381eab2096a3cfc4c8f09e3320cc4d78d00dfa5",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-phone-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "4637160460837d1412af1cfb38fba2244847b7e238c389183c800009e9da593a",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-talk-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "7dda504bbfdb584aacde9138c808c247159ed7771cddf40fe88204a0fa543bcb",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-phone-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "7891244b9811bc604516953a2b360ff68a0696790b726d6923731a62113e9775",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-idle-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "610cfab759d8b5e22d6b1b9fdc56c74ba285c268430b1756ce51497772a75e91",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-phone-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "3d6f8632a5742dcbb46cbe8f4df9899bd3e9b2bbb10d43efacfd54c6eb487e6c",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-giveitem-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "8b37027671d479ffcc3e525b6db30d76ca5aef12aaae7621ffe65621675d3ab2",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-idle-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "ec8785527b352824b0eefb86baababae2812c8d7732abaebf219048c305f221d",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-giveitem-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "2d32a5293b16c966af9d84a67ee69f5c27d85973bdccc3d68fcc4bbe27335ec8",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-talk-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "cdf962cc0d6b482a44687b249e20e3838888d9297ced8752084850cbb5bf32dd",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-talk-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "b263ffec8bc5f36b43403de8eb7ec504cc2ec84cc206829350f1a4d7eb350fec",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-walk-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "99497aeae5ecd8633b97c486c804320eaf855ce8758c801e960262fc222bcfe2",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-phone-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "8d4ba18c777a9701404d75be1b6e35552af2c771e6956ec662fddf628fe882b4",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-walk-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "54493b5170fe3c185744be7a8e622fa6c6b558741c9642d70d7c403be94fcc51",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-giveitem-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "45bdeadf77c6190f2a10e64bde52ae9b1831347748ef4d216a7f2b3eb8b998c3",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-giveitem-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "56ab118eb5eb1925670b0d69c82dbded41bd93a08ca42af30dea91aaacc8561a",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-talk-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "23cbb5965d396f75ce1a71f94749057f933d8227c720eb818be6699db1705f2d",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-giveitem-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "9dbbe1d0acc357ef1443b8e574e8f2d45b3563044bced5d63626756ee4851482",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-idle-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "f28c2443cc0bec760abb68df3a6ca1f4d5d5f4b7c76d80e87329a57946600fbe",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-talk-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "dbc6c85be0342a3c42217b7d6bb090f32ceda1962fcd3a599146fa7e0efc723a",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-phone-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "dd6ae9a520ca96886defe238ada0dd2373ed9b652103838f6527ebe01589f75d",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-giveitem-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "77d4c72ff0fa97befb59d2daab448d3b22999780e05dffabe72587e8fa0af4bd",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-idle-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "cda66f6b26d69ddab2666b84237ef2c66fd8086641d176247d01d7a3d145a67c",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-phone-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "ea48ec26ed031b9d947ea6dc1635b81097850c3a812912e81dc33c03fb30ce6a",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-giveitem-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "87712d757cbaaf61be3ca3491d2b76e41e7dd891024663de051954cb14947a35",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-idle-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "c04feb981465dccdd829971a891e4e2d786de04472e4dadcda57529b6a68b164",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-talk-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "dde2125d9af5009a64e61b13d41a5da4fb3285dfc058c27898207db53d2d34b8",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-giveitem-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "2aee4b9a36e1b82d33c0ee929eb447eca7658c8afb361f6cac776b885047ac20",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-walk-0.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "bd4a144ba0c1e05d4f406d9a74dda67c4f8bae8cf22914daad2960be0a795528",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-phone-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "4899dc10863dc49e06ae201e1c91a4caf9497eee2ee543587c01d2d008e1a2d5",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-idle-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "9dd5b0a385cdc8fa08b1cdc9ce6494a4d1751ea9eb7158ee49607f39b234ae8e",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-walk-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "711c75e5f7021460f4d0403cab0035241c7d239b8f86f5d631fecf8bc660ea58",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-idle-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "3f9df40a41769fa35a455c182dbf45f3fe1b72429f00ccd9d57da6415f299f65",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-phone-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "f48e41b3a3860b017481b04f3ac14f27c9401ce001ae0f0ddd742ce4a32c874d",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-walk-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "971d0db6cedf920c9b4c0c686826518eae17757d8ed43423ce81b5ddfd058c5a",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-giveitem-2.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "374567de0d1bde6a08d6822ab395786ea6144db0c854a284bbf6d6b05d116b7e",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-informant-idle-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "7c6b104dd549f07d5f906c3c28a78cde86b139da437fa7ccad50a45fd25460d9",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-elderwoman-walk-3.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "4e393b9792ecfff67636965186b559a9007e85dd7872fa5371fdba6b8ee5749e",
+      "kind": "body",
+      "group": "civilians"
+    },
+    "civil-nightworker-giveitem-1.png": {
+      "size": [
+        152,
+        168
+      ],
+      "sha256": "f25fe8903e7c8f52bdd75b120df66be4918cc713e0575a934b54b538dd9745e5",
+      "kind": "body",
+      "group": "civilians"
+    }
+  },
+  "alias_note": "Only visual names. Retain game actual timing and damage. Do not copy other character or invent new actions.",
+  "counts": {
+    "total_png": 469,
+    "body_png": 209,
+    "rim_png": 260,
+    "actors": 6
+  }
+}

@@ -1,0 +1,780 @@
+{
+  "schema": 1,
+  "canvas": [
+    160,
+    112
+  ],
+  "root": [
+    80,
+    104
+  ],
+  "pixel_size": 0.024,
+  "source": "4 user supplied Muse screenshots; source art is not redrawn",
+  "actors": {
+    "contractguard": {
+      "slash": {
+        "frames": [
+          {
+            "file": "btp-contractguard-v3-slash-0.png",
+            "duration_ms": 85,
+            "source": "old:slash0",
+            "scale": 0.53,
+            "bbox": [
+              62,
+              37,
+              96,
+              104
+            ],
+            "sha256": "1ff2095205a6d290d48d8567e8278722130d94b21f582c4c70f83335bfc9df57"
+          },
+          {
+            "file": "btp-contractguard-v3-slash-1.png",
+            "duration_ms": 95,
+            "source": "old:slash1",
+            "scale": 0.5,
+            "bbox": [
+              55,
+              40,
+              100,
+              104
+            ],
+            "sha256": "6ef15d58682acc919d949042765210c7e20dc7fba028df3f28b05bf838e6ff6d"
+          },
+          {
+            "file": "btp-contractguard-v3-slash-2.png",
+            "duration_ms": 65,
+            "source": "old:slash2",
+            "scale": 0.53,
+            "bbox": [
+              52,
+              38,
+              110,
+              104
+            ],
+            "sha256": "9ae978f675e39770170ef8988d7e4ed8237d9afef924f47897743f7a422a87f9"
+          },
+          {
+            "file": "btp-contractguard-v3-slash-3.png",
+            "duration_ms": 55,
+            "source": "old:slash3",
+            "scale": 0.5,
+            "bbox": [
+              44,
+              40,
+              126,
+              104
+            ],
+            "sha256": "e498f0e128721d1c6e355346fe49bbdddf0cd9360ce27cf061608b20e92f521b"
+          },
+          {
+            "file": "btp-contractguard-v3-slash-4.png",
+            "duration_ms": 80,
+            "source": "old:slash4",
+            "scale": 0.46,
+            "bbox": [
+              46,
+              45,
+              124,
+              104
+            ],
+            "sha256": "6771c06a848114167777c18f36da8958b465bf543f11c6429dc1b9000dcc4747"
+          },
+          {
+            "file": "btp-contractguard-v3-slash-5.png",
+            "duration_ms": 120,
+            "source": "old:slash5",
+            "scale": 0.53,
+            "bbox": [
+              64,
+              36,
+              96,
+              104
+            ],
+            "sha256": "43b185bea718cbeb156afce5c308a801cd27d3371b11b107abc74e5f5571230a"
+          }
+        ],
+        "total_ms": 500
+      },
+      "heavy": {
+        "frames": [
+          {
+            "file": "btp-contractguard-v3-heavy-0.png",
+            "duration_ms": 130,
+            "source": "old:heavy0",
+            "scale": 0.53,
+            "bbox": [
+              58,
+              36,
+              94,
+              104
+            ],
+            "sha256": "62d6e0845892aacb14c8e4922d6749ce01bd47d20f55b4638792f6a1bc102b17"
+          },
+          {
+            "file": "btp-contractguard-v3-heavy-1.png",
+            "duration_ms": 110,
+            "source": "old:heavy1",
+            "scale": 0.55,
+            "bbox": [
+              54,
+              34,
+              108,
+              104
+            ],
+            "sha256": "867d18aba7dcfc89b790deb7a2dfc9c1e59edfd8a0c21548e3166809e871d41f"
+          },
+          {
+            "file": "btp-contractguard-v3-heavy-2.png",
+            "duration_ms": 60,
+            "source": "old:heavy2",
+            "scale": 0.5,
+            "bbox": [
+              50,
+              41,
+              112,
+              104
+            ],
+            "sha256": "783af0aadf78f97354b5a7d561e4f26342f88ba3d3b4be58dc50b629f8fa738e"
+          },
+          {
+            "file": "btp-contractguard-v3-heavy-3.png",
+            "duration_ms": 70,
+            "source": "old:heavy3",
+            "scale": 0.43,
+            "bbox": [
+              46,
+              50,
+              121,
+              104
+            ],
+            "sha256": "af8479491132b8d005fe44bda069e03e4d9a37632a7aef03e6ec280677e146a2"
+          },
+          {
+            "file": "btp-contractguard-v3-heavy-4.png",
+            "duration_ms": 100,
+            "source": "old:heavy4",
+            "scale": 0.47,
+            "bbox": [
+              47,
+              44,
+              122,
+              104
+            ],
+            "sha256": "981716cd80eabf83428d19824ed9053bbe45edc8ca4430cb181095df643a50b2"
+          },
+          {
+            "file": "btp-contractguard-v3-heavy-5.png",
+            "duration_ms": 150,
+            "source": "old:heavy5",
+            "scale": 0.53,
+            "bbox": [
+              64,
+              37,
+              96,
+              104
+            ],
+            "sha256": "d2f2f80d761a94d1942c6194870d99fd18a84512c26111b746106760a4a6c2ad"
+          }
+        ],
+        "total_ms": 620
+      },
+      "guard": {
+        "frames": [
+          {
+            "file": "btp-contractguard-v3-guard-0.png",
+            "duration_ms": 70,
+            "source": "new:guard0",
+            "scale": 0.48,
+            "bbox": [
+              62,
+              37,
+              104,
+              104
+            ],
+            "sha256": "e5a0809f718441cbf121d843334856cd4ebf1e585f26c0f705dc9a7513cf79d4"
+          },
+          {
+            "file": "btp-contractguard-v3-guard-1.png",
+            "duration_ms": 100,
+            "source": "new:guard1",
+            "scale": 0.49,
+            "bbox": [
+              60,
+              39,
+              103,
+              104
+            ],
+            "sha256": "a1c639a73504393fdfb46fb640344fc8e8d65a7ab387c66194dbacd98769e905"
+          },
+          {
+            "file": "btp-contractguard-v3-guard-2.png",
+            "duration_ms": 120,
+            "source": "new:guard2",
+            "scale": 0.48,
+            "bbox": [
+              63,
+              37,
+              101,
+              104
+            ],
+            "sha256": "de75329eb7b6106ca4b8c18fcd1862b5efcc2ef3fac1c0ad96eb643483542c3e"
+          },
+          {
+            "file": "btp-contractguard-v3-guard-3.png",
+            "duration_ms": 110,
+            "source": "new:guard3",
+            "scale": 0.48,
+            "bbox": [
+              66,
+              37,
+              93,
+              104
+            ],
+            "sha256": "51fd3da0792fadb9face345b144ed9be03132e70e30ad2e6c0b87f0206a429ef"
+          }
+        ],
+        "total_ms": 400
+      },
+      "hit": {
+        "frames": [
+          {
+            "file": "btp-contractguard-v3-hit-0.png",
+            "duration_ms": 75,
+            "source": "new:hit0",
+            "scale": 0.48,
+            "bbox": [
+              52,
+              38,
+              112,
+              104
+            ],
+            "sha256": "92122fa29eedd63c332deb35f521f3f86af07b31d8888eda3b61f0315290acf4"
+          },
+          {
+            "file": "btp-contractguard-v3-hit-1.png",
+            "duration_ms": 100,
+            "source": "old:hit3",
+            "scale": 0.51,
+            "bbox": [
+              56,
+              39,
+              103,
+              104
+            ],
+            "sha256": "cbb1afddb5c18f5ad11bfd6a7f0b556576504b45598369d5941a1cc0747d7a58"
+          },
+          {
+            "file": "btp-contractguard-v3-hit-2.png",
+            "duration_ms": 100,
+            "source": "new:guard3",
+            "scale": 0.48,
+            "bbox": [
+              66,
+              37,
+              93,
+              104
+            ],
+            "sha256": "51fd3da0792fadb9face345b144ed9be03132e70e30ad2e6c0b87f0206a429ef"
+          }
+        ],
+        "total_ms": 275
+      },
+      "break": {
+        "frames": [
+          {
+            "file": "btp-contractguard-v3-break-0.png",
+            "duration_ms": 100,
+            "source": "new:break0",
+            "scale": 0.46,
+            "bbox": [
+              47,
+              36,
+              111,
+              104
+            ],
+            "sha256": "148a6a6f1006a43be7fbeae5e01d168cd87db0e0502080831675225d325767ed"
+          },
+          {
+            "file": "btp-contractguard-v3-break-1.png",
+            "duration_ms": 130,
+            "source": "new:break1",
+            "scale": 0.48,
+            "bbox": [
+              50,
+              38,
+              113,
+              104
+            ],
+            "sha256": "88e780ad42fd513b4639bbd457816fe9b88f44964030c245331ff0bbdaab5417"
+          },
+          {
+            "file": "btp-contractguard-v3-break-2.png",
+            "duration_ms": 210,
+            "source": "new:break2",
+            "scale": 0.47,
+            "bbox": [
+              57,
+              47,
+              105,
+              104
+            ],
+            "sha256": "a2bbd3f40981762e77670180cb27e4f51536a1324c1aa01de120b9edcb0515cd"
+          },
+          {
+            "file": "btp-contractguard-v3-break-3.png",
+            "duration_ms": 180,
+            "source": "new:break3",
+            "scale": 0.46,
+            "bbox": [
+              63,
+              39,
+              97,
+              104
+            ],
+            "sha256": "89494078b81a5ea791c0058f425af6263319bc0e00f27602682f18556ea78092"
+          }
+        ],
+        "total_ms": 620
+      },
+      "dodge": {
+        "frames": [
+          {
+            "file": "btp-contractguard-v3-dodge-0.png",
+            "duration_ms": 80,
+            "source": "old:dodge0",
+            "scale": 0.43,
+            "bbox": [
+              56,
+              49,
+              105,
+              104
+            ],
+            "sha256": "673f73ebb2518e3b0108320620d2cc183c3fd0219f17dcd8f53266f42f85fd53"
+          },
+          {
+            "file": "btp-contractguard-v3-dodge-1.png",
+            "duration_ms": 70,
+            "source": "old:dodge1",
+            "scale": 0.55,
+            "bbox": [
+              57,
+              34,
+              115,
+              104
+            ],
+            "sha256": "66baab27ff1940bd473e1c126ea1218ab4e82bdf7d552a971a961a9cdd87556a"
+          },
+          {
+            "file": "btp-contractguard-v3-dodge-2.png",
+            "duration_ms": 90,
+            "source": "old:dodge2",
+            "scale": 0.46,
+            "bbox": [
+              56,
+              45,
+              108,
+              104
+            ],
+            "sha256": "d12f038ff8df7e3483d555bfa89be6ca0334dfbdba5877793f681f320b44e612"
+          },
+          {
+            "file": "btp-contractguard-v3-dodge-3.png",
+            "duration_ms": 100,
+            "source": "old:dodge3",
+            "scale": 0.56,
+            "bbox": [
+              59,
+              32,
+              105,
+              104
+            ],
+            "sha256": "a4207a2041aa60d7126017ed04bdec60d93528fcd0608ca0c22e3c4442f22f3d"
+          }
+        ],
+        "total_ms": 340
+      }
+    },
+    "reclaimworker": {
+      "slash": {
+        "frames": [
+          {
+            "file": "btp-reclaimworker-v3-slash-0.png",
+            "duration_ms": 85,
+            "source": "old:slash0",
+            "scale": 0.69,
+            "bbox": [
+              67,
+              34,
+              93,
+              104
+            ],
+            "sha256": "6759cf77984de4450ce31fb47df73a4bcea395c515e44c70c789f35e1de3ee13"
+          },
+          {
+            "file": "btp-reclaimworker-v3-slash-1.png",
+            "duration_ms": 95,
+            "source": "old:slash1",
+            "scale": 0.53,
+            "bbox": [
+              66,
+              36,
+              95,
+              104
+            ],
+            "sha256": "583d37619e99f671059033bad879af11eb34c65cde5ccdf775f13a6ee5ce8527"
+          },
+          {
+            "file": "btp-reclaimworker-v3-slash-2.png",
+            "duration_ms": 65,
+            "source": "old:slash2",
+            "scale": 0.51,
+            "bbox": [
+              58,
+              39,
+              106,
+              104
+            ],
+            "sha256": "e031d2154cca1395b0bdff5b5780b818f5b2b778a4979bb3ad1d8558e9d71d11"
+          },
+          {
+            "file": "btp-reclaimworker-v3-slash-3.png",
+            "duration_ms": 55,
+            "source": "old:slash3",
+            "scale": 0.5,
+            "bbox": [
+              53,
+              40,
+              117,
+              104
+            ],
+            "sha256": "66d64a7edabe2ebc803ab5efdf9dbc0e5fe5fce114e31451a9b29e0867e63303"
+          },
+          {
+            "file": "btp-reclaimworker-v3-slash-4.png",
+            "duration_ms": 80,
+            "source": "old:slash4",
+            "scale": 0.47,
+            "bbox": [
+              52,
+              44,
+              115,
+              104
+            ],
+            "sha256": "a8c3a1700bdb0d7c957bcdf4c628ca7bb61e793418dc6d7665f23f9459ece5f4"
+          },
+          {
+            "file": "btp-reclaimworker-v3-slash-5.png",
+            "duration_ms": 120,
+            "source": "old:slash5",
+            "scale": 0.5,
+            "bbox": [
+              60,
+              40,
+              104,
+              104
+            ],
+            "sha256": "5de635b02f0da7b4b77196c4ea069a3da157e725e0d1dc148f59a13a423ac657"
+          }
+        ],
+        "total_ms": 500
+      },
+      "heavy": {
+        "frames": [
+          {
+            "file": "btp-reclaimworker-v3-heavy-0.png",
+            "duration_ms": 130,
+            "source": "old:heavy0",
+            "scale": 0.71,
+            "bbox": [
+              54,
+              42,
+              100,
+              104
+            ],
+            "sha256": "c48b1684fbd1e96e4eaf2507de955530fb4a7a4dab1a643ba6b31154271e7307"
+          },
+          {
+            "file": "btp-reclaimworker-v3-heavy-1.png",
+            "duration_ms": 110,
+            "source": "old:heavy1",
+            "scale": 0.69,
+            "bbox": [
+              52,
+              36,
+              104,
+              104
+            ],
+            "sha256": "79f56c9da5f66c2cc02fb9c007d2b3ccdd4051bf83a55d834af800d92d463590"
+          },
+          {
+            "file": "btp-reclaimworker-v3-heavy-2.png",
+            "duration_ms": 75,
+            "source": "old:heavy3",
+            "scale": 0.39,
+            "bbox": [
+              47,
+              54,
+              120,
+              104
+            ],
+            "sha256": "1e274a0eb69b7675c24985983198b418c53d6adc47f24c3c6e39fa1d1185cc21"
+          },
+          {
+            "file": "btp-reclaimworker-v3-heavy-3.png",
+            "duration_ms": 105,
+            "source": "old:heavy4",
+            "scale": 0.35,
+            "bbox": [
+              52,
+              60,
+              116,
+              104
+            ],
+            "sha256": "a79cbc3eb43dec25ac8098a3db49e48dbe85778662dbfdbab00491fce2205fb8"
+          },
+          {
+            "file": "btp-reclaimworker-v3-heavy-4.png",
+            "duration_ms": 150,
+            "source": "old:heavy5",
+            "scale": 0.53,
+            "bbox": [
+              57,
+              36,
+              105,
+              104
+            ],
+            "sha256": "fc5d8c96ad47f76c6776d9a9254e5c6b1597a95be551302812700c02c08e4c7f"
+          }
+        ],
+        "total_ms": 570
+      },
+      "guard": {
+        "frames": [
+          {
+            "file": "btp-reclaimworker-v3-guard-0.png",
+            "duration_ms": 70,
+            "source": "new:guard0",
+            "scale": 0.48,
+            "bbox": [
+              59,
+              40,
+              103,
+              104
+            ],
+            "sha256": "2ac6a4750da760aea2d4dea9455d1029eb70f37b40634e79c25ebe6da1a703af"
+          },
+          {
+            "file": "btp-reclaimworker-v3-guard-1.png",
+            "duration_ms": 100,
+            "source": "new:guard1",
+            "scale": 0.46,
+            "bbox": [
+              62,
+              46,
+              102,
+              104
+            ],
+            "sha256": "0a4703713117b07994a2a99c84eb70bbc9bbc8f8bf1441ba93adc6345c01f5fb"
+          },
+          {
+            "file": "btp-reclaimworker-v3-guard-2.png",
+            "duration_ms": 120,
+            "source": "new:guard2",
+            "scale": 0.48,
+            "bbox": [
+              59,
+              40,
+              103,
+              104
+            ],
+            "sha256": "afef25a08aee0858d22ac7297b5a1ee2e7f7836439ac7ea7d773692bedd1c9e9"
+          },
+          {
+            "file": "btp-reclaimworker-v3-guard-3.png",
+            "duration_ms": 110,
+            "source": "new:guard3",
+            "scale": 0.48,
+            "bbox": [
+              66,
+              37,
+              98,
+              104
+            ],
+            "sha256": "1b3c3a6672a04bf7c60ea46124916993e32ec7abd5ca24fc80cb8875512170df"
+          }
+        ],
+        "total_ms": 400
+      },
+      "hit": {
+        "frames": [
+          {
+            "file": "btp-reclaimworker-v3-hit-0.png",
+            "duration_ms": 75,
+            "source": "new:hit0",
+            "scale": 0.45,
+            "bbox": [
+              60,
+              44,
+              106,
+              104
+            ],
+            "sha256": "6fad6bdddcd075a20f0c534cb9f23ed3e010e7c6be1c94ece10fe159e308eb07"
+          },
+          {
+            "file": "btp-reclaimworker-v3-hit-1.png",
+            "duration_ms": 100,
+            "source": "old:hit3",
+            "scale": 0.51,
+            "bbox": [
+              57,
+              39,
+              105,
+              104
+            ],
+            "sha256": "0de120e2bfbbd4f14bd224225871b69301b0061021298df821ddb77635528f7f"
+          },
+          {
+            "file": "btp-reclaimworker-v3-hit-2.png",
+            "duration_ms": 100,
+            "source": "new:guard3",
+            "scale": 0.48,
+            "bbox": [
+              66,
+              37,
+              98,
+              104
+            ],
+            "sha256": "1b3c3a6672a04bf7c60ea46124916993e32ec7abd5ca24fc80cb8875512170df"
+          }
+        ],
+        "total_ms": 275
+      },
+      "break": {
+        "frames": [
+          {
+            "file": "btp-reclaimworker-v3-break-0.png",
+            "duration_ms": 100,
+            "source": "new:break0",
+            "scale": 0.45,
+            "bbox": [
+              52,
+              41,
+              110,
+              104
+            ],
+            "sha256": "d0917c8a5fc8df588435586dfc6bef57c20d81f69c4460a6d71db662ecbbcd48"
+          },
+          {
+            "file": "btp-reclaimworker-v3-break-1.png",
+            "duration_ms": 130,
+            "source": "new:break1",
+            "scale": 0.46,
+            "bbox": [
+              55,
+              43,
+              114,
+              104
+            ],
+            "sha256": "02689e93495a81e25973d512f79ca164ba3fc0b3cf508184b302982176105457"
+          },
+          {
+            "file": "btp-reclaimworker-v3-break-2.png",
+            "duration_ms": 210,
+            "source": "new:break2",
+            "scale": 0.45,
+            "bbox": [
+              59,
+              51,
+              103,
+              104
+            ],
+            "sha256": "f227f56d2749765d59f2ab185623885e62555d8d7b36e518cea89c767c014494"
+          },
+          {
+            "file": "btp-reclaimworker-v3-break-3.png",
+            "duration_ms": 180,
+            "source": "new:break3",
+            "scale": 0.47,
+            "bbox": [
+              64,
+              38,
+              101,
+              104
+            ],
+            "sha256": "a9af832df576aa82c543b8c91717292399251d065e491651377564c24db441d3"
+          }
+        ],
+        "total_ms": 620
+      },
+      "dodge": {
+        "frames": [
+          {
+            "file": "btp-reclaimworker-v3-dodge-0.png",
+            "duration_ms": 80,
+            "source": "old:dodge0",
+            "scale": 0.68,
+            "bbox": [
+              55,
+              52,
+              105,
+              104
+            ],
+            "sha256": "2918a702ee1236fdb378d9804e8a611362f6ff74ad88f1b51b7872a546f5ec93"
+          },
+          {
+            "file": "btp-reclaimworker-v3-dodge-1.png",
+            "duration_ms": 70,
+            "source": "old:dodge1",
+            "scale": 0.69,
+            "bbox": [
+              59,
+              41,
+              110,
+              104
+            ],
+            "sha256": "57d51564193b5c3497a366538a9b68fd3b78e088fcebbd8a4ed1ea4206bb4d51"
+          },
+          {
+            "file": "btp-reclaimworker-v3-dodge-2.png",
+            "duration_ms": 90,
+            "source": "old:dodge2",
+            "scale": 0.4,
+            "bbox": [
+              60,
+              53,
+              101,
+              104
+            ],
+            "sha256": "1a89083b06a1409cf0cd8890b7eeb0dd492aedde69e16dd4ec5dd85f416d2b20"
+          },
+          {
+            "file": "btp-reclaimworker-v3-dodge-3.png",
+            "duration_ms": 100,
+            "source": "old:dodge3",
+            "scale": 0.52,
+            "bbox": [
+              67,
+              37,
+              94,
+              104
+            ],
+            "sha256": "716cc31ec1eea3eda3eedd59fd3c3730fd5e18e45e5e92a721d3d88901fa0f86"
+          }
+        ],
+        "total_ms": 340
+      }
+    }
+  },
+  "excluded": [
+    "reclaimworker old heavy2 (appears to have two prosthetic arms)",
+    "reclaimworker old break0 (appears to have two prosthetic arms)",
+    "old guard/break/hit mostly replaced by more recent side-profile frames"
+  ],
+  "scope": "visual only; no damage logic, no new gameplay actions, no weapon attachments baked separately",
+  "counts": {
+    "body": 53,
+    "rim": 106,
+    "distinct_body_pixels": 51,
+    "intentional_shared_guard_return": 2
+  }
+}

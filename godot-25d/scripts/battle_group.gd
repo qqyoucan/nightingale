@@ -282,6 +282,17 @@ class Poster:
 					else:
 						_txt(st_txt, Vector2(bx, 43), 9, Color(0.98, 0.78, 0.52),
 							HORIZONTAL_ALIGNMENT_RIGHT, bw)
+			"envhint":
+				# 环境卡常驻提示(Hao 2026-12-25): 不藏感叹号, 顶部居中一强一弱明示
+				_poly(_slant(6.0), Color(0.01, 0.01, 0.015, 0.85))
+				var ptse := _slant(6.0); ptse.append(ptse[0])
+				draw_polyline(ptse, Color(0.95, 0.72, 0.12, 0.85), 1.4)
+				draw_rect(Rect2(0, 0, 5, size.y), Color(0.95, 0.72, 0.12))
+				_txt(title, Vector2(10, 15), 12, Color(0.98, 0.80, 0.42))
+				var fs2 := 10
+				while fs2 > 8 and _font().get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x > size.x - 16:
+					fs2 -= 1
+				_txt(sub, Vector2(10, 29), fs2, Color(0.90, 0.89, 0.84))
 			"battlelog":
 				# 战斗记录(Hao 2026-12-24 22:55): 收起=圆形感叹号小按钮不挡画面,
 				# 点击展开回滚+说明(环境卡/牌型/预估), 再点收起
@@ -351,6 +362,43 @@ class Poster:
 const FRAME_N := {"idle": 2, "stance": 12, "slash": 12, "heavy": 12, "heavyhit": 12, "heavymiss": 12,
 	"heavyparried": 12, "parry": 12, "sidestep": 12, "thrust": 6, "counter": 8,
 	"guard": 5, "break": 8, "walk": 8, "hit": 4, "down": 4, "getup": 4}
+# V3(Hao 2026-12-25供包, assets/c2-v3-legacy_slots.json): 只替换
+# contractguard/reclaimworker 六项动作显示 slash/heavy/guard/hit/break/
+# sidestep(=dodge)。数组为 legacy 帧位->V3关键帧序号(重复=停留,非新帧);
+# 160x112/根X80/足底Y104/pixel_size0.024 与现行一致, 不缩放不旋转不叠武器
+# (棍/机械臂已烘入帧内, V3帧名无刀影锚点故不生成漂浮轨迹)。
+# thrust/counter/parry/idle/stance/walk/down/getup/death 保留原实现(V2倒地起身)。
+const V3_SLOTS := {
+	"contractguard": {
+		"slash": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+		"heavy": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+		"guard": [0, 1, 2, 2, 3], "hit": [0, 1, 1, 2],
+		"break": [0, 0, 1, 1, 2, 2, 3, 3],
+		"dodge": [0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3]},
+	"reclaimworker": {
+		"slash": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+		"heavy": [0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4],
+		"guard": [0, 1, 2, 2, 3], "hit": [0, 1, 1, 2],
+		"break": [0, 0, 1, 1, 2, 2, 3, 3],
+		"dodge": [0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3]}}
+var npc6_slots: Dictionary = {}
+func _npc6_frame(who: String, act: String, idx: int) -> String:
+	if npc6_slots.is_empty():
+		var raw = JSON.parse_string(FileAccess.get_file_as_string("res://assets/npc6_legacy_slot_map.json"))
+		npc6_slots = raw.get("actors", {}) if raw is Dictionary else {}
+	if who not in npc6_slots:
+		return ""
+	var a := act
+	if a in ["thrust", "counter"]:
+		a = "slash"
+	elif a == "parry":
+		a = "guard"
+	elif a in ["heavyhit", "heavymiss", "heavyparried"]:
+		a = "heavy"; idx = clampi(8 + idx / 3, 8, 11)
+	if a not in npc6_slots[who]:
+		a = "idle"; idx = 0
+	var slots: Array = npc6_slots[who][a]
+	return String(slots[clampi(idx, 0, slots.size() - 1)]).trim_suffix(".png")
 var tex_cache := {}
 var asset_blade_anchors: Dictionary = {}  # 人物帧大包逐帧刀根/刀尖(像素坐标)
 func _load_asset_blade_anchors() -> void:
@@ -359,7 +407,7 @@ func _load_asset_blade_anchors() -> void:
 	var raw = JSON.parse_string(FileAccess.get_file_as_string(
 		"res://assets/nightingale_blade_anchors.json"))
 	asset_blade_anchors = raw.get("anchors", {}) if raw is Dictionary else {}
-	for extra in ["boss_blade_anchors.json", "scav_blade_anchors.json"]:
+	for extra in ["boss_blade_anchors.json", "scav_blade_anchors.json", "c2_enemy_motion_anchors.json"]:
 		var raw2 = JSON.parse_string(FileAccess.get_file_as_string(
 			"res://assets/" + extra))
 		if raw2 is Dictionary:
@@ -380,9 +428,9 @@ const BODY_MIN := 1.52  # 同带碰撞最小中心距(非攻击状态)
 # counter 为防御精准招架自动衔接的反击, 不是指令牌。只生命+体力两数值,
 # 无架势/平衡累积系统: 破防/失衡/滑倒/倒地由具体事件直接触发短暂状态。
 # dur=总时长 strike=命中时刻 cost=体力 dmg=伤害 slots=时间槽(每轮4槽)
-const ACT := {
+const ACT := {  # heavy strike0.62=接触帧heavy-8, 旧0.70落heavy-10血火晚两帧
 	"quick":   {"name": "快攻", "dur": 0.46, "strike": 0.24, "cost": 8.0, "slots": 1, "dmg": 13.0, "lunge": 0.65},
-	"heavy":   {"name": "重攻", "dur": 1.18, "strike": 0.70, "cost": 18.0, "slots": 1, "dmg": 30.0, "lunge": 0.45},
+	"heavy":   {"name": "重攻", "dur": 1.18, "strike": 0.62, "cost": 18.0, "slots": 1, "dmg": 30.0, "lunge": 0.45},
 	"counter": {"name": "反击", "dur": 0.42, "strike": 0.20, "cost": 4.0, "slots": 1, "dmg": 16.0, "lunge": 0.60},
 	"defend":  {"name": "防御", "dur": 0.82, "strike": -1.0, "cost": 4.0, "slots": 1},
 	"dodge":   {"name": "闪避", "dur": 0.58, "strike": -1.0, "cost": 6.0, "slots": 1},
@@ -418,6 +466,11 @@ const WEAPONS := {
 		"cost_mult": 1.10, "dmg_mult": 0.90, "dur_mult": 1.18, "wear_mult": 0.8, "guard_mult": 0.42},
 	"pulsegun": {"name": "脉冲步枪", "quick_variants": ["slash", "slash", "slash"],
 		"cost_mult": 0.85, "dmg_mult": 0.72, "dur_mult": 0.92, "wear_mult": 0.6, "ranged": true, "trait": "pulse"},  # 脉冲牌面特性: 快攻命中额外回气
+	# C2勤务员短警棍 / R-09机械手: 逐帧动作锚点驱动短轨迹, 不冒充刀光
+	"contractbaton": {"name": "短警棍", "quick_variants": ["slash", "slash", "thrust"],
+		"cost_mult": 1.08, "dmg_mult": 0.72, "dur_mult": 1.05, "wear_mult": 1.1},
+	"reclaimarm": {"name": "机械手", "quick_variants": ["thrust", "slash", "thrust"],
+		"cost_mult": 1.20, "dmg_mult": 1.15, "dur_mult": 1.15, "wear_mult": 0.0},
 	"arcspear": {"name": "电弧长枪", "quick_variants": ["thrust", "slash", "thrust"],
 		"cost_mult": 0.95, "dmg_mult": 1.05, "dur_mult": 0.95, "wear_mult": 0.9, "reach_bonus": 0.60, "trait": "arc"},  # 电弧牌面特性: 快攻命中附加麻痹硬直
 }
@@ -435,7 +488,8 @@ var gauntlet_entering := false  # 下一位正从街上走入, 进场前不攻�
 var ally_mode := "focus"       # focus/protect/pin/retreat
 var result := ""               # win/lose/escape
 var no_escape := false         # BOSS战无法撤离
-var intro_t := -1.0            # BOSS变身开场剩余时间(>=0播放中, 决策未开)
+var intro_t := -1.0
+var intro_cue := 0            # BOSS变身开场剩余时间(>=0播放中, 决策未开)
 const INTRO_DUR := 3.4         # 常服转身->膨胀->爆衣->抓刀->架势
 var battle_log: Array = []  # 每回合经过一行, 点击小框展开回滚(Hao 2026-12-24)
 var log_expanded := false
@@ -480,7 +534,9 @@ var hitstop := 0.0           # 命中顿帧（武士零式短暂停顿）
 var sfx_alt := false
 var fx_enabled := true  # 关闭特效版验收开关（刀影/残影/粒子全关，动作不变）
 var ghost_pool: Array = []  # 闪避极短残影
+var blood_pool_decals: Array = []  # 地面血泊(渐扩/反光/久留淡出)
 var fx_light_pool: Array = []  # 接触点短促光照（火花/剑气轻微光渲染）
+var spark_core_pool: Array = []  # 拼刀接触光核: additive辉光面片, 只在金属接触瞬间
 var swing_light: OmniLight3D   # 挥砍剑气跟随刀尖的微光
 var swing_light_t := 0.0
 var stats := {"hits": 0, "parries": 0, "rolls": 0, "downs": 0, "getups": 0, "contacts": 0, "guards": 0, "breaks": 0, "slips": 0, "counters": 0, "interrupts": 0, "actions": 0, "enemy_actions": 0, "regen": 0, "gusts": 0, "lightning": 0, "cards": 0, "sparks": 0}
@@ -516,9 +572,14 @@ var swap_armed := false
 var swap_marks: Array = []
 var round_no := 0
 var situation := {}         # 本轮环境卡 {id,name,desc}
+var env_ui: Poster          # 环境卡常驻提示(顶部居中)
 var info_ui: Poster         # 攻击倍率小标记(无敌人意图/无距离档)
 var swap_btn: Poster
 var hand_flash_t := 0.0     # 牌型成立短暂视觉提示
+var player_level := 1
+var valid_actions := 0  # C1 有效动作(命中/格挡/闪避/招架)供失败练习结算
+var _straight_begun := 0
+var _triple_bonus_used := false
 var chain_active := false   # 顺子真衔接: 敌人攻击不能插入/不被击退
 var hand_flash_name := ""
 var flash_rect: ColorRect
@@ -560,15 +621,38 @@ func setup(m: Node3D) -> void:
 	visible = false
 
 func _build_fx_pools() -> void:
+	# 接触光核池: glowdot additive + 高emission, HDR辉光的发光源头(非贴图冒充)
+	for i in 6:
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.55, 0.55)
+		var cm := StandardMaterial3D.new()
+		cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cm.albedo_texture = load("res://assets/glowdot.png")
+		cm.albedo_color = Color(1.0, 0.72, 0.34, 0.0)
+		cm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		cm.no_depth_test = false
+		qm.material = cm
+		var core := MeshInstance3D.new()
+		core.mesh = qm
+		core.layers = 1
+		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		core.visible = false
+		core.set_meta("life", 0.0)
+		core.set_meta("mat", cm)
+		add_child(core)
+		spark_core_pool.append(core)
 	# 血/火花：小球粒子（只在攻击瞬间）
 	for i in 280:  # 大量喷血池
 		var sm := SphereMesh.new()
 		sm.radius = 0.016
 		sm.height = 0.032
-		sm.radial_segments = 6
-		sm.rings = 4
+		sm.radial_segments = 10
+		sm.rings = 6
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.88, 0.10, 0.13)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # 血滴/细雾半透明, 不再实心凝块
 		mat.emission_enabled = true
 		mat.emission = Color(0.88, 0.10, 0.13)
 		mat.emission_energy_multiplier = 0.7
@@ -583,6 +667,9 @@ func _build_fx_pools() -> void:
 		b.set_meta("grav", 5.5)
 		b.set_meta("drag", 0.0)
 		b.set_meta("mat", mat)
+		b.set_meta("kind", "spark")
+		b.set_meta("maxlife", 1.0)
+		b.set_meta("base_alpha", 1.0)
 		add_child(b)
 		burst_pool.append(b)
 	for i in 24:
@@ -597,6 +684,28 @@ func _build_fx_pools() -> void:
 		gs.set_meta("life", 0.0)
 		add_child(gs)
 		ghost_pool.append(gs)
+	# 地面血泊池: 羽化贴图+低粗糙度湿润反光, 命中后渐扩不结块
+	for i in 10:
+		var pq := MeshInstance3D.new()
+		var pm2 := PlaneMesh.new()
+		pm2.size = Vector2(1.0, 0.55)
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_texture = load("res://assets/blood-pool.png")
+		pmat.albedo_color = Color(1, 1, 1, 0.0)
+		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pmat.roughness = 0.12  # 湿润镜面, 吃场景光反光
+		pmat.metallic = 0.05
+		pmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		pm2.material = pmat
+		pq.mesh = pm2
+		pq.layers = 1
+		pq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pq.visible = false
+		pq.set_meta("life", 0.0)
+		pq.set_meta("grow", 1.0)
+		pq.set_meta("mat", pmat)
+		add_child(pq)
+		blood_pool_decals.append(pq)
 
 # ---------- 单位 ----------
 func _mk_unit(id: int, name: String, side: int, is_player: bool,
@@ -638,6 +747,18 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	trail.layers = 1
 	add_child(trail)
+	# 身上血迹: 暗红浸染+流淌细痕贴图, 受击累积显现(不再凝块)
+	var stain := Sprite3D.new()
+	stain.texture = load("res://assets/blood-splash.png")
+	stain.pixel_size = 0.0042
+	stain.shaded = true
+	stain.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	stain.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	stain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stain.layers = 1
+	stain.modulate = Color(1, 1, 1, 0)
+	stain.visible = false
+	add_child(stain)
 	var blob := MeshInstance3D.new()
 	var bpm := PlaneMesh.new()
 	bpm.size = Vector2(1.05, 0.44)
@@ -686,7 +807,7 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 		"state": "idle", "act": "", "act_t": 0.0, "act_dur": 0.0, "struck": false,
 		"target": -1, "queue": [], "ai_t": rng.randf_range(0.1, 0.5),
 		"hit_flash": 0.0, "down": false,
-		"char": ch, "blob": blob, "marker": marker,
+		"char": ch, "blob": blob, "marker": marker, "stain": stain, "stain_amt": 0.0,
 		"rim_l": rims["l"], "rim_r": rims["r"],
 		"rim_col": Color(0.35, 0.45, 0.65), "rim_wl": 0.0, "rim_wr": 0.0,
 		"trail": trail, "trail_pts": [], "ghost_t": 0.0,
@@ -700,7 +821,20 @@ func _mk_unit(id: int, name: String, side: int, is_player: bool,
 		"approach_t": 0.0, "base_dur": 0.0, "strike_at": -1.0,
 	}
 
-func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss := false, wet := -1.0) -> void:
+const ENEMY_PROFILES := {
+	"contractguard": ["夜班勤务员", "contractguard", "contractbaton", 72.0, 88.0, 20.0],
+	"enemy": ["清道夫", "enemy", "tanto", 130.0, 115.0, 42.0],
+	"scavshield": ["公司白甲盾", "scavshield", "shieldbaton", 185.0, 125.0, 44.0],
+	"scavpulse": ["公司脉冲手", "scavpulse", "pulsegun", 105.0, 110.0, 46.0],
+	"reclaimworker": ["R-09义肢回收员", "reclaimworker", "reclaimarm", 158.0, 118.0, 42.0],
+	"scavarc": ["公司电弧枪", "scavarc", "arcspear", 100.0, 125.0, 50.0],
+	"boss": ["六臂职员", "boss", "sixblades", 320.0, 145.0, 55.0],
+	# 六NPC批次: 巡警只治安/剧情事件, 掠夺者/精英进废楼每日池; 数值借现有档位
+	"citypatrol": ["市政巡警", "citypatrol", "contractbaton", 95.0, 100.0, 38.0],
+	"ruinraider": ["废楼掠夺者", "ruinraider", "tanto", 115.0, 110.0, 40.0],
+	"ruinforeman": ["废楼精英拾荒工头", "ruinforeman", "tanto", 175.0, 125.0, 48.0]}
+
+func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss := false, wet := -1.0, player_maxhp := 100.0, player_prof := 28.0, player_dmg_mult := 1.0, p_level := 1, members: Array = []) -> void:
 	if wet >= 0.0:
 		wetness = clampf(wet, 0.0, 1.0)
 	no_escape = boss
@@ -714,13 +848,28 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	ally_mode = "focus"
 	# 错落站位：不同深度带形成层次，间距收拢让摄影机推得近
 	# P2-FIX: 入战严格继承探索真实血量/体力, 不强制补到40
-	units.append(_mk_unit(0, "Hao", 0, true, -1.85, 0.0, clampf(player_hp, 0.0, 100.0),
+	player_level = p_level; valid_actions = 0
+	units.append(_mk_unit(0, "Hao", 0, true, -1.85, 0.0, clampf(player_hp, 0.0, player_maxhp),
 		clampf(player_stam, 0.0, 125.0), Color(2.70, 2.60, 2.45)))
 	if sc == "2v2":
 		sc = "1v2"  # 多对多暂停：旧入口自动降为单对多，队友不参战
 		scenario = sc
-	intro_t = -1.0
-	match sc:
+	intro_t = -1.0; intro_cue = 0
+	if not members.is_empty():
+		# C2固定遭遇: members=敌人ID数组, 1V1/车轮依次上(画外等待)
+		for n in members.size():
+			var sp: Array = ENEMY_PROFILES[String(members[n])]
+			var eu := _mk_unit(1 + n, String(sp[0]), 1, false,
+				1.55 if n == 0 else 9.5 + n * 1.5, 0.0,
+				float(sp[3]), float(sp[4]), Color(2.58, 2.48, 2.38))
+			eu["weapon"] = String(sp[2]); eu["prof"] = float(sp[5])
+			eu["frame_who"] = String(sp[1])
+			if String(sp[1]) == "boss":
+				eu["canvas_cx"] = 96.0; eu["canvas_cy"] = 64.0
+				eu["ground_px"] = 118.0; eu["marker_y"] = 2.62
+				no_escape = true; intro_t = INTRO_DUR
+			units.append(eu)
+	match sc if members.is_empty() else "":
 		"boss":  # 办公楼BOSS: 常服变身开场->六臂战斗, 不可撤退
 			no_escape = true
 			var bu := _mk_unit(1, "六臂职员", 1, false, 1.75, 0.0, 320.0, 145.0, Color(2.58, 2.48, 2.38))
@@ -756,6 +905,7 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 			units.append(_mk_unit(1, "清道夫甲", 1, false, 1.55, 0.0, 110.0, 110.0, Color(2.58, 2.48, 2.38)))
 			units.append(_mk_unit(2, "清道夫乙", 1, false, 9.5, 0.0, 110.0, 110.0, Color(2.42, 2.36, 2.50)))
 			units.append(_mk_unit(3, "清道夫丙", 1, false, 11.0, 0.0, 110.0, 110.0, Color(2.50, 2.42, 2.30)))
+	units[0]["maxhp"] = player_maxhp; units[0]["prof"] = player_prof; units[0]["level_dmg_mult"] = player_dmg_mult
 	gauntlet_current = 1
 	gauntlet_entering = false
 	chain_active = false
@@ -1152,7 +1302,7 @@ func toggle_card(i: int) -> void:
 			log_line = "体力不足——换低消耗牌或只选2张基础防御"
 			_refresh_ui(); return
 		prep_act = String(hand[i]["act"]); prep_t = 0.85
-		main._combat_sfx("weapon_handling", -13.0)
+		main._combat_sfx("card_contact", -14.0)
 	var ht := hand_type(selected_cards())
 	if ht["name"] != "散牌":
 		hand_flash_name = String(ht["name"]); hand_flash_t = 1.1
@@ -1169,6 +1319,7 @@ func toggle_swap() -> void:
 		log_line = "换牌: 点选最多%d张手牌, 再点换牌确认" % swap_limit()
 	else:
 		swap_armed = false
+		main._combat_sfx("card_shuffle", -13.0)
 		if swap_marks.is_empty():
 			log_line = "未选换牌, 取消"
 		else:
@@ -1389,13 +1540,17 @@ func execute_window() -> void:
 	var ht := hand_type(cards_sel)
 	p["poker"] = ht
 	p["queue"] = []
+	_straight_begun = 0; _triple_bonus_used = false
+	var triple_last := -1
+	for i in cards_sel.size():
+		if String(cards_sel[i]["act"]) in ["quick", "heavy"]: triple_last = i
 	for i in cards_sel.size():
 		var cm := float(ht["cost_mult"])
 		if int(ht["pair_second"]) == i: cm *= 0.5
 		p["queue"].append({"act": String(cards_sel[i]["act"]), "target": player_target,
 			"num": int(cards_sel[i]["num"]), "cost_mult": cm,
 			"dur_mult": float(ht["dur_mult"]), "ht_kind": String(ht["kind"]),
-			"ht_seq": i, "dmg_mult": (1.0 + 0.20 * i) if String(ht["kind"]) == "same" and String(cards_sel[i]["act"]) == "quick" else 1.0})  # 同类三剑伤害递增
+			"ht_seq": i, "pair_second": int(ht["pair_second"]) == i, "triple_last": i == triple_last, "dmg_mult": (1.0 + 0.20 * i) if String(ht["kind"]) == "same" and String(cards_sel[i]["act"]) == "quick" else 1.0})  # 同类三剑伤害递增
 	while p["queue"].size() < 3:  # 只选2张/无好牌: 剩余槽基础防御, 不参与牌型, 仍耗体力
 		p["queue"].append({"act": "defend", "target": player_target, "basic": true,
 			"cost_mult": 1.0, "dur_mult": 1.0, "dmg_mult": 1.0})
@@ -1505,7 +1660,7 @@ func undo_queue() -> void:
 	if not window_open or selected.is_empty():
 		return
 	selected.pop_back()
-	main._combat_sfx("weapon_handling", -15.0)
+	main._combat_sfx("card_contact", -15.0)
 	log_line = "收回一张牌 · 已选%d/3" % selected.size()
 	_refresh_ui()
 
@@ -1552,7 +1707,14 @@ func _ai_decide(u: Dictionary) -> void:
 		elif String(pq["act"]) == "quick":
 			p_quick += 1
 	var wpn_ai := String(u.get("weapon", ""))
-	if wpn_ai == "pulsegun" and r < 0.35:
+	if wpn_ai == "reclaimarm" and bool(u.get("after_heavy", false)):
+		u["after_heavy"] = false  # R-09重攻后下一决策低耗防御/闪避, 不连重攻
+		q = [{"act": "defend" if r < 0.6 else "dodge", "target": tgt["id"]}]
+	elif wpn_ai == "contractbaton" and stam < 45.0:
+		q = [{"act": "defend", "target": tgt["id"]},
+			{"act": "quick", "target": tgt["id"]}] if r < 0.5 else \
+			[{"act": "quick", "target": tgt["id"]}]  # 勤务员快攻为主, 低体力防御, 少重攻
+	elif wpn_ai == "pulsegun" and r < 0.35:
 		q = [{"act": "dodge", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]  # 脉冲手闪避点射(牌面特性)
 	elif wpn_ai == "shieldbaton" and r < 0.45:
 		q = [{"act": "defend", "target": tgt["id"]}, {"act": "quick", "target": tgt["id"]}]  # 盾墙推进
@@ -1628,6 +1790,8 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 	var def: Dictionary = ACT[act]
 	var entry: Dictionary = u.get("cur_entry", {})
 	var cost := act_cost(u, act, emerg) * float(entry.get("cost_mult", 1.0))
+	if u.get("is_player", false) and bool(entry.get("pair_second", false)) and player_level >= 3:
+		cost = maxf(1.0, cost - 1.0)  # Lv3 对子第二张再减1(最低1)
 	# P2-FIX 执行前查实际剩余体力: 不足取消该动作并提示(禁止零体力重攻)
 	# 保底行动(Hao 2026-12-24): 基础防御与敌人保底攻击体力不足也执行,
 	# 耗尽剩余体力为止——玩家0体力不出牌时双方不静止, 格挡结算真实发生。
@@ -1643,6 +1807,8 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 		return false
 	u["state"] = "act"
 	u["act"] = act
+	if act == "heavy" and String(u.get("weapon", "")) == "reclaimarm":
+		u["after_heavy"] = true
 	u["act_t"] = 0.0
 	# 武器/熟练度/伤势决定速度: 单手刀更快, 熟练每点-0.1%时长,
 	# 臂伤快攻/重攻变慢, 腿伤闪避变慢, 体力<15动作变慢25%
@@ -1663,6 +1829,10 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 	u["hit_kind"] = "light"
 	u["target"] = target_id
 	u["stam"] = maxf(0.0, u["stam"] - cost)
+	if u.get("is_player", false) and String(entry.get("ht_kind", "")) == "straight" and not bool(entry.get("basic", false)):
+		_straight_begun += 1
+		if _straight_begun == 3 and player_level >= 5:
+			_gain_stam(u, 3.0)  # Lv5 顺子三动作完整执行+3体力
 	stats["actions"] = int(stats.get("actions", 0)) + 1
 	if not u.get("is_player", false):
 		stats["enemy_actions"] = int(stats.get("enemy_actions", 0)) + 1
@@ -1705,12 +1875,23 @@ func _begin_action(u: Dictionary, act: String, target_id: int, emerg := false) -
 				Vector3(u["facing"] * 0.9, 0.75, 0.2), "splash")
 	u["swing_sfx_done"] = float(u["approach_t"]) <= 0.0
 	if act in ["quick", "heavy", "counter"] and float(u["approach_t"]) <= 0.0:
-		if act == "heavy":
-			main._combat_sfx("blade_heavy", -3.0)
-			main._combat_sfx("heavy_whoosh", -11.0)
-		else:
-			main._combat_sfx("blade_light", -5.0)
+		_swing_sfx(u, act)
 	return true
+
+func _swing_sfx(u: Dictionary, act: String) -> void:
+	var who := String(u.get("frame_who", ""))
+	if who == "contractguard":
+		main._combat_sfx("metal_contact", -9.0); main._combat_sfx("cloth", -15.0)
+	elif who == "reclaimworker":
+		main._combat_sfx("servo_motion", -8.0); main._combat_sfx("physical_impact", -12.0)
+	elif who == "scavarc":
+		main._combat_sfx("electric_crackle", -9.0)
+	elif who == "scavpulse":
+		main._combat_sfx("electric_charge_start", -11.0)
+	elif act == "heavy":
+		main._combat_sfx("blade_heavy", -3.0); main._combat_sfx("heavy_whoosh", -11.0)
+	else:
+		main._combat_sfx("blade_light", -5.0)
 
 func _contact(u: Dictionary, tgt: Dictionary) -> Vector3:
 	# 武器实际接触点：攻方刀尖行程与守方胸口之间，火花/血都从这里出
@@ -1752,6 +1933,7 @@ func _strike(u: Dictionary) -> void:
 		if not tgt.get("dodge_regen_done", false):
 			tgt["dodge_regen_done"] = true
 			_gain_stam(tgt, DODGE_REGEN)  # 闪避成功回气+6
+			if tgt.get("is_player", false): valid_actions += 1
 		if act == "quick":
 			var chip_mult := atk_mult(u)
 			if String((u.get("cur_entry", {}) as Dictionary).get("ht_kind", "")) == "triple":
@@ -1760,10 +1942,12 @@ func _strike(u: Dictionary) -> void:
 				* dur_mult(u) * 0.25 * float(tgt.get("armor_mult", 1.0))
 			tgt["hp"] = maxf(0.0, float(tgt["hp"]) - chip)
 			tgt["hit_flash"] = 0.16
+			_spawn_burst_at(cp, Color(0.85, 0.08, 0.10), 12, 2.0,
+				Vector3(u["facing"] * 1.2, 0.7, 0.3), "blood")  # 蹭伤只小喷血, 无火星
 			_wear(u, act, 0.5)
 			_gain_stam(u, 3.0)  # 蹭中回气减半
 			stats["hits"] += 1
-			log_line = "%s 追击蹭伤 %s（剑克人形）" % [u["name"], tgt["name"]]
+			log_line = "%s对%s造成%d伤害（追击蹭伤）" % [u["name"], tgt["name"], maxi(1, int(round(chip)))]
 			if float(tgt["hp"]) <= 0.0:
 				tgt["dead"] = true; tgt["down"] = true
 				tgt["state"] = "downfall"; tgt["act"] = ""
@@ -1833,15 +2017,22 @@ func _strike(u: Dictionary) -> void:
 		dmg *= 1.25  # 环境卡积水反光: 剑/锤伤害+25%
 	var uhand: Dictionary = u.get("poker", {})
 	dmg *= float((u.get("cur_entry", {}) as Dictionary).get("dmg_mult", 1.0))
+	if u.get("is_player", false):
+		dmg *= float(u.get("level_dmg_mult", 1.0))  # C1 等级攻击系数
+		var _ce: Dictionary = u.get("cur_entry", {})
+		if player_level >= 7 and String(_ce.get("ht_kind", "")) == "triple" and bool(_ce.get("triple_last", false)) and not _triple_bonus_used:
+			dmg *= 1.05; _triple_bonus_used = true  # Lv7 三条末次进攻命中+5%(每轮一次)
 	if act == "counter" and float(u["stam"]) < 1.0:
 		dmg *= 0.5
 	u["anim_outcome"] = "hit"
+	if u.get("is_player", false): valid_actions += 1
 	var will_break := false
 	if defending:
 		# 普通格挡: 大幅减伤耗体力; 重攻命中防御者直接破防踉跄(事件触发)
 		tgt["impact_t"] = 0.20
 		stats["contacts"] += 1
 		stats["guards"] += 1
+		if tgt.get("is_player", false): valid_actions += 1
 		var guard_cost := (12.0 if act == "heavy" else 6.0) \
 			* (1.25 if wetness > 0.55 and _in_puddle(tgt) else 1.0) \
 			* (2.0 if tgt.get("is_player", false) and env_id() == "puddle" else 1.0)  # 积水反光: 格挡耗体力翻倍
@@ -1870,10 +2061,13 @@ func _strike(u: Dictionary) -> void:
 			Vector3(u["facing"] * 1.6, 0.9, 0.4), "blood")
 		_spawn_burst_at(cp, Color(0.55, 0.02, 0.05), 30 if act == "heavy" else 14, 1.7,
 			Vector3(u["facing"] * 0.7, 0.35, 0.5), "blood")
-		if int(tgt["side"]) == 1:
-			_spawn_burst_at(cp, Color(1.0, 0.80, 0.42), 24, 2.4,
-				Vector3(-u["facing"] * 1.1, 1.4, 0.3))
-			_flash_light(cp, Color(1.0, 0.74, 0.42), 0.9, 2.8)
+		_spawn_burst_at(cp, Color(0.45, 0.03, 0.05), 7 if act == "heavy" else 4, 0.9,
+			Vector3(u["facing"] * 0.55, 0.25, 0.35), "bloodmist")  # 喷溅细雾
+		tgt["stain_amt"] = clampf(float(tgt.get("stain_amt", 0.0)) + (0.42 if act == "heavy" else 0.24), 0.0, 1.0)
+		_spawn_blood_pool(Vector3(arena_x + float(tgt["x"]) + float(u["facing"]) * 0.25,
+			arena_y + 0.025, float(tgt["z"]) + 0.18), 1.15 if act == "heavy" else 0.7)
+		# 砍中肉体只喷血(Hao 2026-12-25): 删旧甲胄橙火星混喷, 只留暗红闪光
+		_flash_light(cp, Color(0.85, 0.18, 0.14), 0.7, 2.6)
 		if act == "heavy":
 			main._combat_sfx("hit_heavy", -2.0)
 		elif int(tgt["side"]) == 1:
@@ -1888,6 +2082,8 @@ func _strike(u: Dictionary) -> void:
 	if defending:
 		_wear(tgt, "counter", 0.8)  # 格挡方武器也磨
 	tgt["hp"] -= dmg
+	log_line = "%s对%s造成%d伤害%s" % [u["name"], tgt["name"],
+		maxi(1, int(round(dmg))), "（格挡减伤）" if defending else ""]
 	if not defending and act in HIT_REGEN:
 		_gain_stam(u, float(HIT_REGEN[act]))  # 击中回气: 剑+6/锤+10, 打空不回
 		if act == "quick" and String(wpn.get("trait", "")) == "pulse":
@@ -1895,7 +2091,8 @@ func _strike(u: Dictionary) -> void:
 		if act == "quick" and u.get("is_player", false) and env_id() == "imbalance":
 			_gain_stam(u, 6.0)  # 环境卡敌人失衡: 剑击中额外回6体力
 	tgt["hit_kind"] = "heavy" if act == "heavy" else "light"
-	tgt["hit_flash"] = 0.16
+	if not defending:
+		tgt["hit_flash"] = 0.16  # 格挡接触只火星: 不红闪(旧版格挡也红闪读成喷血)
 	if not chain_active:  # 顺子衔接中不被击退
 		tgt["x"] = clampf(tgt["x"] + u["facing"] * (0.42 if act == "heavy" else 0.18), -3.4, 3.4)
 	if act == "quick" and not defending and String(wpn.get("trait", "")) == "arc" \
@@ -1915,22 +2112,23 @@ func _strike(u: Dictionary) -> void:
 		log_line = "%s 倒下" % tgt["name"]
 		_check_end()
 	elif will_break:
-		# 破防: 重攻砸开防御, 武器偏离+踉跄1.15s无法行动, 随后恢复(不倒地)
+		# 破防两段(Hao 2026-12-25): 先播guard格挡接触0.30s, 再break踉跄;
+		# 旧版格挡瞬间直跳break受击样, 读成"格挡播受击"
 		stats["breaks"] += 1
-		tgt["state"] = "guardbreak"
-		tgt["act"] = "break"
+		tgt["state"] = "clash"
+		tgt["act"] = "defend"
 		tgt["act_t"] = 0.0
 		var break_dur := 1.15
 		if String((u.get("cur_entry", {}) as Dictionary).get("ht_kind", "")) == "same":
 			break_dur += 0.40 * float(int((u.get("cur_entry", {}) as Dictionary).get("ht_seq", 0)) + 1)
-		tgt["act_dur"] = break_dur  # 同类三锤每锤破防加深; 剩余槽踉跄后继续
+		tgt["pending_break_dur"] = break_dur  # 同类三锤每锤破防加深; 剩余槽踉跄后继续
+		tgt["act_dur"] = 0.30
 		tgt["defend_start"] = -9.0
 		tgt["immune_until"] = time + break_dur + 0.20
 		_clash_attacker_stop(u)
 		_spawn_burst_at(cp, Color(1.0, 0.66, 0.26), 30, 2.6, Vector3(u["facing"] * 0.8, 1.5, 0.3))
 		_flash_light(cp, Color(1.0, 0.66, 0.30), 1.3, 3.2)
-		main._combat_sfx("guard_break", -2.0)
-		main._combat_sfx("block", -7.0)
+		main._combat_sfx("block", -7.0)  # 接触瞬间只格挡声; 破防声随break帧在tick响
 		hitstop = maxf(hitstop, 0.05)
 		log_line = "%s 防御被重攻砸开，破防踉跄！" % tgt["name"]
 	elif defending:
@@ -1955,15 +2153,16 @@ func _strike(u: Dictionary) -> void:
 		stats["downs"] += 1
 		main._combat_sfx("guard_break", -3.0)
 		log_line = "%s 重伤倒地" % tgt["name"]
-	elif dmg >= 8.0:
-		# 打断: 命中正在出招(前摇未命中)者打断其动作; 重攻硬直更长
+	else:
+		# 受击必播hit帧(Hao 2026-12-25格挡受击反了根修): 旧dmg>=8门槛使
+		# 低体力轻命中不进hit状态, 停在guard架势读成"受击播格挡"
 		var was_windup: bool = tgt["state"] == "act" and String(tgt["act"]) in ["quick", "heavy"] \
 			and not tgt.get("struck", false)
 		if was_windup:
 			stats["interrupts"] += 1  # 当前出招被打断, 剩余槽硬直后继续不空转
 			log_line = "%s 打断 %s 的出招！" % [u["name"], tgt["name"]]
-		_interrupt(tgt, 0.65 if act == "heavy" else (0.45 if act == "counter" else 0.35),
-			String(tgt["hit_kind"]))
+		_interrupt(tgt, 0.65 if act == "heavy" else (0.45 if act == "counter"
+			else (0.35 if dmg >= 4.0 else 0.24)), String(tgt["hit_kind"]))
 
 func _clash_attacker_stop(u: Dictionary) -> void:
 	# 攻方在接触点停挥并分离收招; 其他单位不受影响继续各自行动
@@ -2036,6 +2235,11 @@ func tick(delta: float) -> void:
 			if wsum > 0.01:
 				battle_rim_light.light_color = battle_rim_light.light_color.lerp(acc / wsum, 0.08)
 	if intro_t >= 0.0 and result == "":
+		var ip0 := clampf(1.0 - intro_t / INTRO_DUR, 0.0, 1.0)
+		var cue := int(ip0 * 4.0)
+		if cue > intro_cue:
+			intro_cue = cue
+			main._combat_sfx(["servo_motion", "cloth", "metal_contact", "physical_impact"][mini(cue - 1, 3)], -8.0)
 		intro_t -= delta
 		if intro_t < 0.0:
 			_open_window()
@@ -2133,9 +2337,17 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 	if u["state"] in ["clash", "guardbreak"]:
 		u["act_t"] += dt
 		if u["act_t"] >= u["act_dur"]:
-			u["state"] = "idle"
-			u["act"] = ""
-			u["act_t"] = 0.0
+			if u["state"] == "clash" and float(u.get("pending_break_dur", 0.0)) > 0.0:
+				u["state"] = "guardbreak"
+				u["act"] = "break"
+				u["act_t"] = 0.0
+				u["act_dur"] = float(u["pending_break_dur"])
+				u["pending_break_dur"] = 0.0
+				main._combat_sfx("guard_break", -2.0)
+			else:
+				u["state"] = "idle"
+				u["act"] = ""
+				u["act_t"] = 0.0
 		return
 	if u["state"] in ["downfall", "getup"]:
 		u["act_t"] += dt
@@ -2195,11 +2407,7 @@ func _tick_unit(u: Dictionary, dt: float) -> void:
 				else:
 					if not u.get("swing_sfx_done", true):
 						u["swing_sfx_done"] = true
-						if act == "heavy":
-							main._combat_sfx("blade_heavy", -3.0)
-							main._combat_sfx("heavy_whoosh", -11.0)
-						else:
-							main._combat_sfx("blade_light", -5.0)
+						_swing_sfx(u, act)
 					var stand := 1.18 if u["side"] == 0 else 1.04  # 出招突进才贴近到刀刃及体
 					var want := clampf(tgt2["x"] - signf(tgt2["x"] - u["x"]) * stand, -3.3, 3.3)
 					var local_t := float(u["act_t"]) - float(u.get("approach_t", 0.0))
@@ -2297,14 +2505,16 @@ func frame_name(u: Dictionary) -> String:
 	if intro_t >= 0.0 and who == "boss":
 		var ip := clampf(1.0 - intro_t / INTRO_DUR, 0.0, 1.0)
 		return "btp-boss-transform-%d" % clampi(int(ip * 16.0), 0, 15)
-	if u.get("dead", false) and (who == "boss" or who.begins_with("scav")) \
+	if u.get("dead", false) and (who == "boss" or who.begins_with("scav") or who in ["contractguard", "reclaimworker"]) \
 			and String(u["state"]) in ["downfall", "down"]:
 		var dp := clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0) \
 			if String(u["state"]) == "downfall" else 1.0
 		return "btp-%s-death-%d" % [who, clampi(int(dp * 4.0), 0, 3)]
 	if u.get("entering", false):
 		var nwe: int = FRAME_N["walk"]
-		return "btp-%s-walk-%d" % [who, clampi(int(fmod(float(u["move_phase"]), 1.0) * float(nwe)), 0, nwe - 1)]
+		var wi := clampi(int(fmod(float(u["move_phase"]), 1.0) * float(nwe)), 0, nwe - 1)
+		var nf := _npc6_frame(who, "walk", wi)
+		return nf if nf != "" else "btp-%s-walk-%d" % [who, wi]
 	var act := "idle"
 	var prog := 0.0
 	match String(u["state"]):
@@ -2317,7 +2527,7 @@ func frame_name(u: Dictionary) -> String:
 			match String(u["act"]):
 				"quick": act = String(u.get("anim", "slash"))  # 变体帧: 横斩/突刺
 				"counter": act = "counter"
-				"defend": act = "parry" if prog < 0.42 else "guard"  # 提刀迎击->沉降格挡
+				"defend": act = "guard"  # 格挡只播guard序列(提刃->沉降); parry帧与guard同源且脉冲parry为瞄准姿, 混播读反(Hao 2026-12-25)
 				"dodge": act = "sidestep"
 				"heavy":
 					# 主干 0..0.62, 之后按命中/落空/被招架分三种收招
@@ -2361,12 +2571,38 @@ func frame_name(u: Dictionary) -> String:
 				match prep_act:
 					"quick": act = "slash"; prog = 0.16
 					"heavy": act = "heavy"; prog = 0.14
-					"defend": act = "parry"; prog = 0.16
+					"defend": act = "guard"; prog = 0.35
 					"dodge": act = "sidestep"; prog = 0.16
 			if act == "idle":
+				# 朝向修(Hao 2026-12-25): 勤务员/R-09 的 guard1/2 是正面朝镜头
+				# 架势, 对峙期读成没面对主角。对峙改用同组侧面帧重心交替:
+				# guard-4(key guard3 侧面站位) <-> slash-9(key slash5 侧面回位),
+				# 两帧脸/胸/脚尖/武器(义肢)全朝主角一侧; 格挡动作本身仍播
+				# guard 序列(正面架势是素材本身, 翻转改不了, 待侧面格挡帧)。
+				var nf6 := _npc6_frame(who, "stance", clampi(int(cyc * 12.0), 0, 11))
+				if nf6 != "":
+					return nf6
+				if who in ["contractguard", "reclaimworker"]:
+					# V3对峙: guard-3(回位) <-> slash-5(回位) 侧面重心交替
+					return "btp-%s-v3-%s" % [who, "guard-3" if cyc < 0.5 else "slash-5"]
 				return "btp-%s-guard-%d" % [who, gi]
 	var n: int = FRAME_N[act]
 	var idx := clampi(int(prog * float(n)), 0, n - 1)
+	var nf6b := _npc6_frame(who, act, idx)
+	if nf6b != "":
+		return nf6b
+	if who in V3_SLOTS:
+		# 六项动作走V3; heavy三种收招共用V3 heavy基础动作末段(不称专属收招),
+		# 现有命中/落空/被招架分支与判定不变
+		var v3act := act
+		if act == "sidestep":
+			v3act = "dodge"
+		elif act in ["heavyhit", "heavymiss", "heavyparried"]:
+			v3act = "heavy"
+			idx = clampi(8 + int(prog * 4.0), 8, 11)
+		if v3act in V3_SLOTS[who]:
+			var slots: Array = V3_SLOTS[who][v3act]
+			return "btp-%s-v3-%s-%d" % [who, v3act, int(slots[clampi(idx, 0, slots.size() - 1)])]
 	return "btp-%s-%s-%d" % [who, act, idx]
 
 func _rim_sample(pos: Vector3) -> Array:
@@ -2645,7 +2881,9 @@ func _sync_units(delta: float) -> void:
 		spr.position = Vector3(arena_x + u["x"] + float(u["render_dx"]),
 			arena_y + (float(u.get("ground_px", 104.0)) - float(u.get("canvas_cy", 56.0))) * 0.024, u["z"])
 		# 闪避衣摆/围巾随动: 身体顺势倾斜, 落地回正(帧内衣摆+倾斜双随动)
-		if u["state"] == "act" and u["act"] == "dodge":
+		if u["state"] == "act" and u["act"] == "dodge" \
+				and String(u.get("frame_who", "")) not in ["contractguard", "reclaimworker", "citypatrol", "ruinraider", "ruinforeman"]:
+			# V3两人禁止图片整体旋转, 闪避只播帧内动作+现有位移
 			var dp := clampf(float(u["act_t"]) / maxf(float(u["act_dur"]), 0.01), 0.0, 1.0)
 			spr.rotation.z = float(u["facing"]) * 0.075 * sin(PI * dp)
 		else:
@@ -2688,6 +2926,15 @@ func _sync_units(delta: float) -> void:
 			spr.modulate.a = float(u["corpse_a"])
 			spr.visible = float(u["corpse_a"]) > 0.01
 			(u["blob"] as MeshInstance3D).visible = spr.visible
+		var stain := u["stain"] as Sprite3D
+		var samt := float(u.get("stain_amt", 0.0))
+		stain.visible = samt > 0.03 and spr.visible
+		if stain.visible:
+			stain.position = spr.position + Vector3(float(u["facing"]) * 0.06, 0.18, 0.06)
+			stain.flip_h = spr.flip_h
+			var ss := 0.75 + samt * 0.65
+			stain.scale = Vector3(ss, ss, 1.0)
+			stain.modulate.a = clampf(samt, 0.0, 1.0) * 0.88
 		_update_trail(u, delta)
 		if fx_enabled and u["state"] == "act" and u["act"] == "dodge":
 			u["ghost_t"] = float(u["ghost_t"]) - delta
@@ -2720,10 +2967,37 @@ func _flash_light(cp: Vector3, col: Color, energy: float, rng_m: float) -> void:
 		li.position = cp + Vector3(0, 0.05, 0.45)
 		li.light_color = col
 		li.omni_range = rng_m
-		li.light_energy = energy * 0.55  # 接触光收敛, 不整屏跳亮
-		fl.set_meta("life", 0.22)
-		fl.set_meta("max", 0.22)
-		fl.set_meta("energy", energy * 0.55)
+		li.light_energy = energy * 0.95  # 接触点光照亮双人刃面/侧脸, 短命衰减不过曝
+		fl.set_meta("life", 0.26)
+		fl.set_meta("max", 0.26)
+		fl.set_meta("energy", energy * 0.95)
+		break
+	# 同步点亮接触光核(additive辉光面片)
+	for core in spark_core_pool:
+		if float(core.get_meta("life")) > 0.0:
+			continue
+		var cmi := core as MeshInstance3D
+		cmi.position = cp + Vector3(0, 0.02, 0.30)
+		var cmat: StandardMaterial3D = core.get_meta("mat")
+		cmat.albedo_color = Color(col.r, col.g, col.b, 0.85)
+		cmi.scale = Vector3(0.55, 0.55, 1.0)
+		cmi.visible = true
+		core.set_meta("life", 0.20)
+		break
+
+func _spawn_blood_pool(pos: Vector3, grow: float) -> void:
+	if not fx_enabled:
+		return
+	for pq in blood_pool_decals:
+		if float(pq.get_meta("life")) > 0.0:
+			continue
+		var mi := pq as MeshInstance3D
+		mi.position = pos
+		mi.rotation.y = rng.randf_range(-0.4, 0.4)
+		mi.scale = Vector3(0.25, 1.0, 0.25)
+		mi.visible = true
+		pq.set_meta("life", 9.0)
+		pq.set_meta("grow", grow * rng.randf_range(0.85, 1.2))
 		return
 
 func _spawn_burst_at(cp: Vector3, col: Color, n: int, speed: float, dir := Vector3.ZERO, kind := "spark") -> void:
@@ -2740,8 +3014,11 @@ func _spawn_burst_at(cp: Vector3, col: Color, n: int, speed: float, dir := Vecto
 		mi.position = cp + Vector3(rng.randf_range(-0.05, 0.05),
 			rng.randf_range(-0.08, 0.10), rng.randf_range(-0.03, 0.03))
 		var mat: StandardMaterial3D = b.get_meta("mat")
+		if kind == "blood" or kind == "bloodmist":
+			col = col.lerp(Color(0.26, 0.012, 0.025), 0.72)  # 湿血暗红, 不发亮凝块
 		mat.albedo_color = col
 		mat.emission = col
+		b.set_meta("kind", kind)
 		if kind == "wind":
 			# 刀风线: 水平拉长细线贴身掠过, 无重力极短命
 			b.set_meta("vel", dirn * speed * rng.randf_range(0.8, 1.3)
@@ -2761,21 +3038,47 @@ func _spawn_burst_at(cp: Vector3, col: Color, n: int, speed: float, dir := Vecto
 			b.set_meta("grav", rng.randf_range(2.4, 4.2))
 			b.set_meta("drag", rng.randf_range(0.7, 1.6))
 			b.set_meta("life", rng.randf_range(0.30, 0.78))
-			mat.emission_energy_multiplier = 3.6
-			var sc := rng.randf_range(1.0, 2.1)
-			mi.scale = Vector3(sc, sc, sc * rng.randf_range(2.2, 3.6))
+			# 真发光体: 白热芯色+HDR emission(>1进辉光), 细长拖尾非圆球凝块
+			mat.emission = col.lerp(Color(1.0, 0.97, 0.90), rng.randf_range(0.35, 0.75))
+			mat.emission_energy_multiplier = rng.randf_range(5.5, 9.0)
+			b.set_meta("emit0", mat.emission_energy_multiplier)
+			var sc := rng.randf_range(0.55, 1.15)
+			mi.scale = Vector3(sc, sc, sc * rng.randf_range(3.5, 6.0))
 			if vel.length() > 0.1:
 				mi.look_at(mi.position + vel, Vector3.UP)
-		else:
-			b.set_meta("vel", dir * rng.randf_range(0.8, 1.9) + Vector3(
-				rng.randf_range(-speed, speed) * 0.55,
-				rng.randf_range(0.2, 2.4), rng.randf_range(-0.6, 0.6)))
-			b.set_meta("grav", 6.5)
-			b.set_meta("drag", 0.35)
-			b.set_meta("life", rng.randf_range(0.45, 0.95))
-			mat.emission_energy_multiplier = 1.15
+		elif kind == "bloodmist":
+			# 细雾: 大而极淡的暗红雾团, 慢飘快散, 无重力感
+			b.set_meta("vel", dir * rng.randf_range(0.5, 1.2) + Vector3(
+				rng.randf_range(-0.5, 0.5), rng.randf_range(-0.1, 0.55), rng.randf_range(-0.2, 0.2)))
+			b.set_meta("grav", 0.55)
+			b.set_meta("drag", 1.7)
+			b.set_meta("life", rng.randf_range(0.30, 0.55))
+			mat.emission_energy_multiplier = 0.0
 			mi.rotation = Vector3.ZERO
-			mi.scale = Vector3.ONE * rng.randf_range(1.8, 3.6)
+			var ms := rng.randf_range(2.8, 5.2)
+			mi.scale = Vector3(ms, ms * rng.randf_range(0.55, 0.8), ms * 0.4)
+			mat.albedo_color.a = rng.randf_range(0.035, 0.075)
+		else:
+			# 血滴: 大小不一(多细小/少大滴), 沿速度拉长, 半透明暗红
+			var vel2 := dir * rng.randf_range(0.8, 1.9) + Vector3(
+				rng.randf_range(-speed, speed) * 0.55,
+				rng.randf_range(0.2, 2.4), rng.randf_range(-0.6, 0.6))
+			b.set_meta("vel", vel2)
+			b.set_meta("grav", 7.5)
+			b.set_meta("drag", 0.12)
+			b.set_meta("life", rng.randf_range(0.35, 0.85))
+			mat.emission_energy_multiplier = 0.0
+			var roll := rng.randf()
+			var ds := rng.randf_range(0.20, 0.55) if roll < 0.68 else \
+				(rng.randf_range(0.55, 1.05) if roll < 0.94 else rng.randf_range(1.05, 1.6))
+			mi.scale = Vector3(ds, ds, ds * rng.randf_range(1.5, 2.6))
+			if vel2.length() > 0.1:
+				mi.look_at(mi.position + vel2, Vector3.UP)
+			mat.albedo_color.a = rng.randf_range(0.50, 0.88)
+		if kind == "spark" or kind == "wind":
+			mat.albedo_color.a = 1.0
+		b.set_meta("maxlife", float(b.get_meta("life")))
+		b.set_meta("base_alpha", mat.albedo_color.a)
 		mi.visible = true
 		spawned += 1
 	if kind == "spark":
@@ -2816,14 +3119,63 @@ func _tick_fx(delta: float) -> void:
 			b.set_meta("vel", vel)
 			var mi := b as MeshInstance3D
 			mi.position += vel * delta
-			mi.scale = mi.scale * clampf(1.0 - delta * 2.2, 0.0, 1.0)
+			var bkind := String(b.get_meta("kind"))
+			if bkind == "blood" or bkind == "bloodmist":
+				var bmat: StandardMaterial3D = b.get_meta("mat")
+				var frac := clampf(bl / maxf(float(b.get_meta("maxlife")), 0.01), 0.0, 1.0)
+				bmat.albedo_color.a = float(b.get_meta("base_alpha")) * clampf(frac * 1.6, 0.0, 1.0)
+				if bkind == "blood" and mi.position.y <= arena_y + 0.03 and vel.y < 0.0:
+					mi.position.y = arena_y + 0.03  # 落地溅开压平, 随即淡去
+					mi.scale = Vector3(mi.scale.x * 1.7, mi.scale.y * 0.18, mi.scale.z * 0.5)
+					mi.rotation = Vector3.ZERO
+					b.set_meta("vel", Vector3.ZERO)
+					b.set_meta("grav", 0.0)
+					b.set_meta("life", minf(bl, 0.16))
+				mi.scale = mi.scale * clampf(1.0 - delta * 0.55, 0.0, 1.0)
+			elif bkind == "spark":
+				# 拖尾: 沿速度朝向, 长度随速度; emission与alpha随寿命衰减(白热->橙->熄)
+				var smat: StandardMaterial3D = b.get_meta("mat")
+				var sfrac := clampf(bl / maxf(float(b.get_meta("maxlife")), 0.01), 0.0, 1.0)
+				smat.emission_energy_multiplier = float(b.get_meta("emit0", 6.0)) * sfrac * sfrac
+				smat.albedo_color.a = clampf(sfrac * 1.8, 0.0, 1.0)
+				if vel.length() > 0.25:
+					mi.look_at(mi.position + vel, Vector3.UP)
+					var base_sc := mi.scale.x
+					mi.scale = Vector3(base_sc, base_sc, base_sc * clampf(vel.length() * 1.5, 2.0, 6.0))
+			else:
+				mi.scale = mi.scale * clampf(1.0 - delta * 2.2, 0.0, 1.0)
 			mi.visible = bl > 0.0
+	for pq in blood_pool_decals:
+		var pl: float = pq.get_meta("life")
+		if pl > 0.0:
+			pl -= delta
+			pq.set_meta("life", pl)
+			var pmi := pq as MeshInstance3D
+			var grow := float(pq.get_meta("grow"))
+			var cur := pmi.scale.x
+			var nxt := lerpf(cur, grow, clampf(delta * 0.85, 0.0, 1.0))  # 血泊渐扩
+			pmi.scale = Vector3(nxt, 1.0, nxt)
+			var pmat2: StandardMaterial3D = pq.get_meta("mat")
+			pmat2.albedo_color.a = 0.66 * clampf(pl / 2.2, 0.0, 1.0) * clampf((9.0 - pl) * 3.0, 0.0, 1.0)
+			pmi.visible = pl > 0.0 and fx_enabled
 	for fl in fx_light_pool:
 		var fll: float = fl.get_meta("life")
 		if fll > 0.0:
 			fll -= delta
 			fl.set_meta("life", fll)
 			(fl as OmniLight3D).light_energy = float(fl.get_meta("energy")) * clampf(fll / float(fl.get_meta("max")), 0.0, 1.0) if fx_enabled else 0.0
+	for core in spark_core_pool:
+		var cl: float = core.get_meta("life")
+		if cl > 0.0:
+			cl -= delta
+			core.set_meta("life", cl)
+			var cmi := core as MeshInstance3D
+			var cmat: StandardMaterial3D = core.get_meta("mat")
+			var cfrac := clampf(cl / 0.20, 0.0, 1.0)
+			cmat.albedo_color.a = 0.85 * cfrac * cfrac if fx_enabled else 0.0
+			var cs := lerpf(1.7, 0.55, cfrac)  # 光核先胀后缩, 不常驻盖人
+			cmi.scale = Vector3(cs, cs, 1.0)
+			cmi.visible = cl > 0.0
 	if swing_light:
 		swing_light_t -= delta
 		if swing_light_t <= 0.0 or not fx_enabled:
@@ -2921,6 +3273,9 @@ func _build_ui() -> void:
 	timeline_ui = _mk_poster("timeline", Vector2(404, 246), Vector2(238, 72), menu_root)
 	timeline_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 攻击倍率小标记(左上血条下; 敌人意图不显示/无距离档)
+	env_ui = _mk_poster("envhint", Vector2(44, 88), Vector2(248, 34), ui)
+	env_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	env_ui.visible = false
 	info_ui = _mk_poster("info", Vector2(44, 58), Vector2(104, 26), ui)
 	info_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 战斗日志小框(Hao 2026-12-24): ui层常驻, 决策/交锋都可见不随菜单退场;
@@ -3010,9 +3365,7 @@ func _refresh_battle_log() -> void:
 		var end := battle_log.size() - log_scroll
 		var begin := maxi(0, end - 8)
 		var rows: Array = []
-		if log_scroll == 0:  # 说明收进感叹号: 环境卡/牌型/预估只在展开里
-			if not situation.is_empty():
-				rows.append("环境卡【%s】%s" % [situation["name"], situation["desc"]])
+		if log_scroll == 0:  # 牌型说明在展开里; 环境卡常驻顶部不藏感叹号
 			var ht := hand_type(selected_cards())
 			rows.append("牌型【%s】%s" % [ht["name"], ht["desc"]])
 		rows.append_array(battle_log.slice(begin, end))
@@ -3090,7 +3443,13 @@ func _refresh_ui() -> void:
 	if info_ui:
 		var pp := player()
 		info_ui.title = "x%.2f" % (atk_mult(pp) if not pp.is_empty() else 0.0)
-		info_ui.sub = ""  # 环境卡说明收进感叹号
+		info_ui.sub = ""
+	if env_ui:
+		env_ui.visible = not situation.is_empty()
+		if env_ui.visible:
+			env_ui.title = "环境卡【%s】" % situation["name"]
+			env_ui.sub = String(situation["desc"])
+			env_ui.queue_redraw()
 		info_ui.visible = true
 		info_ui.queue_redraw()
 	if timeline_ui:

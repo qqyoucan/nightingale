@@ -1,0 +1,139 @@
+{
+  "description": "Optional mapping for legacy frame-number lookups; repeats are hold slots, not new poses. No global FRAME_N edit. Actual gameplay frame markers remain unchanged.",
+  "actors": {
+    "contractguard": {
+      "slash": [
+        "btp-contractguard-v3-slash-0.png",
+        "btp-contractguard-v3-slash-0.png",
+        "btp-contractguard-v3-slash-1.png",
+        "btp-contractguard-v3-slash-1.png",
+        "btp-contractguard-v3-slash-2.png",
+        "btp-contractguard-v3-slash-2.png",
+        "btp-contractguard-v3-slash-3.png",
+        "btp-contractguard-v3-slash-3.png",
+        "btp-contractguard-v3-slash-4.png",
+        "btp-contractguard-v3-slash-4.png",
+        "btp-contractguard-v3-slash-5.png",
+        "btp-contractguard-v3-slash-5.png"
+      ],
+      "heavy": [
+        "btp-contractguard-v3-heavy-0.png",
+        "btp-contractguard-v3-heavy-0.png",
+        "btp-contractguard-v3-heavy-1.png",
+        "btp-contractguard-v3-heavy-1.png",
+        "btp-contractguard-v3-heavy-2.png",
+        "btp-contractguard-v3-heavy-2.png",
+        "btp-contractguard-v3-heavy-3.png",
+        "btp-contractguard-v3-heavy-3.png",
+        "btp-contractguard-v3-heavy-4.png",
+        "btp-contractguard-v3-heavy-4.png",
+        "btp-contractguard-v3-heavy-5.png",
+        "btp-contractguard-v3-heavy-5.png"
+      ],
+      "guard": [
+        "btp-contractguard-v3-guard-0.png",
+        "btp-contractguard-v3-guard-1.png",
+        "btp-contractguard-v3-guard-2.png",
+        "btp-contractguard-v3-guard-2.png",
+        "btp-contractguard-v3-guard-3.png"
+      ],
+      "hit": [
+        "btp-contractguard-v3-hit-0.png",
+        "btp-contractguard-v3-hit-1.png",
+        "btp-contractguard-v3-hit-1.png",
+        "btp-contractguard-v3-hit-2.png"
+      ],
+      "break": [
+        "btp-contractguard-v3-break-0.png",
+        "btp-contractguard-v3-break-0.png",
+        "btp-contractguard-v3-break-1.png",
+        "btp-contractguard-v3-break-1.png",
+        "btp-contractguard-v3-break-2.png",
+        "btp-contractguard-v3-break-2.png",
+        "btp-contractguard-v3-break-3.png",
+        "btp-contractguard-v3-break-3.png"
+      ],
+      "sidestep": [
+        "btp-contractguard-v3-dodge-0.png",
+        "btp-contractguard-v3-dodge-0.png",
+        "btp-contractguard-v3-dodge-1.png",
+        "btp-contractguard-v3-dodge-1.png",
+        "btp-contractguard-v3-dodge-1.png",
+        "btp-contractguard-v3-dodge-1.png",
+        "btp-contractguard-v3-dodge-2.png",
+        "btp-contractguard-v3-dodge-2.png",
+        "btp-contractguard-v3-dodge-2.png",
+        "btp-contractguard-v3-dodge-2.png",
+        "btp-contractguard-v3-dodge-3.png",
+        "btp-contractguard-v3-dodge-3.png"
+      ]
+    },
+    "reclaimworker": {
+      "slash": [
+        "btp-reclaimworker-v3-slash-0.png",
+        "btp-reclaimworker-v3-slash-0.png",
+        "btp-reclaimworker-v3-slash-1.png",
+        "btp-reclaimworker-v3-slash-1.png",
+        "btp-reclaimworker-v3-slash-2.png",
+        "btp-reclaimworker-v3-slash-2.png",
+        "btp-reclaimworker-v3-slash-3.png",
+        "btp-reclaimworker-v3-slash-3.png",
+        "btp-reclaimworker-v3-slash-4.png",
+        "btp-reclaimworker-v3-slash-4.png",
+        "btp-reclaimworker-v3-slash-5.png",
+        "btp-reclaimworker-v3-slash-5.png"
+      ],
+      "heavy": [
+        "btp-reclaimworker-v3-heavy-0.png",
+        "btp-reclaimworker-v3-heavy-0.png",
+        "btp-reclaimworker-v3-heavy-1.png",
+        "btp-reclaimworker-v3-heavy-1.png",
+        "btp-reclaimworker-v3-heavy-1.png",
+        "btp-reclaimworker-v3-heavy-2.png",
+        "btp-reclaimworker-v3-heavy-2.png",
+        "btp-reclaimworker-v3-heavy-3.png",
+        "btp-reclaimworker-v3-heavy-3.png",
+        "btp-reclaimworker-v3-heavy-3.png",
+        "btp-reclaimworker-v3-heavy-4.png",
+        "btp-reclaimworker-v3-heavy-4.png"
+      ],
+      "guard": [
+        "btp-reclaimworker-v3-guard-0.png",
+        "btp-reclaimworker-v3-guard-1.png",
+        "btp-reclaimworker-v3-guard-2.png",
+        "btp-reclaimworker-v3-guard-2.png",
+        "btp-reclaimworker-v3-guard-3.png"
+      ],
+      "hit": [
+        "btp-reclaimworker-v3-hit-0.png",
+        "btp-reclaimworker-v3-hit-1.png",
+        "btp-reclaimworker-v3-hit-1.png",
+        "btp-reclaimworker-v3-hit-2.png"
+      ],
+      "break": [
+        "btp-reclaimworker-v3-break-0.png",
+        "btp-reclaimworker-v3-break-0.png",
+        "btp-reclaimworker-v3-break-1.png",
+        "btp-reclaimworker-v3-break-1.png",
+        "btp-reclaimworker-v3-break-2.png",
+        "btp-reclaimworker-v3-break-2.png",
+        "btp-reclaimworker-v3-break-3.png",
+        "btp-reclaimworker-v3-break-3.png"
+      ],
+      "sidestep": [
+        "btp-reclaimworker-v3-dodge-0.png",
+        "btp-reclaimworker-v3-dodge-0.png",
+        "btp-reclaimworker-v3-dodge-1.png",
+        "btp-reclaimworker-v3-dodge-1.png",
+        "btp-reclaimworker-v3-dodge-1.png",
+        "btp-reclaimworker-v3-dodge-1.png",
+        "btp-reclaimworker-v3-dodge-2.png",
+        "btp-reclaimworker-v3-dodge-2.png",
+        "btp-reclaimworker-v3-dodge-2.png",
+        "btp-reclaimworker-v3-dodge-2.png",
+        "btp-reclaimworker-v3-dodge-3.png",
+        "btp-reclaimworker-v3-dodge-3.png"
+      ]
+    }
+  }
+}
