@@ -149,6 +149,9 @@ var dlg_bubble_dots: Array = []
 var dlg_bubble_pos := Vector2(-999, -999)
 var dlg_bubble_alpha := 0.0
 var dlg_bubble_prev_t := -1.0
+var dlg_npc_level := -1
+var dlg_npc_kind := ""
+var bubble_head_cache := {}  # texture resource id -> normalized top-of-head
 var user_btn: Button  # 左上实心用户图标小按钮: 打开角色卡片
 var char_panel: PanelContainer
 var char_box: VBoxContainer
@@ -170,6 +173,8 @@ var chartest := false
 var skip_btn: Button  # v17 开发阶段跳过剧情到下个动作点
 var last_click_msec := -10000  # v17 点击防抖：一次点击只推进一句
 var last_click_pos := Vector2(-999, -999)
+var last_ground_click_msec := -10000
+var last_ground_click_pos := Vector2(-999, -999)
 var hero_running := false  # 双击地面跑动(单击走), 到达/改点/键盘取消
 var run_dist := 0.0  # 跑动累计距离驱动步频防滑步
 var open_lines: Array = []  # 开场当前对话段 [[说话人, 台词], ...]
@@ -686,6 +691,8 @@ var light_registry: Array = []  # 真实光源注册表：全角色轮廓光按�
 # 单边环境轮廓光掩模 + 环境明暗/色温调制 + 接触阴影，见 _apply_char_lighting。
 var char_light_entries: Array = []
 var _char_light_last_t := -1.0
+const RimSync = preload("res://scripts/rim_sync.gd")
+var _rim_texture_cache: Dictionary = {}
 var tunnel_root: Node3D
 var street_nodes: Array = []
 var zone_label: Label
@@ -924,6 +931,7 @@ func _ped_tex(n: String) -> Texture2D:
 			img.set_pixel(x, y, Color(lerpf(c.r, lum, PED_DESAT),
 				lerpf(c.g, lum, PED_DESAT), lerpf(c.b, lum, PED_DESAT), c.a))
 	var t := ImageTexture.create_from_image(img)
+	t.set_meta("rim_source_frame", n)  # 运行时去饱和纹理无resource_path，来源绑纹理本身
 	ped_tex[n] = t
 	return t
 
@@ -2924,7 +2932,7 @@ func _register_char_lighting(spr: Sprite3D, base: Color, strength := 1.0,
 		var rs := Sprite3D.new()
 		rs.pixel_size = spr.pixel_size
 		rs.offset = spr.offset
-		rs.position = spr.position + Vector3(0, 0, 0.02)
+		RimSync.copy_geometry(spr, rs)
 		rs.shaded = true  # 轮廓层同经场景光照
 		rs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		rs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -3041,10 +3049,16 @@ func _sample_char_light(pos: Vector3) -> Array:
 	return [col, tl, tr, clampf(w_sum * 0.30, 0.0, 1.0), env_col]
 
 func _apply_char_lighting(entry: Dictionary, k: float) -> void:
-	var spr := entry["spr"] as Sprite3D
+	if not is_instance_valid(entry.get("rim_l")) or not is_instance_valid(entry.get("rim_r")):
+		return
 	var rim_l := entry["rim_l"] as Sprite3D
 	var rim_r := entry["rim_r"] as Sprite3D
-	if not spr or not spr.visible or not spr.texture:
+	if not is_instance_valid(entry.get("spr")):
+		rim_l.visible = false
+		rim_r.visible = false
+		return
+	var spr := entry["spr"] as Sprite3D
+	if not spr.is_visible_in_tree() or not spr.texture:
 		rim_l.visible = false
 		rim_r.visible = false
 		return
@@ -3072,25 +3086,22 @@ func _apply_char_lighting(entry: Dictionary, k: float) -> void:
 	var bright := 2.60 + 0.55 * env_w  # shaded后ambient约减半, 调制补偿; 仍整体偏暗融入环境, 近光抬远光沉
 	spr.modulate = Color(base.r * tint.r * bright, base.g * tint.g * bright,
 		base.b * tint.b * bright, base.a)
-	# 单边轮廓光掩模: 跟随当前帧/位置/翻转, flip 时左右互换
-	var frame := String(spr.get_meta("frame_name")) if spr.has_meta("frame_name") \
-		else spr.texture.resource_path.get_file().trim_suffix(".png")
-	if frame != String(entry["frame"]):
-		entry["frame"] = frame
-		for pair in [[rim_l, "l"], [rim_r, "r"]]:
-			var rn := frame + "-rim" + String(pair[1])
-			(pair[0] as Sprite3D).texture = \
-				load_tex(rn) if ResourceLoader.exists("res://assets/" + rn + ".png") else null
+	# _anim_smooth 会先写 hero2 步态元数据，随后主角才切换跑/待机/生活/义肢帧。
+	# 因此必须以当前实际显示的纹理为准，不能用前一套动作的frame_name。
+	var body_id := spr.texture.get_instance_id()
+	if body_id != int(entry.get("rim_body_id", 0)):
+		entry["rim_body_id"] = body_id
+		entry["frame"] = RimSync.frame_name(spr.texture)
+		var masks := RimSync.mask_pair(spr.texture, _rim_texture_cache)
+		rim_l.texture = masks[0]
+		rim_r.texture = masks[1]
 	var wl := float(entry["wr"]) if spr.flip_h else float(entry["wl"])
 	var wr := float(entry["wl"]) if spr.flip_h else float(entry["wr"])
 	for pair in [[rim_l, wl], [rim_r, wr]]:
 		var rs := pair[0] as Sprite3D
 		rs.visible = rs.texture != null and float(pair[1]) * strength > 0.01
-		rs.pixel_size = spr.pixel_size
-		rs.offset = spr.offset
-		rs.position = spr.position + Vector3(0, 0, 0.02)
-		rs.flip_h = spr.flip_h
-		rs.modulate = Color(col.r, col.g, col.b, 1.0) * float(pair[1]) * strength
+		RimSync.copy_geometry(spr, rs)
+		rs.modulate = Color(col.r, col.g, col.b, base.a) * float(pair[1]) * strength
 	# 接触阴影: 光越强影越实, 无光处淡; 只调透明度不抢可见性管理
 	var blob_mi := entry["blob"] as MeshInstance3D
 	if blob_mi and blob_mi.visible:
@@ -3303,6 +3314,7 @@ func _apt_dot_done(i: int) -> bool:
 
 func _set_state(t: float) -> void:
 	var dt_state := 0.016
+	_update_dine_props()
 	if _prev_set_t >= 0.0:
 		dt_state = clampf(absf(t - _prev_set_t), 0.001, 0.10)
 	_prev_set_t = t
@@ -3696,8 +3708,7 @@ func _set_state(t: float) -> void:
 		var keep_a := not done_a and (armed_apt == di or pending_apt == di)
 		var fade_a := _dot_fade(absf(hero_x - float(dd["stand"])), keep_a)
 		# v25 白色涟漪点慢闪（周期约2.9秒）；同物件黄感叹号在场时白涟漪点让位
-		var orange_on := story_dead and String(dd.get("orange_id", "")) != "" \
-			and not _p13_dot_done(String(dd["orange_id"]))
+		var orange_on := _apt_orange_active(dd)
 		var a_arm := armed_apt == di
 		var pulse := ((0.82 + 0.18 * sin(t * 9.0)) if a_arm else \
 			0.72 + 0.26 * sin(t * 2.2 + float(di) * 0.7)) * fade_a
@@ -3706,7 +3717,7 @@ func _set_state(t: float) -> void:
 		# 安全屋设施小圆点慢扩散提示(Hao 2026-12-25恢复): 普通靠近2m内显,
 		# 任务黄点在场时让位(重合只启用任务点), 处理完撤点
 		_outline_visible(dd, hero_level == 3 and not done_a and not orange_on \
-			and fade_a > 0.02 and not battle_active and not opening and act_kind == "")
+			and fade_a > 0.02 and not battle_active and not opening and not exam_active and act_kind == "" and not menu_active)
 	for di in click_dots.size():
 		var cd: Dictionary = click_dots[di]
 		var armed := armed_dot == String(cd["id"])
@@ -3741,26 +3752,8 @@ func _set_state(t: float) -> void:
 				sin(t * 2.2 + float(di) * 0.7) * 0.035),
 			(cd["pos"] as Vector3).z + 1.6)  # 室内浮动/户外涟漪扩散; 前移免被招牌吃掉
 		cnode.scale = Vector3.ONE * (1.75 if armed else 1.0)
-		var dot_ok := not battle_active  # 战斗中街道/场景白点全藏(原仅battle/office_in判了)
-		if String(cd["id"]) == "battle":
-			dot_ok = story_dead and p14_stage >= 5 and not battle_done \
-				and not battle_active
-		if String(cd["id"]) == "office_in":
-			dot_ok = story_dead and p14_stage >= 5 and battle_done and not battle_active
-		if not _dot_floor_ok(cd):
-			dot_ok = false
-		if String(cd["action"]) == "ext_ruin_loot" and _ext()["ruin_looted"].has(
-				"%d_%d" % [_ext_day(), int(cd["arg"])]):
-			dot_ok = false  # 搜刮完撤点
-		if String(cd["id"]).begins_with("ext_ruin_en_") and \
-				_ext()["ruin_cleared"].has(String(cd["id"]).trim_prefix("ext_ruin_en_")):
-			dot_ok = false
-		if String(cd["action"]) == "office_loot" and office_loot.has(String(cd["id"])):
-			dot_ok = false  # 搜刮完撤点(v24规则)
-		if String(cd["id"]) == "office_shortcut_unlock" and office_shortcut:
-			dot_ok = false
-		(cd["node"] as MeshInstance3D).visible = not pano and dot_ok \
-			and int(cd["level"]) == hero_level and fade_c > 0.02 \
+		var dot_ok := _dot_available(cd) and not opening and not exam_active and act_kind == "" and not menu_active
+		cnode.visible = not pano and dot_ok and fade_c > 0.02 \
 			and (quest_c or _dot_is_key(String(cd["id"])) or armed)
 	_stick_highlight()
 	_update_npc_dots(t)
@@ -3785,7 +3778,7 @@ func _set_state(t: float) -> void:
 		for onode in pd.get("outlines", []):
 			(onode as Node3D).scale = Vector3.ONE * (1.45 if parmed else 1.0)
 		_outline_visible(pd, story_dead and hero_level == 3 and not done \
-			and act_kind == "" and not battle_active and fade_p > 0.02)
+			and act_kind == "" and not battle_active and not opening and not exam_active and not menu_active and fade_p > 0.02)
 		if story_dead and not done and cdist < nearest_clue:
 			nearest_clue = cdist
 			nearest_dir = 1 if float(pd["stand"]) > hero_x else -1
@@ -3838,7 +3831,11 @@ func _set_state(t: float) -> void:
 	_apply_indoor_transition()
 	_update_audio_mix(0.016)
 	_apply_all_char_lighting(t)  # 全角色统一光影(位置/帧已更新后)
-	_update_dlg_bubble(t)  # 对话气泡跟随发言人(相机已定位)
+	_chatter_layout_bubbles()
+	for guests_node in [bar_guests, clinic_guests, ali_guests, rep_guests]:
+		if guests_node: guests_node.layout_bubbles()
+	if dyn_node: dyn_node.layout_bubble()
+	_update_dlg_bubble(t)  # current camera and sprite transforms
 
 func _process(delta: float) -> void:
 	if menu_active:
@@ -6553,6 +6550,10 @@ var furn_top_view := false
 var furn_anchor_delta := {}  # 兼容旧引用; 真绑定走 furn_defaults 绝对重算
 var furn_defaults := {}  # id->{pos,rot,scale} 启动捕获的默认变换(应用布局前)
 var apt_prop_refs := {}  # 功能家具附属道具: furn_id->[Node3D] 随变换同步
+var apt_dine_w: Node3D
+var apt_dine_e: Node3D
+var apt_dine_meal: Node3D
+var apt_dine_snack: Node3D
 var bar_fp_dyn: Array = []  # 酒吧碰撞footprint动态版(编辑同步)
 var furntest := false
 var sched_node: Node3D  # P4-A 作息(schedule.gd)
@@ -6822,14 +6823,57 @@ func _sprite_outline_sync(copies: Array, alpha: float, vis: bool,
 			s3.visible = vis and woman.visible
 
 func _screen_rect(rect: Vector4, z: float) -> Rect2:
-	# 物件世界矩形 -> 屏幕矩形（手指余量 20px，方便点物件本身）
-	var a := cam.unproject_position(Vector3(APT_X + rect.x - rect.z / 2.0,
-		rect.y - rect.w / 2.0, z))
-	var b := cam.unproject_position(Vector3(APT_X + rect.x + rect.z / 2.0,
-		rect.y + rect.w / 2.0, z))
-	var r := Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)),
-		Vector2(absf(b.x - a.x), absf(b.y - a.y)))
-	return r.grow(20.0)
+	# 房间模型整体Y缩放；命中区使用与实际绘制一致的世界坐标。
+	var y_scale := apt_root.scale.y if is_instance_valid(apt_root) else 1.18
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for dx in [-0.5, 0.5]:
+		for dy in [-0.5, 0.5]:
+			var q := cam.unproject_position(Vector3(APT_X + rect.x + rect.z * dx,
+				(rect.y + rect.w * dy) * y_scale, z))
+			lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
+			hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+	return Rect2(lo, hi-lo).grow(12.0)
+
+func _apt_orange_active(d: Dictionary) -> bool:
+	var id := String(d.get("orange_id", ""))
+	return story_dead and id != "" and not _p13_dot_done(id)
+
+func _ripple_hit_distance(d: Dictionary, point: Vector2) -> float:
+	var best := INF
+	for n in d.get("outlines", []):
+		if is_instance_valid(n) and n is Node3D and n.is_visible_in_tree() and not cam.is_position_behind(n.global_position):
+			best = minf(best, cam.unproject_position(n.global_position).distance_to(point))
+	return best
+
+func _pick_apt_interaction(point: Vector2) -> Dictionary:
+	# 第一层：可见圆点的真实绘制中心，优先精确命中；第二层：物件矩形。
+	# 不再用小面积黄点矩形抢走接近的另一白点。同一个物件的黄/白互斥。
+	var mark: Dictionary = {}
+	var marker_d := 26.0
+	var obj: Dictionary = {}
+	var obj_d := INF
+	for i in range(-p13_dots.size(), apt_dots.size()):
+		var clue := i < 0
+		if clue and not story_dead: continue
+		var d: Dictionary = p13_dots[-i-1] if clue else apt_dots[i]
+		if clue:
+			if _p13_dot_done(String(d["id"])): continue
+		else:
+			if _apt_dot_done(i) or _apt_orange_active(d): continue
+			if _dot_fade(absf(hero_x-float(d["stand"])), armed_apt == i or pending_apt == i) <= 0.02: continue
+		var entry := {"kind": "p13" if clue else "apt", "id": String(d.get("id", "")), "i": i}
+		var dis := _ripple_hit_distance(d, point)
+		if dis < marker_d:
+			mark = entry; marker_d = dis
+		var r := _screen_rect(d["rect"], float(d["z"]))
+		if r.has_point(point):
+			var obj_dis := r.get_center().distance_to(point)
+			# 极接近时优先主线黄标，不能在远处盖过精确白点。
+			if clue: obj_dis -= 1.0
+			if obj_dis < obj_d:
+				obj = entry; obj_d = obj_dis
+	return mark if not mark.is_empty() else obj
 
 func _apt_dot(stand: float, face: int, rect: Vector4, z: float,
 		refs: Array = [], frames: Array = [], orange_id := "",
@@ -6841,6 +6885,38 @@ func _apt_dot(stand: float, face: int, rect: Vector4, z: float,
 		"outlines": made["nodes"], "omats": made["mats"],
 		"ocol": Color(1, 1, 1), "orange_id": orange_id, "refs": refs,
 		"sprite_outlines": []})
+
+func _make_dine_setting(table: Node3D, x: float) -> Dictionary:
+	# Table GLB top=0.326734, positions in table-local mesh units; attached to table so no drifting.
+	var setting := Node3D.new()
+	setting.position = Vector3(x, 0.326734, -0.21)
+	table.add_child(setting)
+	var ceramic := mat_color(Color(0.65, 0.62, 0.54), 0.68)
+	var pasta := mat_color(Color(0.83, 0.58, 0.31), 0.87)
+	var sauce := mat_color(Color(0.46, 0.16, 0.10), 0.88)
+	var dark_food := mat_color(Color(0.49, 0.37, 0.28), 0.91)
+	cyl(setting, Vector3(0,0.008,0), 0.052, 0.016,ceramic,L_WORLD,Vector3.ZERO,0.069)
+	var meal := Node3D.new(); setting.add_child(meal)
+	for k in range(12):
+		var a := float(k) * 2.39996323
+		var radius := 0.013 + 0.021 * float(k % 4) / 3.0
+		box(meal, Vector3(cos(a)*radius, 0.021+(k%2)*0.004, sin(a)*radius),
+			Vector3(0.026,0.006,0.009),pasta,L_WORLD,Vector3(0,a,0))
+	for k in range(4):
+		cyl(meal, Vector3((k%2-0.5)*0.025,0.029,(k/2.0-0.75)*0.018),0.008,0.008,sauce)
+	var snack := Node3D.new(); setting.add_child(snack)
+	box(snack, Vector3(0,0.025,0), Vector3(0.076,0.021,0.047), dark_food, L_WORLD,Vector3(0,0.2,0))
+	setting.visible = false
+	return {"setting":setting,"meal":meal,"snack":snack}
+
+func _update_dine_props() -> void:
+	if not is_instance_valid(apt_dine_w) or not is_instance_valid(apt_dine_e): return
+	var intro_dinner := not story_dead and hero_level == 3 and (opening or hero_custom.begins_with("hero-eat2"))
+	var daily_dinner := story_dead and hero_level == 3 and (int(p14_inv.get("meal",0)) > 0 or int(p14_inv.get("snack",0)) > 0)
+	apt_dine_e.visible = intro_dinner
+	apt_dine_w.visible = intro_dinner or daily_dinner
+	apt_dine_meal.visible = intro_dinner or int(p14_inv.get("meal",0)) > 0
+	apt_dine_snack.visible = not intro_dinner and int(p14_inv.get("meal",0)) <= 0 and int(p14_inv.get("snack",0)) > 0
 
 func _build_apartment() -> void:
 	apt_root = Node3D.new()
@@ -6992,6 +7068,10 @@ func _build_apartment() -> void:
 	# 桌footprint x[4.55,6.32]z[-0.59,0.35]; 西椅x[4.02,4.42]东椅x[6.42,6.82]间隙0.13膝入桌下
 	# 两椅z[-0.32,0.08]中心-0.12对齐桌心; 桌前沿z0.35通行带z0.9净空0.55; 东椅不撞沙发x6.85
 	apt_furn_refs["table_dine"] = _furn(apt_root, "table", 4.55, 0.35, 1.78, 0.0)
+	var west_setting := _make_dine_setting(apt_furn_refs["table_dine"], 0.22)
+	apt_dine_w = west_setting["setting"]; apt_dine_meal = west_setting["meal"]; apt_dine_snack = west_setting["snack"]
+	var east_setting := _make_dine_setting(apt_furn_refs["table_dine"], 0.64)
+	apt_dine_e = east_setting["setting"]; (east_setting["snack"] as Node3D).visible = false
 	# 椅GLB局部x[0,0.2]z[-0.2,0]缩放1.98: 西椅rot+90 footprint x[origin-0.40,origin]z[origin-0.40,origin]
 	# 东椅rot-90 footprint x[origin,origin+0.40]z[origin,origin+0.40]
 	apt_chair_w = _furn(apt_root, "chair", 4.42, 0.08, 1.68, PI / 2.0)  # 西端椅朝东(HAO)
@@ -7806,10 +7886,81 @@ func _dot_floor_ok(cd: Dictionary) -> bool:
 		return fl == office_floor
 	return true
 
+func _news_contact_ready(nid: String) -> bool:
+	var e := _ext()
+	for q in NEWS24:
+		if String(q[3]) != nid: continue
+		var qid := String(q[0])
+		var st: Dictionary = e["news_state"].get(qid, {})
+		if (st.is_empty() and e["news_seen"].has(qid)) or (int(st.get("stage", 0)) == 2 and not bool(st.get("done", false))):
+			return true
+	return false
+
+func _dot_available(cd: Dictionary) -> bool:
+	# 可见性、鼠标、触摸、摇杆及直接ID交互共用一套阶段/楼层/完成状态。
+	if cd.is_empty() or int(cd["level"]) != hero_level or not _dot_floor_ok(cd) or battle_active:
+		return false
+	var id := String(cd["id"])
+	var action := String(cd["action"])
+	if id == "battle": return story_dead and p14_stage >= 5 and not battle_done
+	if id == "office_in": return story_dead and p14_stage >= 5 and battle_done
+	if id == "dyn_event": return dyn_node != null and dyn_node.is_active()
+	if id.begins_with("ext_q_"): return _dot_is_quest(id)
+	if id in ["ext_npc_may", "ext_npc_shen", "ext_npc_lin", "ext_npc_zhou"]:
+		# 店员已有常规交互，只有确实可接/可交电视任务才额外显示黄点；首见阿May优先。
+		if id == "ext_npc_may" and p14_called and not p14_met_may: return false
+		return _news_contact_ready(id.trim_prefix("ext_npc_"))
+	if action == "office_loot" and office_loot.has(id): return false
+	if id == "office_shortcut_unlock" and office_shortcut: return false
+	if action == "ext_ruin_loot" and _ext()["ruin_looted"].has("%d_%d" % [_ext_day(), int(cd["arg"])]): return false
+	if id.begins_with("ext_ruin_en_") and _ext()["ruin_cleared"].has(id.trim_prefix("ext_ruin_en_")): return false
+	return true
+
+func _dot_hero_distance(cd: Dictionary) -> float:
+	var hx := absf(hero_x-float(cd["stand"]))
+	if hero_level in [5, 6, 7, 8, 9, 10, 11]:
+		var z := hero_bar_z if hero_level == 5 else (hero_clinic_z if hero_level in [6, 7] else (hero_ali_z if hero_level in [8, 10] else hero_rep_z))
+		var target_z := float(cd.get("stand_z", z))
+		return Vector2(hero_x,z).distance_to(Vector2(float(cd["stand"]),target_z if target_z > 0 else z))
+	return hx
+
+func _pick_world_interaction(point: Vector2) -> Dictionary:
+	var found: Dictionary = {}
+	var shown_d := 28.0
+	var object_found: Dictionary = {}
+	var object_d := 34.0
+	for cd in click_dots:
+		if not _dot_available(cd): continue
+		var id := String(cd["id"])
+		if _dot_fade(_dot_hero_distance(cd), _dot_is_quest(id) or armed_dot == id or pending_dot == id) <= 0.02: continue
+		var node: MeshInstance3D = cd["node"]
+		if node.is_visible_in_tree() and not cam.is_position_behind(node.global_position):
+			var dist := cam.unproject_position(node.global_position).distance_to(point)
+			if dist < shown_d:
+				shown_d = dist; found = {"kind":"dot", "id":id}
+		var base: Vector3 = cd["pos"]
+		if not cam.is_position_behind(base):
+			var od := cam.unproject_position(base).distance_to(point)
+			if od < object_d:
+				object_d = od; object_found = {"kind":"dot", "id":id}
+	for slot in npc_dot_nodes:
+		var node: MeshInstance3D = slot["node"]
+		if not node.is_visible_in_tree() or (slot["info"] as Dictionary).is_empty() or cam.is_position_behind(node.global_position): continue
+		var dist := cam.unproject_position(node.global_position).distance_to(point)
+		if dist < shown_d:
+			shown_d = dist; found = {"kind":"npc", "info":slot["info"]}
+	return found if not found.is_empty() else object_found
+
 func _dot_is_quest(id: String) -> bool:
 	# 任务/事件类黄感叹号无距离限制; 其余普通互动白标2米内
 	if id in ["battle", "office_in"]:
 		return true
+	if id == "shop_-13.6" and story_dead and p14_stage == 2 and not p14_met_may:
+		return true  # 主线联系后BAR入口显黄，玩家不用摸门位置
+	if id in ["shop_1.9", "shop_-23.8"] and story_dead and p14_stage == 3:
+		return true
+	if id.begins_with("ext_npc_"):
+		return _news_contact_ready(id.trim_prefix("ext_npc_"))
 	if id.begins_with("ext_q_"):
 		var st: Dictionary = _ext()["news_state"].get(id.trim_prefix("ext_q_"), {})
 		return int(st.get("stage", 0)) == 1
@@ -7837,7 +7988,7 @@ func _dot_is_key(id: String) -> bool:
 	# 摊位/家具不显点, 但点物件本身仍可交互(点击判定不依赖显隐)
 	if id == "dyn_event":
 		return dyn_node != null and dyn_node.is_active()  # P4-B事件进行中才显点
-	return id in ["bar_b01", "bar_b04", "clinic_c01", "ali_g01", "rep_r06"] or id.begins_with("ext_npc_") or id == "ext_ruin_in"
+	return id.begins_with("ext_npc_") or id in ["ext_ruin_in", "apt_door", "bar_exit", "clinic_exit", "ali_exit", "rep_exit", "clinic_b_exit", "ali_s_exit", "rep_w_exit", "ext_ruin_exit"]
 
 func _build_click_dots() -> void:
 	# 店门（公寓门单列）/ 摊位 / 后巷 / 阴井盖 / 楼梯 / 鐵門：统一白点无文字
@@ -7999,6 +8150,8 @@ func _cancel_nav() -> void:
 	armed_dot = ""
 	pending_apt = -1
 	armed_apt = -1
+	p13_pending = ""; p13_armed = ""
+	pending_npc = {}; hl_npc = {}
 	apt_target = -1.0
 
 func _nav_to(x: float, face := 0) -> void:
@@ -8137,10 +8290,11 @@ func _click_dot(id: String) -> void:
 			or (hero_level == 12 and ruin_stair_active):
 		return  # 战斗中/走楼梯中白点不可触发
 	var cd := _find_dot(id)
-	if cd.is_empty() or int(cd["level"]) != hero_level:
+	if not _dot_available(cd):
 		return
-	if not _dot_floor_ok(cd):
-		return
+	pending_npc = {}; hl_npc = {}; p13_pending = ""; p13_armed = ""
+	pending_apt = -1; armed_apt = -1; woman_armed = false
+	if pending_dot == id and (nav_has or nav_z_has): return
 	_show_marker(Vector3(float(cd["stand"]), hero_floor,
 		-float(cd.get("stand_z", 0.85)) if hero_level in [5, 6, 7, 8, 9, 10, 11]
 		else _hero_z()))
@@ -8164,8 +8318,8 @@ func _click_dot(id: String) -> void:
 		pending_dot = ""
 		_dot_action(cd)
 		return
-	if pending_dot == id and nav_has:
-		return  # 正在走近，连点不加速不瞬移
+	if pending_dot == id and (nav_has or nav_z_has):
+		return  # 正在走近/进门廊，连点不加速不瞬移
 	pending_apt = -1
 	armed_apt = -1
 	hl_npc = {}
@@ -8182,7 +8336,7 @@ func _click_dot(id: String) -> void:
 	if hero_level in [5, 6, 7, 8, 9, 10, 11]:
 		nav_tz = float(cd.get("stand_z", 0.85))
 	_nav_to(stand, 1 if stand > hero_x + 0.05 else (-1 if stand < hero_x - 0.05 else hero_dir))
-	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35 and hero_level not in [5, 6, 7, 9, 11]:
+	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35 and hero_level not in [5, 6, 7, 8, 9, 10, 11]:
 		nav_has = false
 		armed_dot = id  # 本来就站在门前：第一次点只高亮，仍需再点
 
@@ -8317,6 +8471,9 @@ func _click_apt_dot(i: int) -> void:
 		if pending_apt == i: pending_apt = -1
 		return  # v24 处理完的白点不可再点
 	var d: Dictionary = apt_dots[i]
+	pending_npc = {}; hl_npc = {}; pending_dot = ""; armed_dot = ""
+	p13_armed = ""; p13_pending = ""; woman_armed = false
+	if pending_apt == i and nav_has: return
 	_show_marker(Vector3(float(d["stand"]), 0.0, 0.9))
 	if armed_apt == i and (absf(hero_x - float(d["stand"])) < 0.4 or control_mode == "stick") and not nav_has:
 		armed_apt = -1
@@ -8427,6 +8584,7 @@ func _nav_step(delta: float) -> void:
 			nav_has = false
 			pending_dot = ""
 			pending_apt = -1
+			p13_pending = ""; pending_npc = {}
 	else:
 		nav_block_t = 0.0
 	nav_prev_x = hero_x
@@ -8521,13 +8679,12 @@ func _update_npc_dots(t: float) -> void:
 		var outdoor_n := _is_outdoor_level(hero_level)
 		node.mesh = slot["out_mesh"] if outdoor_n else slot["in_mesh"]
 		var quest_overlap := false
-		if not quest_n:
-			for cdq in click_dots:
-				if int(cdq["level"]) == hero_level and _dot_is_quest(String(cdq["id"])) \
-						and (cdq["node"] as MeshInstance3D).visible \
-						and absf((cdq["pos"] as Vector3).x - spr.position.x) < 1.1:
-					quest_overlap = true  # 与任务点重合只启用任务点(Hao)
-					break
+		for cdq in click_dots:
+			if int(cdq["level"]) == hero_level and _dot_is_quest(String(cdq["id"])) \
+					and (cdq["node"] as MeshInstance3D).is_visible_in_tree() \
+					and absf((cdq["pos"] as Vector3).x - spr.position.x) < 1.5:
+				quest_overlap = true  # 当前任务点和动态人物点不可双重显示
+				break
 		node.visible = fade > 0.02 and not pano and not battle_active and not quest_overlap
 		node.position = spr.position + Vector3(0, 1.06 \
 			+ (0.0 if outdoor_n else sin(t * 2.2 + float(i) * 0.7) * 0.035), 0.06)
@@ -8589,6 +8746,13 @@ func _click_npc_dot(screen_pos: Vector2, max_d := 64.0) -> bool:
 			best = slot["info"]
 	if best.is_empty():
 		return false
+	return _select_npc_interaction(best)
+
+func _select_npc_interaction(best: Dictionary) -> bool:
+	if best.is_empty(): return false
+	pending_dot = ""; armed_dot = ""
+	pending_apt = -1; armed_apt = -1
+	p13_armed = ""; p13_pending = ""; woman_armed = false
 	if not hl_npc.is_empty() and hl_npc.get("spr") == best.get("spr"):
 		hl_npc = {}
 		pending_npc = {}
@@ -8608,6 +8772,8 @@ func _click_npc_dot(screen_pos: Vector2, max_d := 64.0) -> bool:
 func _npc_talk(info: Dictionary) -> void:
 	var spr: Sprite3D = info["spr"]
 	dlg_npc_spr = spr
+	dlg_npc_level = hero_level
+	dlg_npc_kind = String(info["kind"])
 	hero_dir = 1 if spr.position.x > hero_x else -1
 	spr.flip_h = hero_x < spr.position.x
 	npc_line_i += 1
@@ -8671,20 +8837,13 @@ func _npc_talk(info: Dictionary) -> void:
 				_p14_say([["阿May", "喝点什么？柜台那边点单。"]])
 
 func _handle_click(screen_pos: Vector2) -> void:
-	# v17 防抖：触摸模拟鼠标已关（project.godot），此处再挡
-	# 350ms 内重复事件，一次点击只推进一句/只触发一次
+	# 连点跑步只适用于空地；对话/交互不得绕过防抖或被标成跑步。
 	var now_ms := Time.get_ticks_msec()
-	var is_double := now_ms - last_click_msec < 550 \
-		and screen_pos.distance_to(last_click_pos) < 110.0 \
-		and not opening and not battle_active
-	if now_ms - last_click_msec < 350 and not is_double:
+	var locked_input := opening or battle_active or exam_active or act_kind != "" or (choice_panel and choice_panel.visible)
+	if now_ms - last_click_msec < (350 if locked_input else 100):
 		return
 	last_click_msec = now_ms
 	last_click_pos = screen_pos
-	if is_double:
-		hero_running = true  # 双击: 跑向该点
-	elif not opening:
-		hero_running = false  # 单击: 走
 	if opening:
 		# 开场中点击推进对话（洗手池/沙发段），说完进下一段
 		if opening_phase == 0:
@@ -8730,99 +8889,25 @@ func _handle_click(screen_pos: Vector2) -> void:
 	if bag_panel and bag_panel.visible:
 		bag_panel.visible = false
 		return
-	# 先判白点（屏幕距离，取最近），再判地面点击走位
-	# v15 点击判定加大适配手指（42→64，线索/映月68），且只认近显的点，
-	# 远处点不显示也不误触（已选/站定目标除外）
+	# 先命中真实可见标记，再命中物件；所有目标处于同一个候选排序。
 	if hero_level == 3 and opening_phase == 9 and not story_dead:
-		# v25 点映月本身（人物矩形+手指余量）
 		if _dot_fade(absf(hero_x - (woman_x - 0.78)), woman_armed) > 0.10 \
-				and _screen_rect(Vector4(woman_x - APT_X, 1.0, 0.9, 1.9),
-					woman_z).has_point(screen_pos):
+				and _screen_rect(Vector4(woman_x - APT_X, 1.0, 0.9, 1.9), woman_z).has_point(screen_pos):
+			hero_running = false; last_ground_click_msec = -10000
 			_click_woman()
 			return
-	var best := ""
-	var best_d := 64.0
-	var best_plain := ""
-	var best_plain_d := 64.0
-	if hero_level == 3 and story_dead:
-		# v25 点黄感叹号物件本身；重叠时取面积最小（最具体）者
-		var clue_best := ""
-		var clue_area := 1e18
-		for pd in p13_dots:
-			if _p13_dot_done(String(pd["id"])):
-				continue  # v24 处理完的描边消失、不可再点
-			var keep_p := p13_armed == String(pd["id"]) \
-				or p13_pending == String(pd["id"])
-			if _dot_fade(absf(hero_x - float(pd["stand"])), true) <= 0.10:  # 黄标常显可点
-				continue
-			var pr := _screen_rect(pd["rect"], float(pd["z"]))
-			if pr.has_point(screen_pos) and pr.get_area() < clue_area:
-				clue_area = pr.get_area()
-				clue_best = String(pd["id"])
-		if clue_best != "":
-			_click_p13_dot(clue_best)
-			return
-	if hero_level == 3:
-		var best_i := -1
-		var best_area := 1e18
-		for i in apt_dots.size():
-			if _apt_dot_done(i):
-				continue  # v24 处理完的描边消失、不可再点
-			if _dot_fade(absf(hero_x - float(apt_dots[i]["stand"])),
-					armed_apt == i or pending_apt == i) <= 0.10:
-				continue
-			var ar := _screen_rect(apt_dots[i]["rect"],
-				float(apt_dots[i]["z"]))
-			if ar.has_point(screen_pos) and ar.get_area() < best_area:
-				best_area = ar.get_area()
-				best_i = i
-		if best_i >= 0:
-			_click_apt_dot(best_i)
-			return
-	else:
-		for cd in click_dots:
-			if int(cd["level"]) != hero_level:
-				continue
-			if not _dot_floor_ok(cd):
-				continue
-			if String(cd["action"]) == "office_loot" and office_loot.has(String(cd["id"])):
-				continue
-			if String(cd["id"]).begins_with("ext_q_") and not _dot_is_quest(String(cd["id"])):
-				continue  # 未激活支线调查点不抢点击(曾挡住BAR门第三次点击进店)
-			var cd_dist := absf(hero_x - float(cd["stand"]))
-			if hero_level == 5:
-				cd_dist = Vector2(hero_x, hero_bar_z).distance_to(Vector2(
-					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
-			elif hero_level in [8, 10]:
-				cd_dist = Vector2(hero_x, hero_ali_z).distance_to(Vector2(
-					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
-			elif hero_level in [6, 7]:
-				cd_dist = Vector2(hero_x, hero_clinic_z).distance_to(Vector2(
-					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
-			elif hero_level in [9, 11]:
-				cd_dist = Vector2(hero_x, hero_rep_z).distance_to(Vector2(
-					float(cd["stand"]), float(cd.get("stand_z", 0.85))))
-			if _dot_fade(cd_dist, _dot_is_quest(String(cd["id"]))
-					or armed_dot == String(cd["id"]) \
-					or pending_dot == String(cd["id"])) <= 0.10:
-				continue
-			var sp2: Vector2 = cam.unproject_position(cd["pos"])
-			var dd2 := sp2.distance_to(screen_pos)
-			if _dot_is_quest(String(cd["id"])):
-				if dd2 < best_d:
-					best_d = dd2
-					best = String(cd["id"])
-			elif dd2 < best_plain_d and best == "":  # P3-1实玩修: 原中间分支每轮覆盖, 64px内最后一点抢选
-				best_plain = String(cd["id"])
-				best_plain_d = dd2
-		if best != "":
-			_click_dot(best)  # 任务点优先, 与互动点重合只启用任务点
-			return
-		if _click_npc_dot(screen_pos, best_plain_d if best_plain != "" else 64.0):  # 关键人物与普通点取更近者, 精确点柜台不被NPC抢
-			return
-		if best_plain != "":
-			_click_dot(best_plain)  # 普通物件无点, 点物件本身
-			return
+	var pick := _pick_apt_interaction(screen_pos) if hero_level == 3 else _pick_world_interaction(screen_pos)
+	if not pick.is_empty():
+		hero_running = false; last_ground_click_msec = -10000
+		match String(pick["kind"]):
+			"p13": _click_p13_dot(String(pick["id"]))
+			"apt": _click_apt_dot(int(pick["i"]))
+			"dot": _click_dot(String(pick["id"]))
+			"npc": _select_npc_interaction(pick["info"])
+		return
+	hero_running = now_ms - last_ground_click_msec < 550 and screen_pos.distance_to(last_ground_click_pos) < 110.0
+	last_ground_click_msec = now_ms
+	last_ground_click_pos = screen_pos
 	var from := cam.project_ray_origin(screen_pos)
 	var dir := cam.project_ray_normal(screen_pos)
 	if hero_level == 5:
@@ -9287,58 +9372,58 @@ const P13_MURAL_W := 18.50  # 并肩看壁画 映月位(东, 与曳光命中点�
 const P13_BODY_X := 11.35    # 拖进卧室尸体中心
 const P13_KNEEL_H := 10.62   # Hao 跪地止血位
 const OPEN_LINES_DEATH := [
-	["Hao", "映月。映月！看着我，别睡——"],
-	["映月", "好疼……他们……不是冲我……是冲你来的……"],
-	["Hao", "别说话，我按住伤口了。血会止住的，你听我的。"],
-	["映月", "止不住的……我知道……你肩膀也在流血……"],
-	["Hao", "擦伤而已。你撑住，我打电话——"],
-	["映月", "别打……他们会听见……我包里……那块牌子……别给任何人看……"],
-	["映月", "还有……替我跟他说……说我今晚……没等他……"],
-	["Hao", "映月？……映月！"]
+	["Hao", "映月！别动，操……让我看看。"],
+	["映月", "他们……是找你的……"],
+	["Hao", "谁？谁他妈找我？别说了，我给你压住。"],
+	["映月", "你肩膀……也流血了。"],
+	["Hao", "我没事。我叫救护车。"],
+	["映月", "别打电话……他们会听见……那块牌子……别给任何人看……"],
+	["映月", "他还在等我……别告诉他我来过这儿……"],
+	["Hao", "映月？操，醒醒！"]
 ]
 const OPEN_LINES_EAT := [
-	["映月", "尝尝，我绕过老街才买到的。你这冰箱啊，除了啤酒，只剩夜里回声。"],
-	["Hao", "他知道你这么晚，还来给我送一顿饭吗？"],
-	["映月", "他加班，灯还亮在另一条街。……我想见你，路就自己弯过来了。"],
-	["Hao", "吃你的。筷子拿不稳，还学人把心事藏进袖口。"],
-	["映月", "手抖怪楼梯太长，风又冷。刚才站在门口，我像走了很远的冬天。"],
-	["Hao", "慢点吃。夜还长，没人跟你抢这点人间烟火。"],
-	["映月", "你别忽然温柔。……你一温柔，我就分不清哪边是岸。"],
-	["Hao", "怕什么？"],
-	["映月", "怕哪天真靠了岸，就再也回不到原来的生活。……现在这样，隔着雾，刚刚好。"],
-	["Hao", "吃完去阳台透透气。屋里闷，电视吵得像一场不散的雨。"],
-	["映月", "好啊。你抽你的烟，我站在旁边，看对面墙上那个女人。"],
-	["Hao", "别站太久。风凉，你又要把感冒赖到我头上。"]
+	["映月", "吃吧，路上凉了。我让老板给你多装了点。"],
+	["Hao", "你家那位呢？"],
+	["映月", "加班。说十一点回，刚又发消息说晚点。"],
+	["Hao", "挺好。你也不用在我这儿待多久。"],
+	["映月", "我从公司出来就过来了，连工牌都没摘。你就这态度？"],
+	["Hao", "你自己要来。我没让你撒谎。"],
+	["映月", "靠。你每次都这么说。"],
+	["Hao", "先吃饭。明天我还得找活干。"],
+	["映月", "上次欠我的钱呢？不是说发工资就还？"],
+	["Hao", "有了就给，催我也没用。"],
+	["映月", "算了。吃完去阳台，我想透口气。"],
+	["Hao", "行，等我把这口吃完。"]
 ]
 const OPEN_LINES_TERRACE := [
-	["映月", "走，阳台去。屋里闷得像没写完的信，电视吵得我头疼。"],
-	["Hao", "刚吃完就走，胃不疼了？"],
-	["映月", "胃不疼。……看，对面那面墙，她闭着眼睛，睫毛上全是雨。"],
-	["Hao", "别靠太出去，栏杆旧了，经不起人把心事都压上去。"],
-	["映月", "你这人，关心人都像在赶人。……他从没带我来过这样的地方。"],
-	["Hao", "他带你去哪？灯很亮的餐厅，点一桌你不爱吃的菜？"],
-	["映月", "闭嘴。抽你的烟，我就站这儿，陪你把这幅画看完一点。"]
+	["映月", "你把电视关了，吵死了。"],
+	["Hao", "遥控器找不着，别管了。"],
+	["映月", "你这儿的房东来过吗？"],
+	["Hao", "早上敲门。我没开。"],
+	["映月", "你再拖，他真换锁。"],
+	["Hao", "老子又不打算住一辈子。"],
+	["映月", "行，嘴硬。你看看栏杆，别靠着。"]
 ]
 const OPEN_LINES_MURAL_A := [
-	["映月", "你看她。闭着眼睛，嘴角那点红，像一句没说完的话。"],
-	["Hao", "……"],
-	["映月", "画她的人肯定爱过她。不然线条不会这么舍不得收尾。"],
-	["Hao", "也可能只是梯子不够高，画到一半就走了。"],
-	["映月", "你这人，浪漫过敏。……她头发里还藏着半座城。"],
-	["Hao", "烟抽完就进去。风把你的头发都吹成她的了。"],
-	["映月", "那正好。今晚我借她的脸，站你旁边一会儿。"],
-	["Hao", "别站太靠外。看归看，手扶着栏杆。"]
+	["映月", "那面墙又有人补颜色了。之前不是被喷了黑漆吗？"],
+	["Hao", "没注意。"],
+	["映月", "你一天在这儿抽几根烟，连对面都懒得看？"],
+	["Hao", "我看它干什么，又不值钱。"],
+	["映月", "公司以前有个女的挺像她的，后来就没见过。"],
+	["Hao", "换工作了呗。"],
+	["映月", "不知道。她连柜子里的东西都没拿。"],
+	["Hao", "你少在公司乱打听。省得哪天我也被你拖下水。"]
 ]
 const OPEN_LINES_MURAL_B := [
-	["映月", "你说她在等谁？等一个永远不回头的人吗？"],
-	["Hao", "等天亮。墙上的女人，都比活人有耐心。"],
-	["映月", "他要是看见我站在这儿看画，肯定又说我矫情。"],
-	["Hao", "他不懂的多了。你不用把每件喜欢都翻译给他听。"],
-	["映月", "……你抽烟的样子，比说话诚实。眉头又皱起来了。"],
-	["Hao", "想你什么时候走。他快下班了吧。"],
-	["映月", "赶我？画还没看完，月亮也没落。"],
-	["Hao", "看完这支烟。我送你到楼下，别一个人走夜路。"],
-	["映月", "嗯……等等，她眼睛上面，对面楼顶，那是什么——"]
+	["映月", "我包里有东西，你别翻。明天我来拿。"],
+	["Hao", "什么东西？"],
+	["映月", "不是给你的。别问。"],
+	["Hao", "那你带到我家干什么？"],
+	["映月", "我在你这儿放一晚，很难吗？"],
+	["Hao", "妈的，你别老给我找麻烦。"],
+	["映月", "我知道了。抽完这根我就走。"],
+	["Hao", "等一下，我拿件外套送你下楼。"],
+	["映月", "等等……你看对面楼顶。那边是不是有人？"]
 ]
 
 func _build_shower_fx() -> void:
@@ -9441,108 +9526,192 @@ func _build_dlg_bubble(layer: CanvasLayer) -> void:
 		dlg_bubble_dots.append(dot)
 	layer.add_child(dlg_bubble)
 
+# Current texture alpha, not stale pose name or fixed metre height. Sprite3D's
+# item rect already includes centering/offset; use the actual texture top strip
+# for a head anchor and transform by its complete global transform.
+func _bubble_head_world(spr: Sprite3D) -> Vector3:
+	var uv := Vector2(0.5, 0.06)
+	if spr.texture:
+		var key := spr.texture.get_instance_id()
+		if not bubble_head_cache.has(key):
+			var img := spr.texture.get_image()
+			if img and not img.is_empty():
+				if img.is_compressed(): img.decompress()
+				var used := img.get_used_rect()
+				if used.has_area():
+					var strip := Rect2i(used.position, Vector2i(used.size.x, maxi(1, int(ceil(used.size.y * 0.15)))))
+					var top := img.get_region(strip).get_used_rect()
+					var head_x := float(strip.position.x + top.position.x) + float(top.size.x) * 0.5
+					uv = Vector2(head_x / float(img.get_width()), float(used.position.y) / float(img.get_height()))
+			bubble_head_cache[key] = uv
+		uv = bubble_head_cache[key]
+	if spr.flip_h: uv.x = 1.0 - uv.x
+	if spr.flip_v: uv.y = 1.0 - uv.y
+	var rect := spr.get_item_rect()
+	var local_px := rect.position + rect.size * uv
+	return spr.to_global(Vector3(local_px.x * spr.pixel_size, -local_px.y * spr.pixel_size, 0.0))
+
+func _bubble_ambient_allowed() -> bool:
+	return not battle_active and not opening and not exam_active and not menu_active \
+		and act_kind == "" and not (dlg_panel and dlg_panel.visible) \
+		and not (char_panel and char_panel.visible) and not (shop_panel and shop_panel.visible) \
+		and not (bag_panel and bag_panel.visible)
+
+# Billboard center just ABOVE current head. Clamp by camera-plane projection,
+# not arbitrary world-x/y corrections; never attach to an absent/offscreen NPC.
+func _bubble_world_layout(spr: Sprite3D, anchor_node: Node3D, extent: Vector2, gap := 0.10) -> bool:
+	if not is_instance_valid(spr) or not spr.is_visible_in_tree() or not cam:
+		return false
+	var head := _bubble_head_world(spr)
+	if cam.is_position_behind(head):
+		return false
+	var viewport_rect := get_viewport().get_visible_rect()
+	if not viewport_rect.grow(8).has_point(cam.unproject_position(head)):
+		return false
+	var basis := cam.global_transform.basis
+	var center := head + basis.y.normalized() * (extent.y * 0.5 + gap) + basis.z.normalized() * 0.03
+	var at := cam.unproject_position(center)
+	var right := cam.unproject_position(center + basis.x.normalized() * extent.x * 0.5)
+	var up := cam.unproject_position(center + basis.y.normalized() * extent.y * 0.5)
+	var half := Vector2(absf(right.x - at.x) + 6.0, absf(up.y - at.y) + 6.0)
+	var lo := viewport_rect.position + half
+	var hi := viewport_rect.end - half
+	var screen := at.clamp(lo, hi.max(lo))
+	var depth := -(cam.to_local(center)).z
+	anchor_node.global_position = cam.project_position(screen, depth)
+	return true
+
+# Wrap in measured font pixels (Chinese text and Italian words share a width),
+# then use the same lines for label and translucent background.
+func _bubble_wrap(text: String, font: Font, font_size: int, max_px: float) -> String:
+	if font == null: return text
+	var lines: PackedStringArray = []
+	for paragraph in text.split("\n"):
+		var row := ""
+		for i in paragraph.length():
+			var ch := paragraph.substr(i, 1)
+			if not row.is_empty() and font.get_string_size(row + ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_px:
+				lines.append(row.strip_edges())
+				row = ""
+			row += ch
+		lines.append(row.strip_edges())
+	return "\n".join(lines)
+
+func _bubble_text_extent(label: Label3D, text: String, max_px: float, padding: Vector2) -> Vector2:
+	if not label.has_meta("bubble_text_source") or String(label.get_meta("bubble_text_source")) != text:
+		label.set_meta("bubble_text_source", text)
+		label.text = _bubble_wrap(text, label.font, label.font_size, max_px)
+		var w := 0.0
+		var rows := label.text.split("\n")
+		var line_h := float(label.font_size)
+		if label.font:
+			line_h = label.font.get_height(label.font_size)
+			for row in rows:
+				w = maxf(w, label.font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x)
+		else:
+			w = max_px
+		var h := float(rows.size()) * line_h + float(maxi(0, rows.size() - 1)) * label.line_spacing
+		label.set_meta("bubble_extent", Vector2(w, h) * label.pixel_size + padding)
+	return label.get_meta("bubble_extent")
+
+func _dlg_visible_speaker(spr: Sprite3D) -> Sprite3D:
+	return spr if is_instance_valid(spr) and spr.is_visible_in_tree() else null
+
 func _dlg_speaker_spr() -> Sprite3D:
-	# 发言人名 -> 场景精灵; 电话对方/画外返回 null(走听筒/隐藏)
+	# Narrative/intercom text has no world actor; never misattribute to a random
+	# nearby pedestrian. Explicit named actors and the clicked speaker only.
 	match dlg_who:
-		"Hao":
-			return hero
+		"Hao", "HAO":
+			return _dlg_visible_speaker(hero)
 		"映月":
-			return woman if woman and woman.visible else null
+			return _dlg_visible_speaker(woman)
 		"阿May":
-			if dlg_phone:
-				return null
-			return may_spr if may_spr and may_spr.visible else null
-		"沈医生":
-			return doctor_spr if doctor_spr and doctor_spr.visible else null
+			return null if dlg_phone or hero_level != 5 else _dlg_visible_speaker(may_spr)
+		"沈医生", "沈醫生":
+			return _dlg_visible_speaker(doctor_spr) if hero_level in [6, 7] else null
 		"林姨":
-			return lin_spr if lin_spr and lin_spr.visible else null
+			return _dlg_visible_speaker(lin_spr) if hero_level in [8, 10] else null
 		"老周":
-			return zhou_spr if zhou_spr and zhou_spr.visible else null
-		"接待員":
-			if office_node and office_node.receptionist \
-					and office_node.receptionist.visible:
-				return office_node.receptionist
+			return _dlg_visible_speaker(zhou_spr) if hero_level in [9, 11] else null
+		"接待員", "接待员":
+			if office_node and hero_level == 4 and office_floor == 1:
+				return _dlg_visible_speaker(office_node.receptionist)
 			return null
-	# 客人/路人/店员/摊主/阿婆/讨要病人的人/护士等:
-	# 优先最近对话的NPC精灵, 否则当前层离主角最近的可见客人/路人/店员
-	if dlg_npc_spr and is_instance_valid(dlg_npc_spr) and dlg_npc_spr.visible:
-		return dlg_npc_spr
-	var best: Sprite3D = null
-	var best_d := 6.0
-	var pools: Array = []
-	for gnode in [bar_guests, clinic_guests, ali_guests, rep_guests]:
-		if gnode:
-			for g in gnode.guests:
-				pools.append(g["spr"])
-	for c in stall_clerks:
-		pools.append(c["spr"])
-	for a in life_agents:
-		pools.append(a["spr"])
-	for n in npcs:
-		pools.append(n["spr"])
-	for sp in pools:
-		var s3 := sp as Sprite3D
-		if s3 and s3.visible:
-			var d := absf(s3.position.x - hero_x)
-			if d < best_d:
-				best_d = d
-				best = s3
-	return best
+		"旁白":
+			return null
+	if hero_level == 4 and office_floor == 3 and office_node and dlg_who.begins_with("六臂职员"):
+		return _dlg_visible_speaker(office_node.boss_spr)
+	if hero_level == 0:
+		if dyn_node and dyn_node.is_active() and pending_choice == "dyn_event":
+			var names: Array = dyn_node.template(String(dyn_node.active["id"]))["names"]
+			var i := names.find(dlg_who)
+			if i >= 0 and i < dyn_node.actors.size():
+				return _dlg_visible_speaker(dyn_node.actors[i]["spr"])
+		if dlg_who == "市政巡警" and ord_node and ord_node.guard_state in ["approach", "talk"]:
+			return _dlg_visible_speaker(ord_node.guard_spr)
+		for n in ext_npcs:
+			if String(EXT_NPC_NAME.get(String(n["id"]), "")) == dlg_who:
+				return _dlg_visible_speaker(n["spr"])
+	if hero_level == 4 and office_node and not office_node.enc_pending.is_empty():
+		for g in office_guards:
+			if String(g["id"]) != String(office_node.enc_pending.get("id", "")): continue
+			for line in g["say"]:
+				if String(line[0]) == dlg_who:
+					return _dlg_visible_speaker(g["spr"])
+	if dlg_npc_level == hero_level and is_instance_valid(dlg_npc_spr):
+		if (dlg_npc_kind == "guest" and dlg_who.contains("客人")) \
+				or (dlg_npc_kind == "street" and dlg_who == "路人") \
+				or (dlg_npc_kind == "clerk" and (dlg_who.contains("员") or dlg_who.contains("摊主"))):
+			return _dlg_visible_speaker(dlg_npc_spr)
+	return null
 
 func _update_dlg_bubble(t: float) -> void:
-	if not dlg_bubble:
-		return
+	if not dlg_bubble: return
 	var dt := 0.016
 	if dlg_bubble_prev_t >= 0.0:
 		dt = clampf(absf(t - dlg_bubble_prev_t), 0.001, 0.10)
 	dlg_bubble_prev_t = t
-	var on := dlg_panel and dlg_panel.visible and not battle_active \
-		and not pano and dlg_who != ""
-	var anchor := Vector3.ZERO
-	var have_anchor := false
-	if on:
-		var spr := _dlg_speaker_spr()
-		if spr and is_instance_valid(spr):
-			# 头边: 朝向一侧(flip_h=面朝左), 头顶略下
-			var side := -1.0 if spr.flip_h else 1.0
-			anchor = spr.position + Vector3(side * 0.34, 0.72, 0.05)
-			have_anchor = true
-		elif dlg_phone and hero:
-			# 电话画外: 气泡贴主角听筒边(头侧)
-			var hside := -1.0 if hero.flip_h else 1.0
-			anchor = hero.position + Vector3(hside * 0.30, 0.82, 0.05)
-			have_anchor = true
-	if have_anchor and cam and not cam.is_position_behind(anchor):
-		var sp := cam.unproject_position(anchor)
-		# unproject为窗口像素坐标, UI为768x329逻辑坐标: 按可见矩形换算
-		var vp := get_viewport().get_visible_rect().size
-		if vp.x > 0.0 and absf(vp.x - VIEW.x) > 1.0:
-			sp = Vector2(sp.x * VIEW.x / vp.x, sp.y * VIEW.y / vp.y)
-		var target := sp + Vector2(-21.0, -30.0 + sin(t * 2.4) * 2.0)
-		target.x = clampf(target.x, 4.0, VIEW.x - 46.0)
-		target.y = clampf(target.y, 4.0, VIEW.y - 92.0)
-		if dlg_bubble_pos.x < -100.0:
-			dlg_bubble_pos = target
-		else:
-			# 换发言人滑跟随移动, 不瞬移
-			dlg_bubble_pos = dlg_bubble_pos.lerp(target,
-				1.0 - exp(-dt * 11.0))
-		dlg_bubble_alpha = minf(dlg_bubble_alpha + dt * 6.0, 1.0)
-	else:
-		dlg_bubble_alpha = maxf(dlg_bubble_alpha - dt * 8.0, 0.0)
-		if dlg_bubble_alpha <= 0.0:
-			dlg_bubble_pos = Vector2(-999, -999)
-	dlg_bubble.visible = dlg_bubble_alpha > 0.01
-	if dlg_bubble.visible:
-		dlg_bubble.position = dlg_bubble_pos
-		dlg_bubble.modulate.a = dlg_bubble_alpha
-		for i in dlg_bubble_dots.size():
-			var dot := dlg_bubble_dots[i] as Panel
-			# 三点依次亮: 1.26秒周期, 每点相位错开
-			var ph := fmod(t * 0.794 + float(i) * 0.21, 1.0)
-			var glow := pow(maxf(sin(ph * PI), 0.0), 2.0)
-			dot.modulate.a = 0.30 + 0.70 * glow
-			dot.position.y = 7.0 - glow * 1.6
+	var on := dlg_panel and dlg_panel.visible and not battle_active and not menu_active and not pano and dlg_who != ""
+	var spr: Sprite3D = _dlg_speaker_spr() if on else null
+	if on and spr == null and dlg_phone:
+		spr = _dlg_visible_speaker(hero)  # telephone voice stays at HAO, never at off-scene May
+	if not is_instance_valid(spr) or not cam:
+		dlg_bubble.visible = false
+		dlg_bubble_alpha = 0.0
+		return
+	var anchor := _bubble_head_world(spr)
+	var viewport_rect := get_viewport().get_visible_rect()
+	if cam.is_position_behind(anchor) or not viewport_rect.grow(4).has_point(cam.unproject_position(anchor)):
+		dlg_bubble.visible = false
+		dlg_bubble_alpha = 0.0
+		return
+	# Camera unproject and CanvasLayer final inverse share the viewport coordinate
+	# basis already (canvas_items stretch). Do NOT multiply by VIEW/vp again.
+	var inv := (dlg_bubble.get_parent() as CanvasLayer).get_final_transform().affine_inverse()
+	var head := inv * cam.unproject_position(anchor)
+	var lo := inv * viewport_rect.position + Vector2(4, 4)
+	var hi := inv * viewport_rect.end - Vector2(46, 30)
+	var panel_top := dlg_panel.position.y - 28.0
+	hi.y = minf(hi.y, panel_top)
+	var side_left := spr.flip_h if spr != hero else hero_dir < 0
+	var tip_x := 30.0 if side_left else 12.0
+	var target := (head - Vector2(tip_x, 30.0 - sin(t * 2.4) * 1.8)).clamp(lo, hi.max(lo))
+	# Snap to this frame's projected head instead of interpolating between actors
+	# or lagging through a run/zoom/camera cut. Only opacity/dots animate.
+	dlg_bubble_pos = target
+	var tail := dlg_bubble.get_child(0) as Polygon2D
+	var tx := clampf(head.x - target.x, 5.0, 37.0)
+	tail.polygon = PackedVector2Array([Vector2(maxf(tx - 4.0, 1.0), 17), Vector2(minf(tx + 5.0, 41.0), 17), Vector2(tx, 26)])
+	dlg_bubble_alpha = minf(dlg_bubble_alpha + dt * 6.0, 1.0)
+	dlg_bubble.visible = true
+	dlg_bubble.position = target
+	dlg_bubble.modulate.a = dlg_bubble_alpha
+	for i in dlg_bubble_dots.size():
+		var dot := dlg_bubble_dots[i] as Panel
+		var ph := fmod(t * 0.794 + float(i) * 0.21, 1.0)
+		var glow := pow(maxf(sin(ph * PI), 0.0), 2.0)
+		dot.modulate.a = 0.30 + 0.70 * glow
+		dot.position.y = 7.0 - glow * 1.6
 
 func _say(who: String, text: String, dur := 3.2) -> void:
 	dlg_who = who
@@ -9640,11 +9809,17 @@ func _advance_open_line() -> bool:
 		if story_current != "":
 			story_commit_pending = story_current
 			story_current = ""
-		dlg_phone = false
+		if pending_choice != "call": dlg_phone = false
+		dlg_npc_spr = null
+		dlg_npc_level = -1
+		dlg_npc_kind = ""
 		if dlg_panel:
 			dlg_panel.visible = false
 		if dlg_hint:
 			dlg_hint.visible = false
+		dlg_t = 0.0  # 多句对白使用999秒占位，结束时必须显式清除
+		if caption_label and not opening and not pano and not battle_active:
+			caption_label.visible = true
 		return true
 	_say(open_lines[open_line_idx][0], open_lines[open_line_idx][1], 999.0)
 	return false
@@ -9926,6 +10101,8 @@ func _next_opening(phase: int) -> void:
 		woman_frame = "woman-dead-0"
 		_say("Hao", "……他们是冲我来的。先看清楚留下了什么。", 4.2)
 		_apply_level_visibility()
+		_p14_refresh_stage()
+		_p14_save()  # 开场结束首次检查点；退出游戏不必重播整段开场
 	if phase == 9:
 		opening = false
 		hero_seated = true
@@ -9964,8 +10141,11 @@ func _click_woman() -> void:
 	_show_marker(Vector3(woman_x - 0.78, 0.0, 0.9))
 
 func _click_p13_dot(id: String) -> void:
-	if battle_active:
-		return  # 战斗中橙色线索点不可触发
+	if battle_active or hero_level != 3 or not story_dead:
+		return  # 仅安全屋剧情后的线索可交互
+	pending_dot = ""; armed_dot = ""; pending_apt = -1; armed_apt = -1
+	pending_npc = {}; hl_npc = {}; woman_armed = false
+	if p13_pending == id and nav_has: return
 	# 两段式：先走近站定转向，再点查看（黑框独白）
 	if _p13_dot_done(id):
 		if p13_armed == id: p13_armed = ""
@@ -10931,13 +11111,15 @@ func _p14_objective() -> String:
 		return so
 	match p14_stage:
 		0:
-			return "目标：搜查公寓（黄色圆点 %d/5，先看信物）" % _p14_search_count()
+			return "目标：拾取信物（%d/1）· 搜查任意三处生活物件（%d/3）" % [int(clues_examined.has("token")), mini(_p14_search_count(), 3)]
 		1:
 			if not p14_bandaged:
-				return "目标：包扎肩伤（背包里用绷带）"
+				if int(p14_inv.get("bandage", 0)) <= 0:
+					return "目标：搜查浴室药柜取得绷带，再打开背包使用" if not clues_examined.has("medcab") else "目标：去诊所补充绷带，再打开背包使用"
+				return "目标：打开背包，点击绷带包扎肩伤"
 			if p14_hunger < 45.0 and not p14_ate:
-				return "目标：吃点东西（冰箱食材→灶台烹饪→餐桌进食），再打电话"
-			return "目标：用书桌旁手机联系阿May（黄色圆点）"
+				return "目标：书桌旁手机联系阿May（可选：冰箱→灶台→餐桌进食）"
+			return "目标：用书桌旁手机联系阿May"
 		2:
 			return "目标：出门去西边 BAR（x≈-13.6）进店见阿May"
 		3:
@@ -10951,11 +11133,19 @@ func _p14_objective() -> String:
 				return "目标：处理映月遗体（回公寓点尸体黄色圆点），不能一直留着"
 			return "P1-4 完成：线索指向废弃办公楼（P2-2）。自由活动，右上读档/背包存档" if battle_done else "目标：去东街（x≈18.6）——落单清道夫在盯梢，先解决他"
 
-func _p14_refresh_stage() -> void:
+func _p14_reconcile_stage() -> void:
+	# 阶段由已完成的持久化条件补正，不重复发送奖励，不倒退已推进的剧情。
 	if p14_stage == 0 and clues_examined.has("token") and _p14_search_count() >= 3:
 		p14_stage = 1
+	if p14_stage < 2 and p14_called:
+		p14_stage = 2
+	if p14_stage < 3 and p14_met_may:
+		p14_stage = 3
 	if p14_stage == 3 and p14_purchases >= 2:
 		p14_stage = 4
+
+func _p14_refresh_stage() -> void:
+	_p14_reconcile_stage()
 	_update_p14_hud()
 
 
@@ -11145,11 +11335,7 @@ func _stick_highlight() -> void:
 	var best_i := -1
 	var best_npc: Dictionary = {}
 	for cd in click_dots:
-		if int(cd["level"]) != hero_level:
-			continue
-		if not _dot_floor_ok(cd):
-			continue
-		if String(cd["action"]) == "office_loot" and office_loot.has(String(cd["id"])):
+		if not _dot_available(cd):
 			continue
 		var d := absf(hero_x - float(cd["stand"]))
 		if hero_level in [5, 6, 7, 8, 9, 10, 11]:
@@ -11166,13 +11352,13 @@ func _stick_highlight() -> void:
 			best_d = d2; best_kind = "npc"; best_npc = cand
 	if hero_level == 3:
 		for i in apt_dots.size():
-			if _apt_dot_done(i):
+			if _apt_dot_done(i) or _apt_orange_active(apt_dots[i]):
 				continue
 			var d3 := absf(hero_x - float(apt_dots[i]["stand"]))
 			if d3 < best_d:
 				best_d = d3; best_kind = "apt"; best_i = i
 		for pd in p13_dots:
-			if _p13_dot_done(String(pd["id"])):
+			if not story_dead or _p13_dot_done(String(pd["id"])):
 				continue
 			var d4 := absf(hero_x - float(pd["stand"])) - 0.45
 			if d4 < best_d:
@@ -11614,6 +11800,9 @@ func _update_p14_hud() -> void:
 	if ord_node and ord_node.hud_text() != "":
 		status_label.text += ord_node.hud_text()  # P4-D 通缉/罚单常驻可见
 	objective_label.text = _p14_objective()
+	# 任务卡依然保留最简UI；把教程期间的实际目标放进现有底部提示，不新增面板。
+	if caption_label:
+		caption_label.text = objective_label.text if p14_stage < 5 else "NIGHTINGALE · 点击移动 · 靠近物件标记才显，点物件互动 · 双指放大"
 	_update_may_placement()  # 阿May只在BAR室内一处(B01首遇/B04柜台)
 
 func _damage_floor(hp: float, dmg: float, floor_hp: float) -> float:
@@ -11959,7 +12148,8 @@ func _start_call() -> void:
 		_p14_say([["Hao", "先搜查、先处理伤。脑子乱的时候打电话，只会说错话。"]])
 		return
 	if not p14_bandaged:
-		_p14_say([["Hao", "肩膀还在流血。先包扎，再打电话。"]])
+		var tip := "背包里有绷带，先用掉一卷。" if int(p14_inv.get("bandage", 0)) > 0 else "先找浴室药柜里的绷带。"
+		_p14_say([["Hao", "肩膀还在流血。先包扎，再打电话。"], ["Hao", tip]])
 		return
 	_start_action("phone", 1.2, func() -> void:
 		dlg_phone = true
@@ -11982,8 +12172,8 @@ func _meet_may_lines(showed: bool) -> void:
 	p14_met_may = true
 	if p14_stage < 3:
 		p14_stage = 3
+	_p14_refresh_stage()
 	_p14_save()
-	_update_p14_hud()
 
 # ---- 动作演出：走近-进入-持续-结束复位，不弹菜单冒充 ----
 var _act_done: Callable
@@ -12007,8 +12197,12 @@ func _update_action(delta: float) -> void:
 			hero_custom = "hero-cook-%d" % fr
 			_act_anchor("apt_stove", Vector3(APT_X + 5.87, 0, -0.55))
 		"eat":
-			hero_custom = "hero-eat2-%d" % fr
-			hero_x = _dine_seat_west().x; hero_dir = 1; hero_custom_z = _dine_seat_west().z
+			var seat := _dine_seat_west()
+			hero_x = seat.x; hero_dir = 1
+			# 进出座位留短暂的真实纵深位移，不让角色由过道瞬移上椅/瞬移回过道。
+			var sit_k := clampf(minf(act_t / 0.35, (act_dur-act_t) / 0.35), 0.0, 1.0)
+			hero_custom_z = lerpf(_hero_z(), seat.z, smoothstep(0.0, 1.0, sit_k))
+			hero_custom = "hero-eat2-%d" % fr if sit_k >= 0.98 else ""
 		"smoke":
 			hero_custom = "hero-smoke-%d" % fr
 			hero_x = APT_X + 19.45; hero_dir = 1; hero_custom_z = 2.55
@@ -12109,7 +12303,7 @@ func _apt_action(i: int) -> void:
 					p14_inv["meal"] = int(p14_inv["meal"]) + 1
 					p14_clock += 15
 					_p14_say([["Hao", "剩意面加热，撒点辣椒。能吃就行。去餐桌吃。"]])
-					_update_p14_hud())
+					_update_p14_hud(); _p14_save())
 			else:
 				_p14_say([["Hao", "没食材。冰箱里找找，或者去杂货店买。"]])
 		8:
@@ -12269,7 +12463,11 @@ func _use_item(key: String) -> void:
 			_p14_say([["Hao", "止痛药下肚。肋骨的疼退到背景里了。"]])
 			_update_p14_hud(); _p14_save()
 		"meal", "snack":
-			_p14_say([["Hao", "去餐桌坐下吃。站着扒拉不像活人。"]])
+			# 安全屋背包选择食物直接导航至餐桌；在椅前确认，不在野外自动消耗。
+			if hero_level == 3 and not battle_active and act_kind == "" and not exam_active and not opening:
+				_click_apt_dot(8)
+			else:
+				_p14_say([["Hao", "去餐桌坐下吃。站着扒拉不像活人。"]])
 		"drink":
 			p14_inv["drink"] = int(p14_inv["drink"]) - 1
 			p14_hunger = minf(p14_hunger + 8.0, 100.0)
@@ -13202,7 +13400,7 @@ func _p14_load() -> bool:
 	_apply_corpse_state()
 	_apply_level_visibility()
 	_p14_say([["Hao", "……继续查。今晚的事还没完。"]])
-	_update_p14_hud()
+	_p14_refresh_stage()
 	return true
 
 func _save_info_text() -> String:
@@ -15576,6 +15774,9 @@ func _run_p2fixtest() -> void:
 
 func _run_grouptest() -> void:
 	var fails := 0
+	# 真实探索状态后进测试战；开场中本来不该显示探索点。
+	opening = false; exam_active = false; act_kind = ""
+	hero_level = 0; _apply_level_visibility()
 	# 像素四动作帧: 探索同款人物, 横斩/重劈三收招/招架/侧闪帧序不同且可加载
 	var fake := {"side": 0, "state": "act", "act": "quick", "anim": "slash", "act_t": 0.58,
 		"act_dur": 1.0, "id": 0, "anim_outcome": "miss", "hit_kind": "light",
@@ -16438,8 +16639,12 @@ func _run_cardtest() -> void:
 	var ht_neon: Dictionary = gb.hand_type([{"act": "defend", "num": 7}, {"act": "quick", "num": 7}])
 	if String(ht_neon["name"]).begins_with("对子"): fails += 1; print("FAIL env-neon-pair")
 	if gb.swap_limit() != 3: fails += 1; print("FAIL env-neon-swap3")
+	gb.debug_set_env("")
+	var heavy_base_cost: float = gb.act_cost(pl, "heavy")
 	gb.debug_set_env("wound")
-	if gb.act_cost(pl, "heavy") < 33.0: fails += 1; print("FAIL env-wound-hammer")
+	# P5装备/熟练度可改变基准消耗，验证旧伤卡的真实翻倍规则，而非过时的固定33点。
+	if heavy_base_cost <= 0.0 or absf(gb.act_cost(pl, "heavy") - 2.0 * heavy_base_cost) > 0.01:
+		fails += 1; print("FAIL env-wound-hammer base=", heavy_base_cost, " actual=", gb.act_cost(pl, "heavy"))
 	gb.debug_set_env("puddle")
 	pl["x"] = -0.7; en["x"] = 0.7; pl["facing"] = 1; pl["stam"] = 100.0; pl["maxstam"] = 100.0
 	pl["act"] = "quick"; pl["target"] = en["id"]; pl["state"] = "act"; pl["cur_entry"] = {"ht_kind": "none"}
@@ -23072,7 +23277,7 @@ func _chatter_build() -> void:
 		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: UI气泡非模型
 		bm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		bm.no_depth_test = false
+		bm.no_depth_test = true
 		bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		bm.render_priority = 14
 		var bg := MeshInstance3D.new()
@@ -23089,14 +23294,14 @@ func _chatter_build() -> void:
 		lab.render_priority = 15
 		lab.pixel_size = 0.0068
 		lab.font_size = 48
-		lab.width = 360.0  # 长句换行上限(约2.45m), 不再横贯画面
-		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lab.width = 0.0
+		lab.autowrap_mode = TextServer.AUTOWRAP_OFF
 		lab.font = load("res://assets/fonts/noto_sc_subset.ttf")
 		lab.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		lab.modulate = Color(0.96, 0.93, 0.86, 0.95)
 		lab.outline_size = 0
 		lab.outline_modulate = Color(0.05, 0.05, 0.06, 0.8)
-		lab.position = Vector3(0, 0.05, 0.02)
+		lab.position = Vector3(0, 0, 0.02)
 		root.add_child(lab)
 		root.visible = false
 		chatter_bubbles.append({"root": root, "bg": bg, "label": lab})
@@ -23364,51 +23569,28 @@ func _chatter_tick(delta: float) -> void:
 				chatter_groups.remove_at(gi)
 				continue
 			_chatter_show_line(grp)
-	# 气泡渲染: 头顶贴合随人移动, 距HAO>5.5m隐藏
+	_chatter_layout_bubbles()
+
+func _chatter_layout_bubbles() -> void:
+	# The update loop also calls this after final pose + camera, so follow current
+	# frames without moving the group timer twice.
 	for bi in chatter_bubbles.size():
 		var bb2: Dictionary = chatter_bubbles[bi]
 		var root := bb2["root"] as Node3D
-		if bi >= chatter_groups.size():
+		if bi >= chatter_groups.size() or _chatter_paused():
 			root.visible = false
 			continue
 		var grp2: Dictionary = chatter_groups[bi]
 		var line2: Dictionary = grp2["lines"][int(grp2["idx"])]
 		var speaker: Dictionary = grp2["speakers"][int(line2["who"])]
 		var spr := speaker["spr"] as Sprite3D
-		if not is_instance_valid(spr) or not spr.visible:
+		if not is_instance_valid(spr) or not spr.is_visible_in_tree() or absf(spr.global_position.x - hero_x) > 5.5:
 			root.visible = false
 			continue
-		var dist := absf(spr.position.x - hero_x)
-		root.visible = dist <= 5.5
-		if not root.visible:
-			continue
-		root.position = spr.position + Vector3(0, 1.28, 0.10)
 		var lab := bb2["label"] as Label3D
-		if lab.text != String(line2["text"]):
-			lab.text = String(line2["text"])  # 只在换句时写, 每帧写会重建字形网格致裁切
-		# 底框按实际文字收紧(无外框), 长句换行后按行数定高; 单语言无释义行
-		var fnt := lab.font
-		var tw := fnt.get_string_size(lab.text, HORIZONTAL_ALIGNMENT_LEFT, -1, lab.font_size).x * lab.pixel_size if fnt else 1.0
-		var w := clampf(minf(tw, 2.45) + 0.18, 0.55, 2.63)
-		var lines_n := maxi(1, int(ceil(tw / 2.45)))
-		var h := 0.16 + float(lines_n) * 0.30
-		lab.position.y = h * 0.5 - 0.16 - float(lines_n - 1) * 0.15
-		((bb2["bg"] as MeshInstance3D).mesh as QuadMesh).size = Vector2(w, h)
-		# 靠画面边缘钳制: 投影算像素半宽, 平移根节点不超屏
-		if cam:
-			var vp := get_viewport().get_visible_rect().size
-			var c := cam.unproject_position(root.position)
-			var cx := cam.unproject_position(root.position + Vector3(1, 0, 0))
-			var px_per_m := maxf(absf(cx.x - c.x), 1.0)
-			var half_px := w * 0.5 * px_per_m + 6.0
-			var clamped_x := clampf(c.x, half_px, maxf(vp.x - half_px, half_px))
-			root.position.x += (clamped_x - c.x) / px_per_m
-			var c2 := cam.unproject_position(root.position)
-			var cy := cam.unproject_position(root.position + Vector3(0, 1, 0))
-			var py_per_m := maxf(absf(cy.y - c2.y), 1.0)
-			var half_py := h * 0.5 * py_per_m + 6.0
-			var clamped_y := clampf(c2.y, half_py, maxf(vp.y - half_py, half_py))
-			root.position.y -= (clamped_y - c2.y) / py_per_m
+		var extent := _bubble_text_extent(lab, String(line2["text"]), 360.0, Vector2(0.18, 0.16))
+		((bb2["bg"] as MeshInstance3D).mesh as QuadMesh).size = extent
+		root.visible = _bubble_world_layout(spr, root, extent)
 
 func _run_chattertest() -> void:
 	story_dead = true

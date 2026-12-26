@@ -14,7 +14,24 @@ class Poster:
 	var prog := 0.0           # timeline 执行进度
 	var phase := ""
 	var on_wheel: Callable  # battlelog 展开后滚轮回滚
+	var touch_id := -1
+	var touch_start := Vector2.ZERO
 	func _gui_input(event: InputEvent) -> void:
+		# Project disables touch-to-mouse emulation; accept genuine tap once.
+		if event is InputEventScreenTouch and not disabled:
+			if event.pressed:
+				if touch_id < 0:
+					touch_id = event.index; touch_start = event.position
+			elif event.index == touch_id:
+				touch_id = -1
+				if Rect2(Vector2.ZERO, size).has_point(event.position) and event.position.distance_to(touch_start) < 24.0:
+					pressed.emit()
+			accept_event()
+			return
+		if event is InputEventScreenDrag and event.index == touch_id:
+			if event.position.distance_to(touch_start) >= 24.0: touch_id = -1
+			accept_event()
+			return
 		if kind == "battlelog" and event is InputEventMouseButton and event.pressed \
 				and on_wheel.is_valid():
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -367,6 +384,11 @@ class Poster:
 					draw_arc(c, size.x * 0.5 - 2, 0, TAU, 40, Color(0.42, 0.98, 0.72, 0.95), 2.0)
 					draw_line(c + Vector2(0, -8), c + Vector2(0, 3), Color(0.94, 0.91, 0.83), 4.0)
 					draw_circle(c + Vector2(0, 8), 2.4, Color(0.94, 0.91, 0.83))
+					# Keep the existing 30px log hitbox; only draw a brief causal result alongside it.
+					if sub != "":
+						var fw := mini(342, int(_font().get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x) + 18)
+						draw_rect(Rect2(34, 3, fw, 24), Color(0.015, 0.018, 0.024, 0.88))
+						_txt(sub, Vector2(42, 19), 11, bone, HORIZONTAL_ALIGNMENT_LEFT, fw - 12)
 				else:
 					_poly(_slant(6.0), Color(0.01, 0.01, 0.015, 0.92))
 					var ptsl := _slant(6.0); ptsl.append(ptsl[0])
@@ -381,11 +403,12 @@ class Poster:
 						_txt(String(ln), Vector2(8, ly), fs1, Color(0.88, 0.87, 0.82))
 						ly += 14.0
 			"subtitle":
-				_poly(_slant(10.0), Color(0, 0, 0, 0.78))
+				_poly(_slant(10.0), Color(0.01, 0.012, 0.018, 0.94))
+				draw_rect(Rect2(5, 3, 3, size.y - 6), accent)
+				_txt(title, Vector2(14, 14), 12, bone)
 				var fs := 11
-				while fs > 8 and _font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 18:
-					fs -= 1
-				_txt(title, Vector2(9, size.y * 0.72), fs, bone, HORIZONTAL_ALIGNMENT_CENTER, size.x - 18)
+				for i in cells.size():
+					_txt(String(cells[i]), Vector2(14, 27 + i * 12), fs, bone, HORIZONTAL_ALIGNMENT_LEFT, size.x - 28)
 			"situation":
 				_poly(_slant(9.0), Color(0.012, 0.012, 0.016, 0.96))
 				# 黑白新闻照片区: 灰阶剪影 + 斜雨条
@@ -468,6 +491,8 @@ func _npc6_frame(who: String, act: String, idx: int) -> String:
 		return ""
 	return String(slots[clampi(idx, 0, slots.size() - 1)]).trim_suffix(".png")
 var tex_cache := {}
+const RimSync = preload("res://scripts/rim_sync.gd")
+var _rim_texture_cache: Dictionary = {}
 var asset_blade_anchors: Dictionary = {}  # 人物帧大包逐帧刀根/刀尖(像素坐标)
 func _load_asset_blade_anchors() -> void:
 	if not asset_blade_anchors.is_empty():
@@ -578,6 +603,10 @@ var log_scroll := 0  # 从最新往上滚的行数
 var battle_log_ui: Poster
 var _last_blog := ""
 var _last_blog_t := -9.0
+var result_explanation := ""
+var result_explanation_t := -99.0
+var hover_card := -1
+var help_card := -1
 var log_line := "":
 	set(v):
 		log_line = v
@@ -1038,6 +1067,8 @@ func start(sc: String, player_hp: float, player_stam: float, w := "rain", boss :
 	round_no = 0
 	battle_log.clear(); log_expanded = false; log_scroll = 0
 	_last_blog = ""; _last_blog_t = -9.0
+	result_explanation = ""; result_explanation_t = -99.0
+	hover_card = -1; help_card = -1
 	_new_deck()
 	hand.clear(); selected.clear()
 	for u in units:
@@ -1558,6 +1589,7 @@ func _sel_cost() -> float:
 func toggle_card(i: int) -> void:
 	if not window_open or result != "" or i < 0 or i >= hand.size():
 		return
+	help_card = i
 	if swap_armed:
 		if i in swap_marks: swap_marks.erase(i)
 		elif swap_marks.size() < swap_limit(): swap_marks.append(i)
@@ -1567,12 +1599,12 @@ func toggle_card(i: int) -> void:
 		selected.erase(i)
 	else:
 		if selected.size() >= 3:
-			log_line = "行动槽已满(3)——点已选牌收回"; _refresh_ui(); return
+			_explain_result("行动槽已满(3)，请点已选牌收回"); _refresh_ui(); return
 		selected.append(i)
 		# 体力预估(含牌型减免): 超支拒绝
 		if _sel_cost() > float(player()["stam"]) + 0.001:
 			selected.erase(i)
-			log_line = "体力不足——换低消耗牌或只选2张基础防御"
+			_explain_result("体力不足：换低消耗牌或少选牌")
 			_refresh_ui(); return
 		prep_act = card_exec_act(hand[i], selected_cards(), selected.size() - 1, hand_type(selected_cards())); prep_t = 0.85
 		main._combat_sfx("card_contact", -14.0)
@@ -1794,6 +1826,7 @@ func _open_window() -> void:
 	round_no += 1
 	# 生死牌局: 每轮抽5张, 换牌重置, 环境卡每3轮一张; 敌人行动隐藏不显示
 	hand = _draw_cards(5)
+	hover_card = -1; help_card = -1
 	selected.clear(); swap_marks.clear(); swap_armed = false; swap_used = false
 	player()["queue"] = []
 	_roll_situation()
@@ -2308,12 +2341,13 @@ func _strike(u: Dictionary) -> void:
 		u["anim_outcome"] = "miss"  # 落空收招：劈地深蹲拖刀
 		if act == "heavy" and wetness > 0.55 and _in_puddle(u):
 			u["pending_slip"] = true  # 积水上重攻落空: 收招时滑倒踉跄
+		_explain_result("%s 的%s落空：距离或朝向未达命中范围" % [u["name"], def["name"]])
 		return
 	var cp := _contact(u, tgt)
 	if act == "heavy" and u.get("is_player", false) and env_id() == "lights" \
 			and rng.randf() < 0.35:
 		u["anim_outcome"] = "miss"  # 环境卡灯光熄灭: 锤35%打空(明示概率)
-		log_line = "灯光熄灭——%s 的重击打空" % u["name"]
+		_explain_result("灯光熄灭：%s 重击触发35%%落空" % u["name"])
 		return
 	if time <= float(tgt["dodge_until"]):
 		# 人形克锤: 完全避开重击; 剑克人形: 快攻追击蹭伤25%真实结算
@@ -2336,20 +2370,22 @@ func _strike(u: Dictionary) -> void:
 			_wear(u, act, 0.5)
 			_gain_stam(u, 3.0)  # 蹭中回气减半
 			stats["hits"] += 1
-			log_line = "%s对%s造成%d伤害（追击蹭伤）" % [u["name"], tgt["name"], maxi(1, int(round(chip)))]
+			_explain_result("%s闪避，%s快攻追击蹭伤%d（25%%系数）" % [tgt["name"], u["name"], maxi(1, int(round(chip)))])
 			if float(tgt["hp"]) <= 0.0:
 				tgt["dead"] = true; tgt["down"] = true
 				tgt["state"] = "downfall"; tgt["act"] = ""
 				tgt["act_t"] = 0.0; tgt["act_dur"] = 0.85
 				tgt["queue"].clear(); stats["downs"] += 1
 				_check_end()
+		if act != "quick":
+			_explain_result("%s处于闪避窗口，%s的%s完全落空" % [tgt["name"], u["name"], def["name"]])
 		var thand2: Dictionary = tgt.get("poker", {})
 		if tgt.get("is_player", false) and (String(thand2.get("kind", "")) == "triple" \
 				or (String(thand2.get("kind", "")) in ["same", "flushstraight"] \
 				and String(thand2.get("same_act", "")) == "dodge")):
 			tgt["queue"].push_front({"act": "counter", "target": u["id"],
 				"ht_kind": "none", "cost_mult": 1.0, "dur_mult": 1.0, "dmg_mult": 1.0})
-			log_line = "%s 闪避后自动反击！" % tgt["name"]
+			_explain_result("%s闪避触发%s牌型：自动反击" % [tgt["name"], thand2.get("name", "")])
 		# 刀刃擦身而过: 极短慢镜+刀风线贴身掠过, 惊险感(判定/数值不变)
 		hitstop = maxf(hitstop, 0.05)
 		_spawn_burst_at(Vector3(arena_x + tgt["x"] + u["facing"] * 0.35,
@@ -2394,7 +2430,7 @@ func _strike(u: Dictionary) -> void:
 		# 守方拨开后自动反击(不占槽, 耗体力4; 体力不足反击伤害减半)
 		tgt["act_t"] = float(tgt["act_dur"]) * 0.78  # 招架后反击紧接, 不拖半秒
 		tgt["queue"].push_front({"act": "counter", "target": u["id"]})
-		log_line = "%s 精准招架 %s，反击！" % [tgt["name"], u["name"]]
+		_explain_result("%s正在防御，%s：招架%s，无伤并反击" % [tgt["name"], "三条强化" if act == "heavy" else "防御克快攻", u["name"]])
 		return
 	var wpn: Dictionary = WEAPONS[String(u.get("weapon", "katana"))]
 	# 体力=攻击力: 命中瞬间体力%倍率(真实结算, 无距离倍率)
@@ -2490,8 +2526,8 @@ func _strike(u: Dictionary) -> void:
 		dmg *= 1.05
 		_triple_bonus_used = true  # 伤害结算后: 命中才消耗, 被格挡保留
 	tgt["hp"] -= dmg
-	log_line = "%s对%s造成%d伤害%s" % [u["name"], tgt["name"],
-		maxi(1, int(round(dmg))), "（格挡减伤）" if defending else ""]
+	_explain_result("%s对%s造成%d伤害%s（%s）" % [u["name"], tgt["name"],
+		maxi(1, int(round(dmg))), "（防御减伤）" if defending else "", def["name"]])
 	if not defending and act in HIT_REGEN:
 		_gain_stam(u, float(HIT_REGEN[act]))  # 击中回气: 剑+6/锤+10, 打空不回
 		if act == "quick" and String(wpn.get("trait", "")) == "pulse":
@@ -2539,7 +2575,7 @@ func _strike(u: Dictionary) -> void:
 		_flash_light(cp, Color(1.0, 0.66, 0.30), 1.3, 3.2)
 		main._combat_sfx("block", -7.0)  # 接触瞬间只格挡声; 破防声随break帧在tick响
 		hitstop = maxf(hitstop, 0.05)
-		log_line = "%s 防御被重攻砸开，破防踉跄！" % tgt["name"]
+		_explain_result("%s重击克制%s普通防御：减伤后%d，破防" % [u["name"], tgt["name"], maxi(1, int(round(dmg)))])
 	elif defending:
 		tgt["state"] = "clash"
 		tgt["act"] = "defend"
@@ -2547,7 +2583,7 @@ func _strike(u: Dictionary) -> void:
 		tgt["act_dur"] = 0.52
 		tgt["defend_start"] = -9.0
 		_clash_attacker_stop(u)
-		log_line = "%s 格挡住 %s" % [tgt["name"], u["name"]]
+		_explain_result("%s防御格挡%s，减伤后受到%d伤害" % [tgt["name"], u["name"], maxi(1, int(round(dmg)))])
 	elif act == "heavy" and float(tgt["hp"]) <= float(tgt["maxhp"]) * 0.25 \
 			and not tgt.get("downed_once", false):
 		# 重伤倒地(事件触发, 每场一次): 重攻把生命打到25%以下暂时倒地起身
@@ -2569,7 +2605,7 @@ func _strike(u: Dictionary) -> void:
 			and not tgt.get("struck", false)
 		if was_windup:
 			stats["interrupts"] += 1  # 当前出招被打断, 剩余槽硬直后继续不空转
-			log_line = "%s 打断 %s 的出招！" % [u["name"], tgt["name"]]
+			_explain_result("%s命中%d伤害，打断%s未完成的出招" % [u["name"], maxi(1, int(round(dmg))), tgt["name"]])
 		_interrupt(tgt, 0.65 if act == "heavy" else (0.45 if act == "counter"
 			else (0.35 if dmg >= 4.0 else 0.24)), String(tgt["hit_kind"]))
 
@@ -3340,11 +3376,12 @@ func _sync_units(delta: float) -> void:
 		# flip_h 时左右掩模互换：光在世界左侧应亮画面左侧边缘
 		var wl := float(u["rim_wr"]) if spr.flip_h else float(u["rim_wl"])
 		var wr := float(u["rim_wl"]) if spr.flip_h else float(u["rim_wr"])
-		for pair in [[u["rim_l"], "l", wl], [u["rim_r"], "r", wr]]:
+		var masks := RimSync.mask_pair(spr.texture, _rim_texture_cache)
+		for pair in [[u["rim_l"], masks[0], wl], [u["rim_r"], masks[1], wr]]:
 			var rs := pair[0] as Sprite3D
-			rs.texture = _tex(fname + "-rim" + String(pair[1]))
-			rs.position = spr.position + Vector3(0, 0, 0.02)
-			rs.flip_h = spr.flip_h
+			rs.texture = pair[1]
+			RimSync.copy_geometry(spr, rs)  # 闪避倾斜与实际帧尺度同时同步
+			rs.visible = rs.texture != null and float(pair[2]) > 0.01
 			rs.modulate = Color(rc.r, rc.g, rc.b, 1.0) * float(pair[2])  # 背光侧 0, 不描边
 		u["hit_flash"] = maxf(0.0, u["hit_flash"] - delta)
 		var base := Color(0.94, 0.91, 0.88) if int(u["side"]) == 0 else Color(1.00, 0.97, 0.94)
@@ -3365,6 +3402,11 @@ func _sync_units(delta: float) -> void:
 			spr.modulate.a = float(u["corpse_a"])
 			spr.visible = float(u["corpse_a"]) > 0.01
 			(u["blob"] as MeshInstance3D).visible = spr.visible
+		# 已下场尸体的轮廓同步隐藏/淡出，不能只剩发亮的像素边。
+		for side in ["rim_l", "rim_r"]:
+			var rs := u[side] as Sprite3D
+			rs.visible = rs.visible and spr.visible
+			rs.modulate.a *= spr.modulate.a
 		var stain := u["stain"] as Sprite3D
 		var samt := float(u.get("stain_amt", 0.0))
 		stain.visible = samt > 0.03 and spr.visible
@@ -3715,6 +3757,10 @@ func _build_ui() -> void:
 		card.z_index = i
 		var idx := i
 		card.pressed.connect(func() -> void: toggle_card(idx))
+		card.mouse_entered.connect(func() -> void: hover_card = idx; _refresh_card_help())
+		card.mouse_exited.connect(func() -> void:
+			if hover_card == idx: hover_card = -1
+			_refresh_card_help())
 		cards.append({"node": card, "act": "", "base_pos": pos,
 			"base_rot": deg_to_rad(-9.0 + i * 4.5), "idx": i})
 	# 换牌/撤退小牌
@@ -3747,7 +3793,7 @@ func _build_ui() -> void:
 		log_scroll = clampi(log_scroll + d, 0, maxi(0, battle_log.size() - 8))
 		_refresh_battle_log()
 	# 字幕行在牌上方, 不压牌面
-	subtitle_ui = _mk_poster("subtitle", Vector2(6, 174), Vector2(392, 24), menu_root)
+	subtitle_ui = _mk_poster("subtitle", Vector2(398, 153), Vector2(366, 53), menu_root)
 	subtitle_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	subtitle_ui.visible = false  # 清爽化: 说明不常驻, 进感叹号记录
 	# 右下交锋确认（暗红大牌）
@@ -3836,7 +3882,65 @@ func _refresh_battle_log() -> void:
 		battle_log_ui.size = Vector2(30, 30)
 		battle_log_ui.phase = ""
 		battle_log_ui.title = "!"
+		battle_log_ui.sub = result_explanation if not result_explanation.is_empty() and time - result_explanation_t < 4.0 else ""
 	battle_log_ui.queue_redraw()
+
+# One existing subtitle strip; no extra menu or permanent text on cards.
+# Compute the actual selected execution cost from the same multipliers as _begin_action.
+func _card_help_data(i: int) -> Dictionary:
+	if i < 0 or i >= hand.size() or player().is_empty(): return {}
+	var c: Dictionary = hand[i]
+	var a := String(c["act"])
+	var sel := selected_cards()
+	var slot := selected.find(i)
+	var ht := hand_type(sel)
+	var exec_act := card_exec_act(c, sel, slot, ht) if slot >= 0 else ("heavy" if a == "blood" else ("dodge" if a == "void" else ("defend" if a == "wild" else a)))
+	var cost := act_cost(player(), exec_act)
+	if slot >= 0:
+		var cm := float(ht["cost_mult"])
+		if int(ht["pair_second"]) == slot: cm *= 0.5
+		cost *= cm
+		if a == "wild": cost += 2.0
+		if int(ht["pair_second"]) == slot and player_level >= 3: cost = maxf(1.0, cost - 1.0)
+	elif a == "wild": cost += 2.0
+	if a == "void": cost = 0.0
+	var heading := "%s%s · %s体力 %.1f" % [ACT_META[a]["name"], " %d" % int(c["num"]) if int(c["num"]) > 0 else "", "本槽" if slot >= 0 else "基础", cost]
+	var body: Array = []
+	match a:
+		"quick":
+			body = ["快速出刀；命中回%d体力，追闪25%%蹭伤。" % int(HIT_REGEN["quick"]), "防御中的敌人会自动招架并反击。"]
+		"heavy":
+			body = ["重击破普通防御（伤害系数20%%）；命中回%d体力。" % int(HIT_REGEN["heavy"]), "闪避可躲开；三条强化防御可招架重击。"]
+		"defend":
+			body = ["防御克快攻/反击；自动招架反击，基础回%d体力。" % int(PARRY_REGEN), "重击通常破防；普通格挡减伤但消耗体力。"]
+		"dodge":
+			body = ["闪避窗口内躲重击；快攻仍造成25%追击蹭伤。", "成功回%d体力；三条/同类闪避可自动反击。" % int(DODGE_REGEN)]
+		"wild":
+			heading = "夜莺 · 万能牌" if slot < 0 else "夜莺 → %s · 本槽体力 %.1f" % [ACT[exec_act]["name"], cost]
+			body = ["自动选最优牌型；无牌型则抄邻牌/防御。", "实际动作额外耗2体力，伤害-15%。"]
+			if slot >= 0 and int(ht.get("wild_num", 0)) > 0:
+				heading = "夜莺 → %s%d · 本槽体力 %.1f" % [ACT[exec_act]["name"], int(ht["wild_num"]), cost]
+		"blood":
+			body = ["按重击9组牌；自伤4生命（最低1），伤害+35%。", "留在手中不打出：交锋时扣3体力。"]
+		"void":
+			body = ["0体力闪避，成功也不回体力；断掉本轮全部牌型。", "可躲重击；快攻仍造成25%追击蹭伤。"]
+	return {"title": heading, "body": body, "accent": ACT_META[a]["col"]}
+
+func _refresh_card_help() -> void:
+	if not subtitle_ui: return
+	var idx := hover_card if hover_card >= 0 else help_card
+	var data := _card_help_data(idx) if window_open and result == "" else {}
+	subtitle_ui.visible = not data.is_empty()
+	if subtitle_ui.visible:
+		subtitle_ui.title = String(data["title"])
+		subtitle_ui.cells = data["body"]
+		subtitle_ui.accent = data["accent"]
+		subtitle_ui.queue_redraw()
+
+func _explain_result(msg: String) -> void:
+	result_explanation = msg
+	result_explanation_t = time
+	log_line = msg
 
 func _refresh_ui() -> void:
 	if not ui or units.is_empty():
@@ -3879,9 +3983,7 @@ func _refresh_ui() -> void:
 		enemy_status_ui.cells = [foe_unit] if not foe_unit.is_empty() else []
 		enemy_status_ui.visible = not foe_unit.is_empty()
 		enemy_status_ui.queue_redraw()
-	if subtitle_ui:
-		subtitle_ui.title = log_line
-		subtitle_ui.queue_redraw()
+	_refresh_card_help()
 	_refresh_battle_log()
 	# 生死牌局手牌刷新: 图标+数字+类别色, 已选上移(tick动画)
 	for i in cards.size():

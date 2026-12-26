@@ -349,7 +349,7 @@ func _build_bubble() -> void:
 	bubble_label.font = load("res://assets/fonts/noto_sc_subset.ttf")
 	bubble_label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	bubble_label.modulate = Color(0.96, 0.93, 0.86, 0.95)
-	bubble_label.position = Vector3(0, 0.05, 0.02)
+	bubble_label.position = Vector3(0, 0, 0.02)
 	bubble_root.add_child(bubble_label)
 	bubble_root.visible = false
 
@@ -579,38 +579,39 @@ func _anim_actor(a: Dictionary) -> void:
 	spr.texture = host.load_tex("%s-%d" % [String(a["frame"]), idx])
 
 func _update_bubble(delta: float) -> void:
-	var t := template(String(active["id"]))
-	var lines: Array = t["bubble"]
-	var show: bool = host.hero_level == 0 and not host.battle_active \
-		and not host.exam_active and leave_t < 0.0 \
-		and absf(host.hero_x - float(active["x"])) <= 7.0
-	bubble_root.visible = show
-	if not show:
+	if not _bubble_active_now():
+		bubble_root.visible = false
 		return
+	var lines: Array = template(String(active["id"]))["bubble"]
+	if lines.is_empty(): return
 	bubble_t += delta
 	if bubble_t >= 3.2:
 		bubble_t = 0.0
 		bubble_idx = (bubble_idx + 1) % lines.size()
+	layout_bubble()
+
+func _bubble_active_now() -> bool:
+	return not active.is_empty() and host.hero_level == 0 and host._bubble_ambient_allowed() \
+		and leave_t < 0.0 and absf(host.hero_x - float(active["x"])) <= 7.0
+
+func layout_bubble() -> void:
+	if not bubble_root: return
+	if not _bubble_active_now():
+		bubble_root.visible = false
+		return
+	var lines: Array = template(String(active["id"]))["bubble"]
+	if lines.is_empty() or bubble_idx >= lines.size():
+		bubble_root.visible = false
+		return
 	var line: Array = lines[bubble_idx]
 	var who := int(line[0])
-	var a: Dictionary = actors[who]
-	var spr := a["spr"] as Sprite3D
-	bubble_root.position = spr.position + Vector3(0, 1.28, 0.10)
-	var wrapped := _wrap_text(String(line[1]), 10)
-	if bubble_label.text != wrapped:
-		bubble_label.text = wrapped
-	var fnt := bubble_label.font
-	var tw := 0.0
-	for seg in wrapped.split("\n"):
-		if fnt:
-			tw = maxf(tw, fnt.get_string_size(seg,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, bubble_label.font_size).x \
-				* bubble_label.pixel_size)
-	var w := clampf(minf(tw, 3.1) + 0.22, 0.7, 3.32)
-	var lines_n := wrapped.split("\n").size()
-	var h := 0.20 + float(lines_n) * 0.40
-	bubble_label.position.y = h * 0.5 - 0.20 - float(lines_n - 1) * 0.20
-	(bubble_bg.mesh as QuadMesh).size = Vector2(w, h)
+	if who < 0 or who >= actors.size():
+		bubble_root.visible = false
+		return
+	var spr := actors[who]["spr"] as Sprite3D
+	var extent: Vector2 = host._bubble_text_extent(bubble_label, String(line[1]), 340.0, Vector2(0.22, 0.20))
+	(bubble_bg.mesh as QuadMesh).size = extent
+	bubble_root.visible = host._bubble_world_layout(spr, bubble_root, extent)
 
 static func _wrap_text(text: String, per_line: int) -> String:
 	var out := ""

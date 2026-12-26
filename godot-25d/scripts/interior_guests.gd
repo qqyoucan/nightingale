@@ -121,15 +121,15 @@ func _spawn(seat_i: int, instant: bool) -> void:
 		"phase": rng.randf_range(0.0, 8.0), "h": h_scale}
 	var blab := Label3D.new()
 	blab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	blab.no_depth_test = false
+	blab.no_depth_test = true
 	blab.render_priority = 15
 	blab.pixel_size = 0.0046
 	blab.font_size = 44
 	blab.modulate = Color(0.96, 0.93, 0.86, 0.0)
 	blab.outline_size = 0  # 无外框/轮廓(Hao 2026-12-25), 暖白小字
-	blab.width = 340.0  # 长句换行, 不超画面
-	blab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	blab.position = spr.position + Vector3(0, 1.18, 0.08)
+	blab.width = 0.0
+	blab.autowrap_mode = TextServer.AUTOWRAP_OFF
+	blab.visible = false
 	add_child(blab)
 	g["bubble"] = blab
 	guests.append(g)
@@ -198,7 +198,7 @@ func force_bubble(g: Dictionary, text: String, dur := 4.0) -> void:
 	bubble_guest = g
 	bubble_left = dur
 	if g.has("bubble"):
-		g["bubble"].text = text
+		g["bubble_text"] = text
 
 func update_guests(dt: float, t: float, hero_local: Vector2, hero_here: bool) -> void:
 	if host == null:
@@ -220,17 +220,9 @@ func update_guests(dt: float, t: float, hero_local: Vector2, hero_here: bool) ->
 		_apply_pose(g, t)
 		if g.has("bubble"):
 			var blab: Label3D = g["bubble"]
-			blab.position = spr.position + Vector3(0, 1.18, 0.08)
-			if blab.visible and host.cam:
-				var vp2: Vector2 = host.get_viewport().get_visible_rect().size
-				var cc: Vector2 = host.cam.unproject_position(blab.position)
-				var cx2: Vector2 = host.cam.unproject_position(blab.position + Vector3(1, 0, 0))
-				var ppm := maxf(absf(cx2.x - cc.x), 1.0)
-				var half2 := 0.85 * ppm + 6.0
-				blab.position.x += (clampf(cc.x, half2, maxf(vp2.x - half2, half2)) - cc.x) / ppm
-			var target_a := 0.82 if bubble_guest == g and bubble_left > 0.0 else 0.0
+			var target_a := 0.82 if bubble_guest == g and bubble_left > 0.0 and hero_here else 0.0
 			blab.modulate.a = lerpf(blab.modulate.a, target_a, clampf(dt * 5.0, 0.0, 1.0))
-			blab.visible = blab.modulate.a > 0.02
+	layout_bubbles()
 	# 低频头顶透明气泡发言, 不需点击, 一次一人
 	if bubble_left > 0.0:
 		bubble_left -= dt
@@ -239,10 +231,24 @@ func update_guests(dt: float, t: float, hero_local: Vector2, hero_here: bool) ->
 			bubble_t = rng.randf_range(14.0, 26.0)
 	else:
 		bubble_t -= dt
-		if bubble_t <= 0.0 and not guests.is_empty():
+		if bubble_t <= 0.0 and not guests.is_empty() and host._bubble_ambient_allowed() and host.chatter_groups.is_empty():
 			var g2: Dictionary = guests[rng.randi() % guests.size()]
 			var lines: Array = cfg.get("bubble_lines", BUBBLE_LINES)
 			force_bubble(g2, String(lines[rng.randi() % lines.size()]), 3.6)
+
+# Re-layout again after final camera/pose update. Invisible parent/actor or
+# formal dialogue should hide ambient guest text immediately.
+func layout_bubbles() -> void:
+	for g in guests:
+		if not g.has("bubble"): continue
+		var lab: Label3D = g["bubble"]
+		var spr: Sprite3D = g["spr"]
+		if not is_visible_in_tree() or not host._bubble_ambient_allowed() or not host.chatter_groups.is_empty() \
+				or lab.modulate.a <= 0.02 or bubble_guest != g or bubble_left <= 0.0:
+			lab.visible = false
+			continue
+		var extent: Vector2 = host._bubble_text_extent(lab, String(g.get("bubble_text", "")), 340.0, Vector2(0.04, 0.06))
+		lab.visible = host._bubble_world_layout(spr, lab, extent)
 
 func clear_guests() -> void:
 	# P4-A 打烊清洁: 客人整组撤下(固定座位规矩, 不走动穿模)
