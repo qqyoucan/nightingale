@@ -158,6 +158,8 @@ var char_box: VBoxContainer
 var char_page := 0  # 0状态 1装备 2任务 3增益 4设置
 var title_menu: CanvasLayer
 var menu_active := false
+# Steam export feature; command-line switch permits editor QA without export templates.
+var release_demo := false
 var menu_force_new := false
 var menutest := false
 var menushot := ""
@@ -968,6 +970,9 @@ func blob(parent: Node, pos: Vector3, sx := 0.85) -> MeshInstance3D:
 func _ready() -> void:
 	rng.seed = 20261223
 	var args := OS.get_cmdline_user_args()
+	release_demo = OS.has_feature("steam_demo") or "--steam-demo" in args
+	if release_demo:
+		args.clear()  # No development flags or automatic test entry in player package.
 	demo = "--demo" in args
 	camdemo = "--camdemo" in args
 	flickerdemo = "--flickerdemo" in args
@@ -2791,7 +2796,7 @@ func _build_cameras_and_viewports() -> void:
 	battle_test_btn.add_theme_stylebox_override("normal", test_style)
 	battle_test_btn.add_theme_stylebox_override("hover", test_style)
 	battle_test_btn.add_theme_stylebox_override("pressed", test_style)
-	battle_test_btn.visible = not pano
+	battle_test_btn.visible = not pano and not release_demo
 	battle_test_btn.pressed.connect(func() -> void:
 		if battle_active:
 			_toggle_battle_test("1v1")
@@ -8945,6 +8950,8 @@ func _handle_click(screen_pos: Vector2) -> void:
 			_click_ground_x((from + dir * tt).x)
 
 func _input(event: InputEvent) -> void:
+	if release_demo:
+		return
 	# F9家具编辑: 放_input在GUI焦点消费之前(web版按钮焦点/iframe曾吞键),
 	# keycode与physical_keycode都认(Mac功能键映射差异)
 	if event is InputEventKey and event.pressed and not event.echo \
@@ -9726,13 +9733,13 @@ func _say(who: String, text: String, dur := 3.2) -> void:
 			caption_label.visible = false
 	dlg_t = dur
 	if skip_btn:
-		skip_btn.visible = opening or exam_active
+		skip_btn.visible = not release_demo and (opening or exam_active)
 
 func _toggle_auto() -> void:
 	dlg_auto = not dlg_auto
 	open_line_t = 0.0
 	if skip_btn:
-		skip_btn.visible = opening or exam_active
+		skip_btn.visible = not release_demo and (opening or exam_active)
 
 func _restart_opening() -> void:
 	opening = true
@@ -9756,6 +9763,8 @@ func _restart_opening() -> void:
 	_next_opening(20)
 
 func _skip_dialogue() -> void:
+	if release_demo:
+		return
 	# v17 开发阶段：跳过当前对话/动作段到下个动作点，状态衔接
 	# （位置/朝向/椅子/受损/伤势按段末状态补齐）
 	if exam_active:
@@ -9790,7 +9799,7 @@ func _skip_dialogue() -> void:
 			_next_opening(16)
 		16: _next_opening(17)
 	if skip_btn:
-		skip_btn.visible = opening
+		skip_btn.visible = opening and not release_demo
 
 func _start_open_lines(lines: Array) -> void:
 	open_lines = lines
@@ -11831,7 +11840,7 @@ func _p14_say(lines: Array, choice := "") -> void:
 	pending_choice = choice
 	_start_open_lines(lines)
 	if skip_btn:
-		skip_btn.visible = true
+		skip_btn.visible = not release_demo
 
 func _show_choices() -> void:
 	for c in choice_box.get_children():
@@ -12707,7 +12716,7 @@ func _do_job(job: Array) -> void:
 		if int(p14_inv.get("scrap", 0)) < 2:
 			_p14_say([["老周", "翻新转卖得先有货——带2件废楼旧件来，我教你拆了重组。"]])
 			return
-		p14_inv["scrap"] = int(p14_inv["scrap"]) - 2
+		_ruin_consume_scrap(2)
 	p14_jobs_done[jkey] = true
 	p14_clock += int(job[3]) * 60
 	var job_fat := float(job[4])
@@ -12909,6 +12918,7 @@ func _refresh_shop() -> void:
 		rb.disabled = rc <= 0 or p14_money < rc
 		rb.pressed.connect(func() -> void: _repair_weapon())
 		shop_box.add_child(rb)
+		_ruin_reconcile_scrap()
 		var sell_items := _ruin_unsettled()
 		var sell_v := 0
 		for sen in sell_items:
@@ -13228,7 +13238,7 @@ func _p14_save() -> void:
 
 func _p14_load() -> bool:
 	var cfg := ConfigFile.new()
-	if cfg.load("user://nightingale_p14.cfg") != OK:
+	if cfg.load("user://nightingale_p14.cfg") != OK or not cfg.has_section("p14"):
 		return false
 	var save_ver := int(cfg.get_value("p14", "version", 0))
 	if save_ver > SAVE_VERSION:
@@ -13294,6 +13304,7 @@ func _p14_load() -> bool:
 	battle_done = bool(cfg.get_value("p14", "battle_done", false))
 	ext = cfg.get_value("p14", "ext", {})
 	_ext()  # 账本等新字段迁移
+	_ruin_reconcile_scrap()
 	_chatter_rebuild_injected()  # P4-E 注入话题读档重建
 	ruin_floor = clampi(int(cfg.get_value("p14", "ruin_floor", 1)), 0, 3)
 	ruin_stair_active = false
@@ -14367,6 +14378,8 @@ func _toggle_battle_test(sc: String) -> void:
 				_leave_battle()
 			# 无法撤离/交锋中: try_escape 已给提示, 留在战斗
 		return
+	if release_demo:
+		return
 	_unlock_audio()
 	battle_test_mode = true
 	# P1 开发测试完整隔离: 退出恢复场景/楼层/坐标/镜头/剧情交互状态
@@ -14575,15 +14588,15 @@ func _settle_battle(res: String) -> void:
 				office_node._apply_gates()
 			if office_node: office_node.refresh_encounters()
 		p14_clock += 10 if res == "escape" else 20
+	elif bt_context in ["ruin", "quest"]:
+		_ext_settle_battle(res)
+		p14_clock += 10 if res == "escape" else 20
 	else:
 		if res == "win" and not battle_done:
 			battle_done = true
 			p14_money += 45
 			p14_inv["shells"] = int(p14_inv["shells"]) + 2
 		p14_clock += 10 if res == "escape" else 25
-	if bt_context in ["ruin", "quest"]:
-		_ext_settle_battle(res)
-		p14_clock += 10 if res == "escape" else 20
 	var xp_rw := 50 if bt_encounter_id == "ST00" else (int(bt_return.get("xp", 60)) if bt_context in ["office", "ruin", "quest"] else 40)
 	var gr := _apply_battle_growth(res, bt_encounter_id, xp_rw, int(group_battle.valid_actions) if group_battle else 0)
 	if int(gr["xp"]) > 0 or float(gr["mastery"]) > 0.0:
@@ -14700,7 +14713,7 @@ func _leave_battle() -> void:
 	if not _was_test: _p14_save()  # 最终位置与成长同事务落盘(C1)
 	if battle_test_btn:
 		battle_test_btn.text = "测试"
-		battle_test_btn.visible = not pano
+		battle_test_btn.visible = not pano and not release_demo
 	for sb in battle_test_btns:
 		(sb as Button).visible = true
 	if battle_test_menu: battle_test_menu.visible = false
@@ -21656,7 +21669,29 @@ func _ruin_unsettled() -> Array:
 			out.append(en)
 	return out
 
+# 标记旧件与背包数量必须一致。旧档中已被翻新消耗的幽灵凭证不再兑现。
+func _ruin_reconcile_scrap() -> void:
+	var items := _ruin_unsettled()
+	var excess := maxi(items.size() - maxi(int(p14_inv.get("scrap", 0)), 0), 0)
+	for i in range(excess):
+		items[i]["settled"] = true
+		items[i]["sold_day"] = -1
+		items[i]["resolution"] = "legacy_missing"
+
+func _ruin_consume_scrap(count: int) -> void:
+	_ruin_reconcile_scrap()
+	var items := _ruin_unsettled()
+	var have := int(p14_inv.get("scrap", 0))
+	var plain := maxi(have - items.size(), 0)
+	var tagged := mini(items.size(), maxi(count - plain, 0))
+	for i in range(tagged):
+		items[i]["settled"] = true
+		items[i]["sold_day"] = -1
+		items[i]["resolution"] = "refurbished"
+	p14_inv["scrap"] = maxi(have - count, 0)
+
 func _sell_ruin_scrap() -> void:
+	_ruin_reconcile_scrap()
 	# 老周回收: 带标记旧件按账本价值兑现(来源日已扣预算, 今日预算不动);
 	# 无标记旧件(旧存档)每件€5, 不占废楼预算
 	var items := _ruin_unsettled()
@@ -21764,6 +21799,7 @@ func _ext_dot_action(cd: Dictionary) -> void:
 func _ruin_loot(idx: int) -> void:
 	if hero_level != 12 or idx / 2 != ruin_floor:
 		return  # 交互点限定当前楼层
+	_ruin_ensure_day()  # 跨午夜留在废楼也必须用当日种子/预算/已搜刮账本。
 	var e := _ext()
 	var key := "%d_%d" % [_ext_day(), idx]
 	if e["ruin_looted"].has(key):
@@ -21781,6 +21817,7 @@ func _ruin_loot(idx: int) -> void:
 	_update_p14_hud()
 
 func _ruin_fight(eid: String) -> void:
+	_ruin_ensure_day()
 	var e := _ext()
 	if e["ruin_cleared"].has(eid):
 		_ruin_remove_enemy_dot(eid)
@@ -21996,6 +22033,8 @@ func _ext_npc_talk(nid: String) -> void:
 func _ext_quest_accept(qid: String) -> void:
 	var q := _quest_def(qid)
 	var e := _ext()
+	if q.is_empty() or e["news_state"].has(qid) or not e["news_seen"].has(qid):
+		return
 	e["news_state"][qid] = {"stage": 1, "branch": "", "done": false}
 	var npc := String(EXT_NPC_NAME.get(String(q[3]), "联系人"))
 	if QUEST6.has(qid):
@@ -22087,9 +22126,11 @@ var ext_pending_branches: Array = []
 func _ext_quest_finish(qid: String, branch: String) -> void:
 	var e := _ext()
 	var st: Dictionary = e["news_state"].get(qid, {})
-	if st.is_empty() or bool(st.get("done", false)):
-		return  # 一次性奖励防重复
+	if st.is_empty() or bool(st.get("done", false)) or int(st.get("stage", 0)) != 2:
+		return  # 必须先实际调查，且只能结算一次
 	var q := _quest_def(qid)
+	if q.is_empty() or branch not in ["a", "b", "c"] or (branch == "c" and int(q[7]) < 3):
+		return
 	st["done"] = true
 	st["branch"] = branch
 	st["stage"] = 3
@@ -22124,6 +22165,8 @@ func _ext_quest_finish(qid: String, branch: String) -> void:
 	_update_p14_hud()
 
 func _ext_tick(delta: float) -> void:
+	if story_dead and hero_level == 12 and not battle_active and not ruin_stair_active and int(_ext()["ruin_day"]) != _ext_day():
+		_ruin_ensure_day()
 	_chatter_tick(delta)
 	# NPC待机/交谈帧动画 + 可见性(街道) + 废楼根可见性
 	for n in ext_npcs:
@@ -22667,6 +22710,8 @@ func _run_ruindemo(delta: float) -> void:
 # 正式(user://furn_applied.json启动加载), 可恢复默认。不改墙/拓扑/剧情/
 # 战斗/存档。先酒吧+主角家, 通过后复用其余室内。
 func _furn_editor_toggle(on: bool, with_draft := true) -> void:
+	if release_demo and on:
+		return
 	if on and furn_editor == null:
 		if bar_fp_dyn.is_empty():
 			bar_fp_dyn = BAR_FOOTPRINTS.duplicate(true)
