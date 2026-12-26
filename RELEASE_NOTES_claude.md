@@ -37,7 +37,7 @@ godot --path godot-25d
 
 运行：`godot --headless --path godot-25d -- --<参数>`，预期输出含 `<NAME>TEST PASS`。
 v35 全套 30 项 PASS：card/group/click/opening/office/grow/audio/char/bar/clinic/ali/rep/apt/loop/ext/chatter/furn/menu/c3/sched/dyn/soc/ord/gear/pros/p5c/p5d/battle/p14/p2fix。
-注：程序自测 PASS 不等于实玩验收通过——Hao 实玩第一个任务无法继续，为当前首要待修项。
+注：程序自测 PASS 不等于实玩验收通过——Hao 实玩第一个任务无法继续，为当前首要待修项。干净克隆复验（2026-12-26）：import exit 0（14819 导入文件）、MENUTEST/AUDIOTEST（missing_bgm=0）PASS；CARDTEST 1 项 FAIL env-wound-hammer，原工程同存档状态下同样复现，为存档装备状态相关的既有断言问题，非克隆缺文件。
 
 | 参数 | 用途 |
 |---|---|
