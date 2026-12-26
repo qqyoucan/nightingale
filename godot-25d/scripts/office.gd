@@ -1069,17 +1069,15 @@ func stair_step(delta: float) -> void:
 		m.office_hero_z)
 	var d := target - cur
 	var horiz := Vector2(d.x, d.z).length()
-	var speed := 3.4 if m.hero_running else 2.3
+	var speed := 1.75  # 楼梯为场景步行过渡
 	var step := speed * delta
 	if horiz <= step or horiz < 0.001:
 		stair_path_len += horiz
-		m.hero_dist += absf(d.z)  # x距离由_set_state计, z在此计防滑步
 		cur = target
 		stair_i += 1
 	else:
 		var k := step / horiz
 		stair_path_len += step
-		m.hero_dist += absf(d.z) * k
 		cur += d * k
 	if absf(d.x) > 0.01:
 		m.hero_dir = 1 if d.x > 0.0 else -1

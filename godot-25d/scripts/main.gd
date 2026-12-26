@@ -58,6 +58,13 @@ var hero_dir := 1
 var hero_dist := 0.0  # 累计实际行走距离，步伐相位由此驱动防滑步
 var woman_dist := 0.0  # 映月开场行走累计距离, 帧按距离驱动不按时间
 var _hero_prev_x := 100.85
+var _hero_prev_z := 0.9
+var _hero_prev_level := 3
+# New hero sheets have a contact approximately every two frames; woman has four.
+const HERO_WALK_FRAME_M := 0.28
+const HERO_RUN_FRAME_M := 0.50
+const WOMAN_WALK_FRAME_M := 0.14
+const EXPLORATION_RUN_MULT := 1.50
 var touch_move := 0.0
 var touch_z := 0.0
 var touch_e := false
@@ -177,7 +184,7 @@ var last_click_msec := -10000  # v17 点击防抖：一次点击只推进一句
 var last_click_pos := Vector2(-999, -999)
 var last_ground_click_msec := -10000
 var last_ground_click_pos := Vector2(-999, -999)
-var hero_running := false  # 双击地面跑动(单击走), 到达/改点/键盘取消
+var hero_running := false  # 自由探索默认跑，剧情和楼梯走位保持步行
 var run_dist := 0.0  # 跑动累计距离驱动步频防滑步
 var open_lines: Array = []  # 开场当前对话段 [[说话人, 台词], ...]
 var open_line_idx := 0
@@ -3395,15 +3402,21 @@ func _set_state(t: float) -> void:
 	elif shot_name != "" or city_demo != "":
 		hero_x = APT_X + apt_shot if apt_shot >= 0.0 else hero_fixed
 		hero_dir = 1
-	var _dx := absf(hero_x - _hero_prev_x)
-	if _dx < 1.0:
-		hero_dist += _dx  # 传送/切层大跳不计入步伐
-		if hero_running and hero_custom == "":
-			run_dist += _dx
-	_hero_prev_x = hero_x
-	var hphase: float = hero_dist / 0.14  # 帧距0.14m(NPC同口径): 实测脚幅0.51-0.60m=一步, 一周期8帧1.12m两步, 支撑脚贴地不滑
-	var bob := 0.0  # 身体起伏已烘进帧（双支撑最低/单支撑最高），不再叠加
 	var hz := hero_custom_z if hero_custom_z > -100.0 else _hero_z()
+	var dx := absf(hero_x - _hero_prev_x)
+	var dz := absf(hz - _hero_prev_z)
+	# 走位按实际平面位移驱动。剧情斜线镜头以横向位移为基准，换场/瞬移不记步。
+	var _dx := dx if opening or hero_level != _hero_prev_level else Vector2(dx, dz).length()
+	if _dx >= 1.0: _dx = 0.0
+	hero_dist += _dx
+	if hero_running and not opening and hero_custom == "":
+		run_dist += _dx
+	_hero_prev_x = hero_x
+	_hero_prev_z = hz
+	_hero_prev_level = hero_level
+	var hphase: float = hero_dist / HERO_WALK_FRAME_M
+	var running_pose := hero_running and not opening and _dx > 0.0001 and hero_custom == "" and arm_state == "intact" and c3_arm_pose == ""
+	var bob := 0.0
 	# 吃饭坐姿与映月同大小同高度(Hao 2026-12-25): hero-eat2人物高114px/顶52,
 	# woman-eat高130px/顶36, 同画布168底166; 放大130/114并抬0.127对齐头顶与脚底
 	var eat_lift := 0.127 if hero_custom.begins_with("hero-eat2") else 0.0
@@ -3415,13 +3428,12 @@ func _set_state(t: float) -> void:
 		hero.texture = load_tex(_arm_frame(_dx))
 	elif hero_custom != "":
 		hero.texture = load_tex(hero_custom)
-	elif not hero_running and _dx <= 0.0001 and not demo and not camdemo:
+	elif _dx <= 0.0001 and not demo and not camdemo:
 		# 真正站立待机(人物帧大包 hero-idle), 不冻结在走路跨步帧
 		hero.texture = load_tex("hero-idle-%d" % (int(t_now * 1.4) % 2))
-	elif hero_running and _dx > 0.0001:
-		# 跑动帧: 步频由实际距离驱动(帧距0.24m, 一步两帧0.48m)防滑步;
-		# 双脚交替/双臂反相/身体前倾烘进帧(gen_run.py)
-		hero.texture = load_tex("hero-run-%d" % (int(run_dist / 0.24) % 8))
+	elif running_pose:
+		# 八帧素材有四个明显触地姿态; 每步两帧、约1m，健康跑步3.45m/s。
+		hero.texture = load_tex("hero-run-%d" % (int(run_dist / HERO_RUN_FRAME_M) % 8))
 	# v19 传教士男帧 120x168 与映月同尺度（男女等比），其余帧旧尺度
 	if hero_custom.begins_with("hero-eat2"):
 		hero.pixel_size = 0.012 * 130.0 / 114.0  # 与映月woman-eat同人物高度
@@ -3436,7 +3448,7 @@ func _set_state(t: float) -> void:
 		hero.pixel_size = 0.024  # 人物帧大包战斗帧 160x112
 		hero.offset = Vector2(0, 0)
 		hero.modulate = Color(1.02, 0.99, 0.96)
-	elif hero_running and hero_custom == "":
+	elif running_pose:
 		hero.pixel_size = 0.024
 		hero.offset = Vector2(-11, 0)
 		hero.modulate = Color(1.02, 0.99, 0.96)
@@ -4414,14 +4426,17 @@ func _process(delta: float) -> void:
 		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 			move += 1.0
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) or touch_z < 0.0:
+			hero_running = true
 			_move_hero_z(-delta * 2.0)
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or touch_z > 0.0:
+			hero_running = true
 			_move_hero_z(delta * 2.0)
 		if touch_move != 0.0:
 			move = touch_move
 		if control_mode == "stick" and joy_vec != Vector2.ZERO:
 			move = joy_vec.x
 			if absf(joy_vec.y) > 0.18:
+				hero_running = true
 				_move_hero_z(joy_vec.y * delta * 2.0)
 		if hero_seated and (move != 0.0 or nav_has):
 			_start_stand()
@@ -4438,8 +4453,8 @@ func _process(delta: float) -> void:
 				hero.shaded = true  # 常驻规矩: shaded+环境光+单边轮廓
 		elif move != 0.0:
 			_cancel_nav()
-			hero_running = Input.is_key_pressed(KEY_SHIFT) or (control_mode == "stick" and joy_vec.length() > 0.92)
-			_move_hero(move * delta * _hero_speed() * (1.9 if hero_running else 1.0))
+			hero_running = true  # 键盘、摇杆、触屏横移均默认跑，不必Shift
+			_move_hero(move * delta * _travel_speed())
 		else:
 			_nav_step(delta)
 		if Input.is_key_pressed(KEY_E) or touch_e:
@@ -8160,6 +8175,7 @@ func _cancel_nav() -> void:
 	apt_target = -1.0
 
 func _nav_to(x: float, face := 0) -> void:
+	hero_running = not opening and act_kind == "" and not exam_active
 	# 目标钳制到可达范围（允许跨层：点远处连续走过楼梯/天桥）
 	if hero_level in [9, 11]:
 		var rorigin2 := _rep_origin()
@@ -8580,7 +8596,7 @@ func _nav_step(delta: float) -> void:
 		if hero_level == 3 and absf(hero_x - (woman_x - 0.78)) < 0.2:
 			woman_armed = true
 		return
-	var nav_spd := _hero_speed() * (1.9 if hero_running else 1.0)  # 双击跑动
+	var nav_spd := _travel_speed()  # 默认跑动
 	_move_hero(clampf(diff, -delta * nav_spd, delta * nav_spd))
 	# 被墙/铁门挡住走不动：取消导航，不原地踏步
 	if absf(hero_x - nav_prev_x) < 0.0005:
@@ -8910,7 +8926,7 @@ func _handle_click(screen_pos: Vector2) -> void:
 			"dot": _click_dot(String(pick["id"]))
 			"npc": _select_npc_interaction(pick["info"])
 		return
-	hero_running = now_ms - last_ground_click_msec < 550 and screen_pos.distance_to(last_ground_click_pos) < 110.0
+	hero_running = true  # 单点就是跑动，二次点击仍为更改目标而非加速
 	last_ground_click_msec = now_ms
 	last_ground_click_pos = screen_pos
 	var from := cam.project_ray_origin(screen_pos)
@@ -9886,8 +9902,8 @@ func _opening_walk_k(elapsed: float, dist: float, avg_speed: float) -> float:
 	var total := dist / avg_speed
 	if elapsed >= total:
 		return 1.0
-	var ta := 0.7
-	var td := 0.9
+	var ta := minf(0.7, total * 0.40)
+	var td := minf(0.9, total * 0.45)
 	var vmax := dist / (total - (ta + td) * 0.5)
 	var d := 0.0
 	if elapsed < ta:
@@ -9906,11 +9922,16 @@ func _update_opening(delta: float) -> void:
 		11:  # 起身走通行带去露台并肩看壁画(对话7句, 说完+到位才转21)
 			var stand_k := clampf(t / 0.8, 0.0, 1.0)
 			var stand_kw := clampf(t / 0.55, 0.0, 1.0)
-			# 步伐根修(Hao实玩v33): 旧版此处手动hero_dist+=1.5*delta与_set_state
-			# 按实际位移累计叠加, 腿速翻倍滑步; 现只由实际位移累计(帧距0.14m),
-			# 速度1.5->平均1.18m/s梯形加减速, 起步与起身帧对齐不坐着滑
-			var kh11 := _opening_walk_k(t - 0.8, P13_MURAL_H - open_from_h, 1.18)
-			var kw11 := _opening_walk_k(t - 0.55, P13_MURAL_W - open_from_w, 1.18)
+			hero_running = false
+			# 两套像素素材步周期不同：Hao约2帧一脚、映月约4帧一脚。
+			# 同一自然步频(约2步/秒)，独立起身，相近速度，在同一节拍到阳台。
+			var dh := maxf(P13_MURAL_H - open_from_h, 0.01)
+			var dw := maxf(P13_MURAL_W - open_from_w, 0.01)
+			var total_walk := maxf(dh, dw) / 1.10 + 0.8
+			var vh := dh / maxf(total_walk - 0.8, 0.9)
+			var vw := dw / maxf(total_walk - 0.55, 0.9)
+			var kh11 := _opening_walk_k(t - 0.8, dh, vh)
+			var kw11 := _opening_walk_k(t - 0.55, dw, vw)
 			hero_dir = 1
 			woman_flip = false
 			hero_custom = "hero-eat2-0" if t < 0.8 else ""
@@ -9927,8 +9948,9 @@ func _update_opening(delta: float) -> void:
 			if kw11 <= 0.0:
 				woman_frame = "woman-eat-0"
 			elif kw11 < 1.0:
-				# 映月帧按实际距离(脚幅约0.44m/步, 帧距0.115m), 旧版按时间7fps滑步
-				woman_frame = "woman-walk-%d" % (int(woman_dist / 0.115) % 8)
+				# 步幅按两人路径差调整；两人的脚步节奏接近但不机械同步。
+				var woman_step_m := WOMAN_WALK_FRAME_M * vw / maxf(vh, 0.1)
+				woman_frame = "woman-walk-%d" % (int(woman_dist / maxf(woman_step_m, 0.05)) % 8)
 			else:
 				woman_frame = "woman-standtalk-0"
 			_open_lines_tick(delta, 2.9)
@@ -9985,14 +10007,14 @@ func _update_opening(delta: float) -> void:
 			var surge := t * 0.72 + sin(t * 2.1) * 0.22 + sin(t * 5.3) * 0.05
 			var drag_from := P13_MURAL_W - 0.85  # 抓握偏移0.85: 双手落她肩腋
 			var kd15 := clampf(surge / (drag_from - P13_KNEEL_H), 0.0, 1.0)
-			var fr15 := int(t * 7.5) % 8
-			hero_custom = "hero-drag-%d" % fr15
-			woman_frame = "woman-drag-%d" % (int(t * 5.0) % 4)
+			var pull_pose := [2, 4]
+			hero_custom = "hero-drag-%d" % int(pull_pose[int(kd15 * (drag_from - P13_KNEEL_H) / 0.35) % 2])
+			woman_frame = "woman-drag-0"  # 被拖的伤者始终被动后仰，禁止循环坐起
 			hero_x = APT_X + _opening_walk(drag_from, P13_KNEEL_H, kd15) \
 				+ sin(t * 9.0) * 0.012  # 手抖/踉跄微晃
-			woman_x = hero_x + lerpf(0.85, 0.73, kd15) + sin(t * 3.7) * 0.03  # 头端靠抓握点, 末端对齐尸体位
+			woman_x = hero_x + lerpf(0.85, 0.73, kd15)  # 头端靠抓握点, 末端对齐尸体位
 			hero_custom_z = lerpf(2.30, 0.72, kd15)
-			woman_z = lerpf(2.38, 0.72, kd15) + sin(t * 2.9) * 0.03
+			woman_z = hero_custom_z + lerpf(0.08, 0.0, kd15)
 			hero_custom_y = absf(sin(t * 7.5)) * 0.018
 			cam_shake = 0.16 + 0.10 * absf(sin(t * 2.1))  # 呼吸急促的镜头微抖
 			var drag_stage := int(get_meta("p13_drag_stage", 0))
@@ -10081,7 +10103,7 @@ func _next_opening(phase: int) -> void:
 	if phase == 11:
 		hero_seated = false
 		# 起步帧对齐步态周期起点(frame0双脚触地), 不从跨步中间帧起步
-		hero_dist = roundf(hero_dist / (0.14 * 8.0)) * 0.14 * 8.0
+		hero_dist = roundf(hero_dist / (HERO_WALK_FRAME_M * 8.0)) * HERO_WALK_FRAME_M * 8.0
 		woman_dist = 0.0
 		open_from_h = (hero_x - APT_X) if hero_x > APT_X else 4.47
 		open_from_w = (woman_x - APT_X) if woman_x > APT_X else 6.52
@@ -10667,7 +10689,7 @@ func _run_openingtest() -> void:
 	var x0 := hero_x
 	_nav_to(APT_X + 14.0, 1)
 	for i in 30: _nav_step(1.0 / 30.0)
-	if absf(absf(hero_x - x0) - 1.55) > 0.25: fails += 1; print("FAIL wounded speed dx=", hero_x - x0)
+	if absf(absf(hero_x - x0) - 1.55 * EXPLORATION_RUN_MULT) > 0.25: fails += 1; print("FAIL wounded default jog dx=", hero_x - x0)
 	# 回归(Hao实玩v33): 走阳台段快速点完对话不得卡死在不存在的phase12,
 	# 且步伐距离只按实际位移累计(旧版手动叠加翻倍滑步)
 	_restart_opening()
@@ -11088,6 +11110,15 @@ func _update_audio_mix(delta: float) -> void:
 	_update_place_ambience(delta, duck)  # 场所专属音交叉淡化
 
 # ================= P1-4 调查与生存 =================
+func _travel_speed() -> float:
+	var sp := _hero_speed()
+	if not hero_running or opening:
+		return sp
+	# 伤势/重甲/疲劳及义肢原修正仍生效，跑动倍率不再1.9倍冲刺。
+	if arm_state != "intact":
+		return minf(sp * EXPLORATION_RUN_MULT, 2.8)  # 现有义肢只有走帧，保留身份使用快步，待专属跑帧
+	return sp * EXPLORATION_RUN_MULT
+
 func _hero_speed() -> float:
 	var sp := 2.3
 	if hero_wounded:
@@ -12251,7 +12282,7 @@ func _update_action(delta: float) -> void:
 			var e := k * k * (3.0 - 2.0 * k)
 			hero_x = lerpf(act_from_x, APT_X + 15.15, e)
 			hero_dir = -1  # 抓腋下倒退拖行: 面朝她(西)向东退
-			woman_frame = "woman-drag-%d" % fr
+			woman_frame = "woman-drag-0"  # 处理遗体的后续演出同样不主动坐起
 			woman_x = hero_x + 0.98
 			woman_z = lerpf(0.72, 2.30, e)
 			hero_custom_z = lerpf(0.9, 2.30, e)
@@ -17840,7 +17871,7 @@ func _bar_nav_step(delta: float) -> void:
 		if bar_path.is_empty():
 			_bar_nav_step(delta)
 		return
-	var step := minf(dist, delta * _hero_speed() * (1.9 if hero_running else 1.0))
+	var step := minf(dist, delta * _travel_speed())
 	var mv := d / dist * step
 	if absf(mv.x) > 0.001:
 		hero_dir = 1 if mv.x > 0.0 else -1
@@ -18718,8 +18749,7 @@ func _clinic_nav_step(delta: float) -> void:
 		if clinic_path.is_empty():
 			_clinic_nav_step(delta)
 		return
-	var step := minf(dist, delta * _hero_speed() \
-		* (1.9 if hero_running else 1.0))
+	var step := minf(dist, delta * _travel_speed())
 	var mv := d / dist * step
 	if absf(mv.x) > 0.001:
 		hero_dir = 1 if mv.x > 0.0 else -1
@@ -19641,8 +19671,7 @@ func _ali_nav_step(delta: float) -> void:
 		if ali_path.is_empty():
 			_ali_nav_step(delta)
 		return
-	var step := minf(dist, delta * _hero_speed()
-		* (1.9 if hero_running else 1.0))
+	var step := minf(dist, delta * _travel_speed())
 	var mv := d / dist * step
 	if absf(mv.x) > 0.001:
 		hero_dir = 1 if mv.x > 0.0 else -1
@@ -20400,8 +20429,7 @@ func _rep_nav_step(delta: float) -> void:
 		if rep_path.is_empty():
 			_rep_nav_step(delta)
 		return
-	var step := minf(dist, delta * _hero_speed()
-		* (1.9 if hero_running else 1.0))
+	var step := minf(dist, delta * _travel_speed())
 	var mv := d / dist * step
 	if absf(mv.x) > 0.001:
 		hero_dir = 1 if mv.x > 0.0 else -1
@@ -21596,17 +21624,15 @@ func _ruin_stair_step(delta: float) -> void:
 		ruin_hero_z)
 	var d := target - cur
 	var horiz := Vector2(d.x, d.z).length()
-	var speed := 3.4 if hero_running else 2.3
+	var speed := 1.75  # 楼梯为受控步行过渡，不冲刺穿台阶
 	var step := speed * delta
 	if horiz <= step or horiz < 0.001:
 		ruin_stair_path_len += horiz
-		hero_dist += absf(d.z)
 		cur = target
 		ruin_stair_i += 1
 	else:
 		var k := step / horiz
 		ruin_stair_path_len += step
-		hero_dist += absf(d.z) * k
 		cur += d * k
 	if absf(d.x) > 0.01:
 		hero_dir = 1 if d.x > 0.0 else -1
@@ -24133,7 +24159,8 @@ func _arm_frame(dx: float) -> String:
 		return "hao-%s-%s-%s-0" % [st, dir, pose]
 	if dx > 0.0001:
 		var seq := [0, 1, 2, 1]
-		return "hao-%s-%s-walk-%d" % [st, dir, seq[int(hero_dist / 0.28) % 4]]
+		var phase := run_dist / 0.43 if hero_running and not opening else hero_dist / HERO_WALK_FRAME_M
+		return "hao-%s-%s-walk-%d" % [st, dir, seq[int(phase) % 4]]
 	return "hao-%s-%s-idle-0" % [st, dir]
 
 func _c3_fade_pulse() -> void:
