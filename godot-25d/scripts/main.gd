@@ -65,6 +65,11 @@ const HERO_WALK_FRAME_M := 0.28
 const HERO_RUN_FRAME_M := 0.50
 const WOMAN_WALK_FRAME_M := 0.14
 const EXPLORATION_RUN_MULT := 1.50
+const RUN_ACCEL := 22.0
+const RUN_BRAKE := 24.0
+var locomotion_speed := 0.0
+var locomotion_dir := Vector2.ZERO
+var prosthetic_run_ready := false
 var touch_move := 0.0
 var touch_z := 0.0
 var touch_e := false
@@ -975,6 +980,12 @@ func blob(parent: Node, pos: Vector3, sx := 0.85) -> MeshInstance3D:
 	return mi
 
 func _ready() -> void:
+	# All 16 independent direction frames must exist; incomplete asset packs use the safe old gait.
+	prosthetic_run_ready = true
+	for side in ["right", "left"]:
+		for i in 8:
+			if not ResourceLoader.exists("res://assets/hao-prosthetic_basic-%s-run-%d.png" % [side, i]):
+				prosthetic_run_ready = false
 	rng.seed = 20261223
 	var args := OS.get_cmdline_user_args()
 	release_demo = OS.has_feature("steam_demo") or "--steam-demo" in args
@@ -4420,25 +4431,33 @@ func _process(delta: float) -> void:
 			woman_frame = "woman-sitface-%d" % (1 + int(t_now * 3.0) % 2)
 			if woman_talk_t <= 0.0:
 				woman_frame = "woman-sitface-0"
+		# Modal/UI/scripted action or conversation owns the character until completion.
+		if exam_active or act_kind != "" or (choice_panel and choice_panel.visible) or (shop_panel and shop_panel.visible) or (bag_panel and bag_panel.visible):
+			hero_running = false
+			_reset_locomotion()
+			cam_floor = lerpf(cam_floor, hero_floor, min(delta * 3.0, 1.0))
+			_set_state(t_now + delta)
+			return
 		var move := 0.0
+		var move_z := 0.0
 		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 			move -= 1.0
 		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 			move += 1.0
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) or touch_z < 0.0:
-			hero_running = true
-			_move_hero_z(-delta * 2.0)
+			move_z -= 1.0
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or touch_z > 0.0:
-			hero_running = true
-			_move_hero_z(delta * 2.0)
+			move_z += 1.0
 		if touch_move != 0.0:
 			move = touch_move
 		if control_mode == "stick" and joy_vec != Vector2.ZERO:
 			move = joy_vec.x
 			if absf(joy_vec.y) > 0.18:
-				hero_running = true
-				_move_hero_z(joy_vec.y * delta * 2.0)
-		if hero_seated and (move != 0.0 or nav_has):
+				move_z = joy_vec.y
+		if hero_level not in [0, 5, 6, 7, 8, 9, 10, 11] or (hero_level == 0 and not _near_shop_door() and hero_zoff >= -0.05):
+			move_z = 0.0
+		var input_vec := Vector2(move, move_z).limit_length(1.0)
+		if hero_seated and (input_vec.length_squared() > 0.0001 or nav_has):
 			_start_stand()
 		if hero_stand_t > 0.0:
 			hero_stand_t -= delta
@@ -4451,10 +4470,15 @@ func _process(delta: float) -> void:
 				hero_custom_z = -999.0
 				hero_custom_y = 0.0
 				hero.shaded = true  # 常驻规矩: shaded+环境光+单边轮廓
-		elif move != 0.0:
-			_cancel_nav()
-			hero_running = true  # 键盘、摇杆、触屏横移均默认跑，不必Shift
-			_move_hero(move * delta * _travel_speed())
+		elif input_vec.length_squared() > 0.0001:
+			_cancel_nav(true)
+			hero_running = true
+			var manual_step := _locomotion_step(delta, input_vec)
+			# One normalized direction: diagonal input cannot exceed the run speed.
+			if absf(input_vec.x) > 0.0001:
+				_move_hero(input_vec.x * manual_step)
+			if absf(input_vec.y) > 0.0001:
+				_move_hero_z(input_vec.y * manual_step)
 		else:
 			_nav_step(delta)
 		if Input.is_key_pressed(KEY_E) or touch_e:
@@ -8157,7 +8181,8 @@ func _show_marker(pos: Vector3) -> void:
 		click_marker.visible = true
 		click_marker_t = 0.6
 
-func _cancel_nav() -> void:
+func _cancel_nav(keep_motion := false) -> void:
+	if not keep_motion: _reset_locomotion()
 	bar_path.clear()
 	clinic_path.clear()
 	ali_path.clear()
@@ -8574,14 +8599,16 @@ func _nav_step(delta: float) -> void:
 				armed_dot = pending_dot  # 门廊进/出到位，站定可再点
 				pending_dot = ""
 		else:
-			_move_hero_z(clampf(dz, -delta * 2.0, delta * 2.0))
+			_move_hero_z(signf(dz) * _locomotion_step(delta, Vector2(0, dz), absf(dz), 2.0))
 		return
 	if not nav_has:
+		_reset_locomotion()
 		return
 	var diff := nav_x - hero_x
 	if absf(diff) < 0.06:
 		nav_has = false
 		hero_running = false
+		_reset_locomotion()
 		if nav_face != 0:
 			hero_dir = nav_face
 		if pending_dot != "":
@@ -8596,8 +8623,8 @@ func _nav_step(delta: float) -> void:
 		if hero_level == 3 and absf(hero_x - (woman_x - 0.78)) < 0.2:
 			woman_armed = true
 		return
-	var nav_spd := _travel_speed()  # 默认跑动
-	_move_hero(clampf(diff, -delta * nav_spd, delta * nav_spd))
+	var nav_step := _locomotion_step(delta, Vector2(diff, 0), absf(diff))
+	_move_hero(signf(diff) * nav_step)
 	# 被墙/铁门挡住走不动：取消导航，不原地踏步
 	if absf(hero_x - nav_prev_x) < 0.0005:
 		nav_block_t += delta
@@ -10689,7 +10716,8 @@ func _run_openingtest() -> void:
 	var x0 := hero_x
 	_nav_to(APT_X + 14.0, 1)
 	for i in 30: _nav_step(1.0 / 30.0)
-	if absf(absf(hero_x - x0) - 1.55 * EXPLORATION_RUN_MULT) > 0.25: fails += 1; print("FAIL wounded default jog dx=", hero_x - x0)
+	var wounded_expected := 1.55 * EXPLORATION_RUN_MULT
+	if absf(hero_x - x0) < wounded_expected - 0.30 or absf(hero_x - x0) > wounded_expected + 0.10: fails += 1; print("FAIL wounded default jog dx=", hero_x - x0)
 	# 回归(Hao实玩v33): 走阳台段快速点完对话不得卡死在不存在的phase12,
 	# 且步伐距离只按实际位移累计(旧版手动叠加翻倍滑步)
 	_restart_opening()
@@ -11115,9 +11143,31 @@ func _travel_speed() -> float:
 	if not hero_running or opening:
 		return sp
 	# 伤势/重甲/疲劳及义肢原修正仍生效，跑动倍率不再1.9倍冲刺。
-	if arm_state != "intact":
-		return minf(sp * EXPLORATION_RUN_MULT, 2.8)  # 现有义肢只有走帧，保留身份使用快步，待专属跑帧
+	if arm_state == "missing_wrapped" or (arm_state == "prosthetic_basic" and not prosthetic_run_ready):
+		return minf(sp * EXPLORATION_RUN_MULT, 2.8)  # 未装义肢或素材未导入：保留伤态快步
 	return sp * EXPLORATION_RUN_MULT
+
+func _reset_locomotion() -> void:
+	locomotion_speed = 0.0
+	locomotion_dir = Vector2.ZERO
+
+func _locomotion_step(delta: float, heading: Vector2, remaining := INF, cap := -1.0) -> float:
+	# Reversal starts a new physical step, not an instant full-speed flip.
+	if heading.length_squared() < 0.000001 or delta <= 0.0:
+		_reset_locomotion()
+		return 0.0
+	var direction := heading.normalized()
+	if locomotion_dir != Vector2.ZERO and locomotion_dir.dot(direction) < 0.25:
+		locomotion_speed = 0.0
+		# Reset to the contact frame so a sharp turn does not flip a full airborne stride.
+		run_dist = floorf(run_dist / (HERO_RUN_FRAME_M * 2.0)) * (HERO_RUN_FRAME_M * 2.0)
+	locomotion_dir = direction
+	var desired := _travel_speed() if cap < 0.0 else minf(_travel_speed(), cap)
+	if is_finite(remaining):
+		desired = minf(desired, sqrt(maxf(2.0 * RUN_BRAKE * remaining, 0.0)))
+	var rate := RUN_ACCEL if desired > locomotion_speed else RUN_BRAKE
+	locomotion_speed = move_toward(locomotion_speed, desired, rate * delta)
+	return minf(maxf(remaining, 0.0), locomotion_speed * delta)
 
 func _hero_speed() -> float:
 	var sp := 2.3
@@ -17855,6 +17905,7 @@ func _interior_nav_blocked(delta: float, pos: Vector2, path: Array) -> void:
 
 func _bar_nav_step(delta: float) -> void:
 	if bar_path.is_empty():
+		_reset_locomotion()
 		nav_has = false
 		hero_running = false
 		if nav_face != 0:
@@ -17871,8 +17922,8 @@ func _bar_nav_step(delta: float) -> void:
 		if bar_path.is_empty():
 			_bar_nav_step(delta)
 		return
-	var step := minf(dist, delta * _travel_speed())
-	var mv := d / dist * step
+	var step := _locomotion_step(delta, Vector2(d.x, -d.y), dist if bar_path.size() == 1 else INF)
+	var mv := d / dist * minf(dist, step)
 	if absf(mv.x) > 0.001:
 		hero_dir = 1 if mv.x > 0.0 else -1
 	var nx := clampf(hero_x + mv.x, BAR_X + 0.35, BAR_X + BAR_W - 0.35)
@@ -18733,6 +18784,7 @@ func _clinic_path_to(tx: float, tz: float) -> Array:
 
 func _clinic_nav_step(delta: float) -> void:
 	if clinic_path.is_empty():
+		_reset_locomotion()
 		nav_has = false
 		hero_running = false
 		if nav_face != 0:
@@ -18749,8 +18801,8 @@ func _clinic_nav_step(delta: float) -> void:
 		if clinic_path.is_empty():
 			_clinic_nav_step(delta)
 		return
-	var step := minf(dist, delta * _travel_speed())
-	var mv := d / dist * step
+	var step := _locomotion_step(delta, Vector2(d.x, -d.y), dist if clinic_path.size() == 1 else INF)
+	var mv := d / dist * minf(dist, step)
 	if absf(mv.x) > 0.001:
 		hero_dir = 1 if mv.x > 0.0 else -1
 	var origin := _clinic_origin()
@@ -19655,6 +19707,7 @@ func _ali_path_to(tx: float, tz: float) -> Array:
 
 func _ali_nav_step(delta: float) -> void:
 	if ali_path.is_empty():
+		_reset_locomotion()
 		nav_has = false
 		hero_running = false
 		if nav_face != 0:
@@ -19671,8 +19724,8 @@ func _ali_nav_step(delta: float) -> void:
 		if ali_path.is_empty():
 			_ali_nav_step(delta)
 		return
-	var step := minf(dist, delta * _travel_speed())
-	var mv := d / dist * step
+	var step := _locomotion_step(delta, Vector2(d.x, -d.y), dist if ali_path.size() == 1 else INF)
+	var mv := d / dist * minf(dist, step)
 	if absf(mv.x) > 0.001:
 		hero_dir = 1 if mv.x > 0.0 else -1
 	var origin := _ali_origin()
@@ -20413,6 +20466,7 @@ func _rep_path_to(tx: float, tz: float) -> Array:
 
 func _rep_nav_step(delta: float) -> void:
 	if rep_path.is_empty():
+		_reset_locomotion()
 		nav_has = false
 		hero_running = false
 		if nav_face != 0:
@@ -20429,8 +20483,8 @@ func _rep_nav_step(delta: float) -> void:
 		if rep_path.is_empty():
 			_rep_nav_step(delta)
 		return
-	var step := minf(dist, delta * _travel_speed())
-	var mv := d / dist * step
+	var step := _locomotion_step(delta, Vector2(d.x, -d.y), dist if rep_path.size() == 1 else INF)
+	var mv := d / dist * minf(dist, step)
 	if absf(mv.x) > 0.001:
 		hero_dir = 1 if mv.x > 0.0 else -1
 	var origin := _rep_origin()
@@ -24158,6 +24212,8 @@ func _arm_frame(dx: float) -> String:
 			return "hao-prosthetic_basic-%s-inspect-%d" % [dir, int(t_now * 1.2) % 3]
 		return "hao-%s-%s-%s-0" % [st, dir, pose]
 	if dx > 0.0001:
+		if st == "prosthetic_basic" and hero_running and not opening and prosthetic_run_ready:
+			return "hao-prosthetic_basic-%s-run-%d" % [dir, int(run_dist / HERO_RUN_FRAME_M) % 8]
 		var seq := [0, 1, 2, 1]
 		var phase := run_dist / 0.43 if hero_running and not opening else hero_dist / HERO_WALK_FRAME_M
 		return "hao-%s-%s-walk-%d" % [st, dir, seq[int(phase) % 4]]
