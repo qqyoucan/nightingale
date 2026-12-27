@@ -83,7 +83,7 @@ var manhole_cover: Node3D
 # v9 开场亲密戏：成年女性 + 淋浴/穿衣/沙发对话/自由交流
 var woman: Sprite3D
 var woman_blob: MeshInstance3D
-var woman_x := 107.25
+var woman_x := 108.45
 var woman_z := -1.40
 var woman_frame := "woman-sitface-0"
 var woman_flip := false
@@ -138,6 +138,7 @@ var opening_t := 0.0
 var openingdemo := false
 var openingtest := false
 var openingwalkdemo := false  # 开场行走+阳台对话推进录制钩子
+var dragdemo := false  # --dragdemo 拖尸动画直达录制钩子
 var walkcap := "after"
 var hero_seated := false
 var hero_stand_t := 0.0
@@ -632,8 +633,8 @@ var battle_mats_collected := false
 var parked_cars: Array = []
 var healthydemo := false  # 开场单一路线的演示截图钩子(eat/mural/shooting/drag)
 var v27demo := false  # v27 字体验证: 映月首句截图后退出
-var open_from_h := 4.47  # phase11 起点(餐桌西端HAO位)
-var open_from_w := 6.52  # 餐桌东端映月位
+var open_from_h := 5.07  # phase11 起点(餐桌西端HAO位)
+var open_from_w := 7.12  # 餐桌东端映月位
 var bag_panel: PanelContainer
 var bag_box: VBoxContainer
 var choice_panel: PanelContainer
@@ -731,6 +732,20 @@ var npc_dot_nodes: Array = []  # NPC互动白点池 {node,mat,info} 动态跟随
 var stall_clerks: Array = []  # {spr,stall_x}
 var pending_npc: Dictionary = {}
 var hl_npc: Dictionary = {}  # 已高亮NPC(再点才对话, Hao 2026-12-25)
+# 鼠标(Hao 2026-12-26): 悬浮只提亮微发光; 单击走近后自动交互, 不二次确认。
+# 触摸/摇杆保留原两段式, 故 direct 只由真实鼠标点击传入。
+var hover_pick: Dictionary = {}
+var hover_mouse_pos := Vector2(-9999, -9999)
+var hover_mouse_seen := false
+var auto_dot := ""
+var auto_apt := -1
+var auto_p13 := ""
+var auto_npc := false
+var auto_woman := false
+var mousetest := false
+var mousedemo := false
+var mousedemo_stage := 0
+var mousedemo_t := 0.0
 var npc_line_i := 0
 var click_marker: MeshInstance3D
 var click_marker_t := 0.0
@@ -959,6 +974,44 @@ func _pedestrianize(spr: Sprite3D) -> void:
 			spr.set_meta("frame_name", fn)
 			spr.texture = _ped_tex(fn)
 
+# 剧情NPC前不站路人(Hao 2026-12-26): 街道剧情NPC(ext_npcs)前方设避让区,
+# 路人接近时平滑绕到NPC身后车道(z更小)通过, 离开后回原车道, 不在其
+# 前方遮挡; 驻足目标落在区内时挪到区外; 前景剪影路人在主角靠近剧情
+# NPC时不出现。室内客人坐席固定不属路人, 不在此列。
+const STORY_KEEPOUT_IN := 1.5   # 此距离内完全绕到身后
+const STORY_KEEPOUT_OUT := 3.4  # 开始绕行距离
+func _story_keepout_z(x: float, z: float) -> float:
+	var out := z
+	for n in ext_npcs:
+		var spr := n["spr"] as Sprite3D
+		if not spr.visible:
+			continue
+		var nz := spr.position.z
+		if z <= nz - 0.45:
+			continue  # 已在NPC身后车道, 不挡人
+		var dx := absf(x - spr.position.x)
+		if dx >= STORY_KEEPOUT_OUT:
+			continue
+		var k := 1.0 - smoothstep(STORY_KEEPOUT_IN, STORY_KEEPOUT_OUT, dx)
+		out = minf(out, lerpf(z, nz - 0.70, k))
+	return out
+
+func _story_keepout_tx(tx: float) -> float:
+	# 驻足/行程目标落在剧情NPC前方区内: 挪到区外近侧, 不站其前方
+	for n in ext_npcs:
+		var nx := float(n["x"])
+		if absf(tx - nx) < STORY_KEEPOUT_IN + 0.3:
+			return nx + (2.2 if tx >= nx else -2.2)
+	return tx
+
+func _story_npc_near_hero(r: float) -> bool:
+	if hero_level != 0:
+		return false
+	for n in ext_npcs:
+		if absf(float(n["x"]) - hero_x) < r:
+			return true
+	return false
+
 func blob(parent: Node, pos: Vector3, sx := 0.85) -> MeshInstance3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load_tex("blob")
@@ -1065,6 +1118,7 @@ func _ready() -> void:
 		openingdemo = true
 	openingtest = "--openingtest" in args
 	openingwalkdemo = "--openingwalkdemo" in args
+	dragdemo = "--dragdemo" in args
 	audiotest = "--audiotest" in args
 	ext_test = "--exttest" in args
 	npc6demo = "--npc6demo" in args
@@ -1092,6 +1146,8 @@ func _ready() -> void:
 			menushot = a.trim_prefix("--menushot=")
 	furndemo = "--furndemo" in args
 	clicktest = "--clicktest" in args
+	mousetest = "--mousetest" in args
+	mousedemo = "--mousedemo" in args
 	stairdemo = "--stairdemo" in args
 	looptest = "--looptest" in args
 	fgdemo = "--fgdemo" in args
@@ -1845,6 +1901,11 @@ func _build_stalls_and_props() -> void:
 # 低模默认颜色非最终美术：降饱和、提粗糙度减塑料反光、压暗融入夜色。
 func _glb_instance(path: String) -> Node3D:
 	var ps: PackedScene = load(path)
+	if ps == null:
+		# 缺资产只丢这一件并报错, 不连锁中断整个室内构建
+		# (2026-12-26 诊所家具消失: 导出排除表误排 02_CLINIC 等目录)
+		push_error("GLB missing: " + path)
+		return Node3D.new()
 	return ps.instantiate() as Node3D
 
 func _tune_glb(root: Node, layer: int, desat: float, rough_min: float,
@@ -2361,17 +2422,19 @@ func _update_ambient(t: float) -> void:
 		(a["blob"] as MeshInstance3D).visible = vis
 		var aphase: float = float(a["dist"]) / float(a["stride"])
 		var flee_a: float = ord_node.flee_offset(float(a["x"])) if ord_node else 0.0
+		var ez_a := _story_keepout_z(float(a["x"]) + flee_a, float(a["z"]))
 		spr.position = Vector3(float(a["x"]) + flee_a,
-			float(a["feet"]) + float(a["half_h"]) - 0.05, a["z"])
+			float(a["feet"]) + float(a["half_h"]) - 0.05, ez_a)
 		spr.flip_h = int(a["dir"]) < 0 or flee_a < -0.4
 		_anim_smooth(spr, aphase)  # 驻足 dist 不增=帧冻结不跳帧
 		(a["blob"] as MeshInstance3D).position = Vector3(float(a["x"]) + flee_a,
-			float(a["feet"]) + 0.02, float(a["z"]) + 0.05)
+			float(a["feet"]) + 0.02, ez_a + 0.05)
 	# 货车跟随推车人（index 2），轻微颠簸
 	var pusher: Dictionary = ambient[2]
 	cart_root.visible = bool(pusher["active"]) and street_vis and bool(pusher.get("life_on", true))
 	cart_root.position = Vector3(float(pusher["x"]) + 1.28,
-		abs(sin(float(pusher["dist"]) * 6.0)) * 0.012, float(pusher["z"]))
+		abs(sin(float(pusher["dist"]) * 6.0)) * 0.012,
+		_story_keepout_z(float(pusher["x"]) + 1.28, float(pusher["z"])))
 	cart_root.rotation.z = sin(float(pusher["dist"]) * 6.0) * 0.008
 
 # 白天城市生活: 目的性行人(从街端/店门出发 -> 摊位/店门驻足 -> 离开),
@@ -2391,7 +2454,7 @@ func _build_life_agents() -> void:
 		_register_char_lighting(spr, PED_BASE, 0.85, b)
 		life_agents.append({"spr": spr, "blob": b, "z": z,
 			"kind": kinds[i].trim_prefix("amb_"),
-			"x": -30.0 + float(i) * 5.5, "tx": LIFE_TARGETS[i % LIFE_TARGETS.size()],
+			"x": -30.0 + float(i) * 5.5, "tx": _story_keepout_tx(LIFE_TARGETS[i % LIFE_TARGETS.size()]),
 			"state": "walk", "pause_t": 0.0, "wait": 0.0,
 			"speed": 0.72 + float(i % 3) * 0.14, "dist": float(i) * 3.1,
 			"half_h": 44.0 * 0.0405 / 2.0, "stride": 0.105 if kinds[i] == "amb_old" else 0.141, "dir": 1})
@@ -2415,11 +2478,11 @@ func _update_life_agents(dt: float) -> void:
 					a["x"] = -35.0 if i % 2 == 0 else 35.0
 					if sched_node:
 						var plan: Dictionary = sched_node.resident_plan(i, p14_clock)
-						a["tx"] = float(plan["tx"])
+						a["tx"] = _story_keepout_tx(float(plan["tx"]))
 						a["role"] = String(plan["role"])
 						a["plan_pause"] = float(plan["pause"])
 					else:
-						a["tx"] = LIFE_TARGETS[rng.randi() % LIFE_TARGETS.size()]
+						a["tx"] = _story_keepout_tx(LIFE_TARGETS[rng.randi() % LIFE_TARGETS.size()])
 					a["state"] = "walk"
 				else:
 					a["wait"] = 5.0
@@ -2469,10 +2532,11 @@ func _update_life_agents(dt: float) -> void:
 		var vis: bool = street_vis and not (battle_active and absf(x - BT_ARENA_X) < 9.5)
 		spr.visible = vis
 		blob_mi.visible = vis
-		spr.position = Vector3(x, float(a["half_h"]) - 0.06, a["z"])
+		var ez_l := _story_keepout_z(x, float(a["z"]))  # 剧情NPC前绕后/不驻足前方
+		spr.position = Vector3(x, float(a["half_h"]) - 0.06, ez_l)
 		spr.flip_h = int(a["dir"]) < 0
 		_anim_smooth(spr, float(a["dist"]) / float(a["stride"]))
-		blob_mi.position = Vector3(x, 0.02, float(a["z"]) + 0.02)
+		blob_mi.position = Vector3(x, 0.02, ez_l + 0.02)
 
 func _build_citylife() -> void:
 	# 雨天行人不再打伞(Hao 2026-12-24 定): 程序像素伞层已删除, 保留人少快步/滴水/溅水
@@ -2650,7 +2714,7 @@ func _build_cameras_and_viewports() -> void:
 	zone_label.visible = not pano
 	layer.add_child(zone_label)
 	var caption := Label.new()
-	caption.text = "NIGHTINGALE · 点击移动 · 靠近物件标记才显，点物件互动 · 双指放大"
+	caption.text = "NIGHTINGALE · 鼠标悬浮高亮 · 单击走近互动 · 双指放大"
 	caption.position = Vector2(12, VIEW.y - 24)
 	caption.z_index = 100
 	caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -3314,7 +3378,13 @@ func _sync_pickup_nodes() -> void:
 	if apt_furn_refs.has("bag"):
 		(apt_furn_refs["bag"] as Node3D).visible = not clues_examined.has("bag")
 
+# Hao 2026-12-26: 家里无生活功能互动点删除——如厕(3)/洗漱(4)/洗菜(6)/
+# 床头灯(14)只有一句台词、无任何状态后果。条目保留占位保索引稳定
+# (全工程按索引引用), 永久done=不显示/不可点/摇杆不选, 等同删除。
+const APT_DOT_REMOVED := [3, 4, 6, 14]
 func _apt_dot_done(i: int) -> bool:
+	if i in APT_DOT_REMOVED:
+		return true
 	# v24：与橙点/阶段目标重复的白点，处理完同步消失；
 	# 烹饪/进食无食材无餐时消失，买到食材/餐后重新出现（可重复生活）。
 	# 出门/淋浴/沙发/床/抽烟等可重复设施白点保留。
@@ -3393,7 +3463,7 @@ func _set_state(t: float) -> void:
 		hero_x = -24.0 + t * 3.2  # 走满连续三屏街道
 		hero_dir = 1
 	elif flickerdemo:
-		hero_x = APT_X + 15.9 + t * 0.32  # 阳台慢移: 地板/地毯/血迹/栏杆共面与透明层序
+		hero_x = APT_X + 17.1 + t * 0.32  # 阳台慢移: 地板/地毯/血迹/栏杆共面与透明层序
 		hero_dir = 1
 	elif camdemo:
 		hero_x = -8.5 + t * 1.7  # 商铺段 5 秒真实横移
@@ -3539,7 +3609,8 @@ func _set_state(t: float) -> void:
 			x += signf(x - BT_ARENA_X) * clear * 9.0
 		if ord_node:
 			x += ord_node.flee_offset(x)  # P4-D 事件/对峙时民众避让逃开
-		s.position = Vector3(x, n["half_h"] - 0.06, n["z"])
+		var ez := _story_keepout_z(x, float(n["z"]))  # 剧情NPC前绕后通过
+		s.position = Vector3(x, n["half_h"] - 0.06, ez)
 		if absf(x) > 30.0:
 			n["life_on"] = ni < int(round(float(npcs.size()) * ped_dens))
 		var npc_vis := bool(n.get("life_on", true)) \
@@ -3548,7 +3619,7 @@ func _set_state(t: float) -> void:
 		(n["blob"] as MeshInstance3D).visible = npc_vis
 		s.flip_h = dir < 0
 		_anim_smooth(s, nphase)
-		(n["blob"] as MeshInstance3D).position = Vector3(x, 0.02, n["z"] + 0.02)
+		(n["blob"] as MeshInstance3D).position = Vector3(x, 0.02, ez + 0.02)
 	_update_ambient(t)
 	_update_traffic(t, dt_state)
 	if sched_node: sched_node.tick()
@@ -3595,10 +3666,10 @@ func _set_state(t: float) -> void:
 			(pc as Node3D).visible = absf((pc as Node3D).position.x - BT_ARENA_X) > 8.0
 	for bc in below_cars:  # 高空下方街道车流光带缓慢移动
 		var bn := bc["node"] as MeshInstance3D
-		bn.position.x = APT_X + 8.0 + fmod(bc["off"] + t * bc["sp"], 30.0)
-	# 前景行人
+		bn.position.x = APT_X + 9.2 + fmod(bc["off"] + t * bc["sp"], 30.0)
+	# 前景行人(主角靠近剧情NPC时不出现, 不在其前方遮挡)
 	var fx := 30.0 - fmod(t * 1.25, 64.0)
-	fg_walker.visible = not battle_active
+	fg_walker.visible = not battle_active and not _story_npc_near_hero(10.0)
 	fg_walker.position = Vector3(fx, 0.45, 10.6)
 	fg_walker.flip_h = true
 	_anim_smooth(fg_walker, t * 1.25 / 0.156)
@@ -3727,21 +3798,24 @@ func _set_state(t: float) -> void:
 		Projection(refl_cam.global_transform.affine_inverse())
 	ground_mat.set_shader_parameter("refl_vp", vp)
 	ground_mat.set_shader_parameter("cam_pos", cam.position)
+	_refresh_mouse_hover()
 	for di in apt_dots.size():
 		var dd: Dictionary = apt_dots[di]
 		var done_a := _apt_dot_done(di)
 		if done_a:
 			if armed_apt == di: armed_apt = -1
 			if pending_apt == di: pending_apt = -1
-		var keep_a := not done_a and (armed_apt == di or pending_apt == di)
+		var hover_a := _hover_is("apt", "", di)
+		var keep_a := not done_a and (armed_apt == di or pending_apt == di or hover_a)
 		var fade_a := _dot_fade(absf(hero_x - float(dd["stand"])), keep_a)
 		# v25 白色涟漪点慢闪（周期约2.9秒）；同物件黄感叹号在场时白涟漪点让位
 		var orange_on := _apt_orange_active(dd)
 		var a_arm := armed_apt == di
-		var pulse := ((0.82 + 0.18 * sin(t * 9.0)) if a_arm else \
+		var pulse := 1.0 if hover_a else ((0.82 + 0.18 * sin(t * 9.0)) if a_arm else \
 			0.72 + 0.26 * sin(t * 2.2 + float(di) * 0.7)) * fade_a
+		# 悬浮仅同色提亮(>1吃bloom微发光), 不变色不放大
 		_outline_alpha(dd, pulse,
-			Color(0.45, 0.95, 1.0) if a_arm else Color.TRANSPARENT)
+			Color(1.45, 1.45, 1.45) if hover_a else (Color(0.45, 0.95, 1.0) if a_arm else Color.TRANSPARENT))
 		# 安全屋设施小圆点慢扩散提示(Hao 2026-12-25恢复): 普通靠近2m内显,
 		# 任务黄点在场时让位(重合只启用任务点), 处理完撤点
 		_outline_visible(dd, hero_level == 3 and not done_a and not orange_on \
@@ -3749,7 +3823,8 @@ func _set_state(t: float) -> void:
 	for di in click_dots.size():
 		var cd: Dictionary = click_dots[di]
 		var armed := armed_dot == String(cd["id"])
-		var keep_c := armed or pending_dot == String(cd["id"])
+		var hover_c := _hover_is("dot", String(cd["id"]))
+		var keep_c := armed or pending_dot == String(cd["id"]) or hover_c
 		var cdist2 := absf(hero_x - float(cd["stand"]))
 		if int(cd["level"]) == 5:
 			cdist2 = Vector2(hero_x, hero_bar_z).distance_to(
@@ -3766,12 +3841,14 @@ func _set_state(t: float) -> void:
 		var quest_c := _dot_is_quest(String(cd["id"]))
 		var fade_c := _dot_fade(cdist2, keep_c or quest_c)
 		var outdoor_c := _is_outdoor_level(int(cd["level"]))
-		var pulse2 := ((0.82 + 0.18 * sin(t * 9.0)) if armed else \
+		var pulse2 := 1.0 if hover_c else ((0.82 + 0.18 * sin(t * 9.0)) if armed else \
 			(0.95 if outdoor_c else 0.85 + 0.15 * sin(t * 2.2 \
 			+ float(di) * 0.7))) * fade_c
 		var base_col := Color(1.0, 0.88, 0.25) if quest_c else Color(1, 1, 1)
-		if armed and not quest_c:
-			base_col = Color(0.45, 0.95, 1.0)  # 高亮青色
+		if hover_c:
+			base_col = Color(base_col.r * 1.45, base_col.g * 1.45, base_col.b * 1.45)
+		elif armed and not quest_c:
+			base_col = Color(0.45, 0.95, 1.0)  # 触摸/摇杆高亮青色
 		base_col.a = pulse2
 		_mark_set_color(cd["mat"], base_col, t)
 		var cnode := cd["node"] as MeshInstance3D
@@ -3779,10 +3856,10 @@ func _set_state(t: float) -> void:
 			(cd["pos"] as Vector3).y + (0.22 if outdoor_c else \
 				sin(t * 2.2 + float(di) * 0.7) * 0.035),
 			(cd["pos"] as Vector3).z + 1.6)  # 室内浮动/户外涟漪扩散; 前移免被招牌吃掉
-		cnode.scale = Vector3.ONE * (1.75 if armed else 1.0)
+		cnode.scale = Vector3.ONE * (1.0 if hover_c else (1.75 if armed else 1.0))
 		var dot_ok := _dot_available(cd) and not opening and not exam_active and act_kind == "" and not menu_active
 		cnode.visible = not pano and dot_ok and fade_c > 0.02 \
-			and (quest_c or _dot_is_key(String(cd["id"])) or armed)
+			and (quest_c or _dot_is_key(String(cd["id"])) or armed or hover_c)
 	_stick_highlight()
 	_update_npc_dots(t)
 	_update_stick_ui()
@@ -3795,16 +3872,17 @@ func _set_state(t: float) -> void:
 			if p13_armed == String(pd["id"]): p13_armed = ""
 			if p13_pending == String(pd["id"]): p13_pending = ""
 		var parmed := not done and p13_armed == String(pd["id"])
-		var keep_p := parmed or (not done and p13_pending == String(pd["id"]))
+		var hover_p := _hover_is("p13", String(pd["id"]))
+		var keep_p := parmed or hover_p or (not done and p13_pending == String(pd["id"]))
 		var cdist := absf(hero_x - float(pd["stand"]))
 		var fade_p := _dot_fade(cdist, true)  # 线索=任务类, 黄标无距离限制
 		# v25 黄色感叹号慢闪，与白涟漪点区分；处理完消失（v24规则）
-		var pp := ((0.82 + 0.18 * sin(t * 9.0)) if parmed else \
+		var pp := 1.0 if hover_p else ((0.82 + 0.18 * sin(t * 9.0)) if parmed else \
 			0.82 + 0.18 * sin(t * 2.2)) * fade_p
 		_outline_alpha(pd, pp,
-			Color(1.0, 0.9, 0.3) if parmed else Color.TRANSPARENT)
+			Color(1.45, 1.19, 0.22) if hover_p else (Color(1.0, 0.9, 0.3) if parmed else Color.TRANSPARENT))
 		for onode in pd.get("outlines", []):
-			(onode as Node3D).scale = Vector3.ONE * (1.45 if parmed else 1.0)
+			(onode as Node3D).scale = Vector3.ONE * (1.0 if hover_p else (1.45 if parmed else 1.0))
 		_outline_visible(pd, story_dead and hero_level == 3 and not done \
 			and act_kind == "" and not battle_active and not opening and not exam_active and not menu_active and fade_p > 0.02)
 		if story_dead and not done and cdist < nearest_clue:
@@ -3819,7 +3897,7 @@ func _set_state(t: float) -> void:
 				clue_hint_label.text = "◇ 线索在%s · 约 %.0f 米" % \
 					["东边 →" if nearest_dir > 0 else "← 西边", nearest_clue]
 			elif p13_armed != "":
-				clue_hint_label.text = "◇ 再点黄色圆点查看"
+				clue_hint_label.text = "◇ 点黄色圆点查看"
 			else:
 				clue_hint_label.text = "◇ 黄色圆点是线索 · 走近点物件"
 		else:
@@ -3859,6 +3937,9 @@ func _set_state(t: float) -> void:
 	_apply_indoor_transition()
 	_update_audio_mix(0.016)
 	_apply_all_char_lighting(t)  # 全角色统一光影(位置/帧已更新后)
+	if _hover_is("woman") and woman and woman.visible:
+		woman.modulate = Color(woman.modulate.r * 1.28, woman.modulate.g * 1.28,
+			woman.modulate.b * 1.28, woman.modulate.a)
 	_chatter_layout_bubbles()
 	for guests_node in [bar_guests, clinic_guests, ali_guests, rep_guests]:
 		if guests_node: guests_node.layout_bubbles()
@@ -4019,6 +4100,22 @@ func _process(delta: float) -> void:
 				shot_level = 0; hero_fixed = -19.2; hero_level = 0; hero_x = -19.2
 			elif shot_name == "ext-npc-civil2":
 				shot_level = 0; hero_fixed = 12.6; hero_level = 0; hero_x = 12.6
+			elif shot_name == "ext-story-keepout":
+				# 路人避让剧情NPC验收: 线人x=-6, 前方车道路人摆接近/正前/离开三位
+				shot_level = 0; hero_fixed = -6.9; hero_level = 0; hero_x = -6.9
+				p14_clock = _ext_day() * 1440 + 10 * 60
+				var want := [-8.6, -6.0, -3.6, -5.2]
+				for pi in want.size():
+					var pn: Dictionary = npcs[pi]
+					pn["off"] = fposmod((want[pi] + 32.0) \
+						- fixed_t * float(pn["speed"]) * float(pn["dir"]), 64.0)
+					pn["life_on"] = true
+				for li in life_agents.size():
+					var la: Dictionary = life_agents[li]
+					la["wait"] = 0.0
+					la["x"] = -11.0 + float(li) * 1.7
+					la["tx"] = _story_keepout_tx(-6.3)
+					la["state"] = "walk"
 			elif shot_name == "ext-ruin-section":
 				_ruin_ensure_day()
 				shot_level = 12; hero_fixed = RUIN_X + 14.0
@@ -4039,8 +4136,8 @@ func _process(delta: float) -> void:
 				hero_floor = float(RUIN_FLOOR_Y[ruin_floor]); cam_floor = hero_floor
 				indoor_factor = 1.0; ruin_root.visible = true
 			elif shot_name == "ext-tv":
-				shot_level = 3; apt_shot = 8.2
-				hero_level = 3; hero_x = APT_X + 8.2; indoor_factor = 1.0
+				shot_level = 3; apt_shot = 9.4
+				hero_level = 3; hero_x = APT_X + 9.4; indoor_factor = 1.0
 				p14_clock = _ext_day() * 1440 + 8 * 60
 				_ext_watch_tv()
 			_ext_tick(0.016)
@@ -4056,7 +4153,7 @@ func _process(delta: float) -> void:
 			exam_active = false
 			_apply_level_visibility()
 		if shot_name == "pickup-gone" and shot_frame == 8:
-			story_dead = true; hero_level = 3; apt_shot = 10.9; hero_x = APT_X + 10.9
+			story_dead = true; hero_level = 3; apt_shot = 12.1; hero_x = APT_X + 12.1
 			indoor_factor = 1.0
 			clues_examined["token"] = true
 			_sync_pickup_nodes()
@@ -4193,6 +4290,10 @@ func _process(delta: float) -> void:
 		_run_scripted_demo()
 	elif looptest:
 		_run_looptest()
+	elif mousetest:
+		_run_mousetest()
+	elif mousedemo:
+		_run_mousedemo(delta)
 	elif clicktest:
 		_run_clicktest()
 	elif clickdemo:
@@ -4345,6 +4446,8 @@ func _process(delta: float) -> void:
 		_run_openingtest()
 	elif v15demo:
 		_run_v15demo()
+	elif dragdemo:
+		_run_dragdemo()
 	elif openingwalkdemo:
 		_run_openingwalkdemo()
 	elif openingdemo:
@@ -5500,9 +5603,9 @@ func _zone_name() -> String:
 		var lx := hero_x - APT_X
 		if lx < 1.6: return "安全屋 · 玄关"
 		if lx < 3.7: return "安全屋 · 卫生间"
-		if lx < 6.6: return "安全屋 · 厨房"
-		if lx < 9.5: return "安全屋 · 起居"
-		if lx < 15.3: return "安全屋 · 卧室"
+		if lx < 7.8: return "安全屋 · 厨房"
+		if lx < 10.7: return "安全屋 · 起居"
+		if lx < 16.5: return "安全屋 · 卧室"
 		return "安全屋 · 露台"
 	if hero_level == 2:
 		return "地下通道" if hero_x > -39.6 else "捷徑樓梯 → 安全屋"
@@ -5610,7 +5713,7 @@ func _move_hero(dx: float) -> void:
 			return  # 走楼梯中不横移打断
 		hero_x = clamp(nx, RUIN_X + 0.6, RUIN_X + RUIN_W - 0.6)
 	elif hero_level == 3:
-		hero_x = clamp(nx, APT_X + 0.45, APT_X + 19.9)
+		hero_x = clamp(nx, APT_X + 0.45, APT_X + 21.1)
 	elif hero_level == 0:
 		if hero_zoff < -0.35:
 			nx = hero_x  # 在凹门廊内先退回行走带再横移，不穿门垛
@@ -6579,8 +6682,10 @@ func _run_scripted_demo() -> void:
 
 # ================= 安全屋公寓（Hao layout.png 严格布置） =================
 # 14.5m宽 × 3.6m深 × 净高2.7m，六区自左至右：
-# 玄关0-1.6 / 卫生间1.6-3.7 / 厨房餐桌3.7-6.6 / 起居书桌6.6-9.5 /
-# 卧室9.5-15.3（2026-12-25 Hao扩大一倍，原2.9m->5.8m）/ 阳台15.3-20.3。
+# 玄关0-1.6 / 卫生间1.6-3.7 / 厨房餐桌3.7-7.8 / 起居7.8-10.7 /
+# 卧室10.7-16.5 / 阳台16.5-21.5（2026-12-26 Hao: 桌冰箱太近误点,
+# 厨房东界插入+1.2m扩房, 东侧整体东移相对布局不变; 餐桌再东移0.6,
+# 冰箱站位4.21/餐桌站位5.07相距0.86m, 点击矩形不再重叠）。
 # 前墙剖开、家具后侧、主角前侧连续通行带≥1.1m、门口≥0.9m。
 # 白点16个（游戏内无编号无常驻文字），点击自动走位转向；
 # 本批只验收空间与通行，人物交互动作下一批。
@@ -6981,7 +7086,7 @@ func _build_apartment() -> void:
 	var conc := _mat_tex("bench_concrete", 0.9)
 	var dark := mat_color(Color(0.10, 0.10, 0.12), 0.95)
 	# 地面：木地板全屋 + 卫生间瓷砖段 + 阳台混凝土段
-	box(apt_root, Vector3(APT_X + 7.65, -0.05, 0), Vector3(15.3, 0.1, 3.6), wood_floor)
+	box(apt_root, Vector3(APT_X + 8.25, -0.05, 0), Vector3(16.5, 0.1, 3.6), wood_floor)
 	# 卫生间防水地砖段：与木地板齐平（顶面 y=0.012 微高防溢水），
 	# 两侧门口石材门槛分界、淋浴/池前湿痕反光、地漏、墙脚踢脚砖
 	box(apt_root, Vector3(APT_X + 2.65, -0.004, 0), Vector3(2.1, 0.032, 3.6),
@@ -7018,17 +7123,17 @@ func _build_apartment() -> void:
 		box(apt_root, Vector3(APT_X + 2.30, 0.023, -0.465 + i * 0.03),
 			Vector3(0.11, 0.004, 0.012), stone)
 	# 大露台板：x15.3-20.3 向东扩、向镜头加深至z=3.4，下方高空悬挑
-	box(apt_root, Vector3(APT_X + 17.80, -0.10, 0.8), Vector3(5.0, 0.2, 5.2), conc)
+	box(apt_root, Vector3(APT_X + 19, -0.10, 0.8), Vector3(5.0, 0.2, 5.2), conc)
 	# 闪烁根修: 原木地板条与后加露台地砖顶面同为y=0.0245完全共面,
 	# 移动镜头时两贴图z-fighting交替闪烁。地砖为现行设计, 木条删除。
 	# 后墙（净高2.7）+ 卫生间瓷砖墙面 + 天花（后半，剖面）
-	box(apt_root, Vector3(APT_X + 7.65, 1.35, -1.85), Vector3(15.3, 2.7, 0.18), plaster)
+	box(apt_root, Vector3(APT_X + 8.25, 1.35, -1.85), Vector3(16.5, 2.7, 0.18), plaster)
 	box(apt_root, Vector3(APT_X + 2.65, 1.35, -1.74), Vector3(2.1, 2.7, 0.06), tile)
-	box(apt_root, Vector3(APT_X + 7.65, 2.78, -0.9), Vector3(15.3, 0.16, 1.9), dark)
+	box(apt_root, Vector3(APT_X + 8.25, 2.78, -0.9), Vector3(16.5, 0.16, 1.9), dark)
 	# 西墙（玄关，捷径栅门在西端）/ 阳台东端无墙
 	box(apt_root, Vector3(APT_X - 0.05, 1.35, -0.9), Vector3(0.18, 2.7, 1.9), plaster)
 	# 隔断：卫生间两侧、卧室西侧——后段封死，前侧留≥0.9m门口，真实门洞
-	for px in [1.6, 3.7, 9.5]:
+	for px in [1.6, 3.7, 10.7]:
 		box(apt_root, Vector3(APT_X + px, 1.35, -1.05), Vector3(0.14, 2.7, 1.6),
 			plaster_cool if px < 4.0 else plaster)
 		box(apt_root, Vector3(APT_X + px, 2.5, 0.65), Vector3(0.14, 0.4, 1.5),
@@ -7040,8 +7145,8 @@ func _build_apartment() -> void:
 	var city2 := mat_color(Color(0.04, 0.055, 0.085), 1.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
-	for spec in [[4.0, 9.0, -18.0], [8.5, 12.0, -20.0], [13.0, 10.0, -17.0],
-			[17.5, 13.0, -19.0], [21.5, 9.0, -16.0]]:
+	for spec in [[4.0, 9.0, -18.0], [9.7, 12.0, -20.0], [14.2, 10.0, -17.0],
+			[18.7, 13.0, -19.0], [22.7, 9.0, -16.0]]:
 		box(apt_root, Vector3(APT_X + spec[0], spec[1] / 2.0 - 7.0, spec[2]),
 			Vector3(5.2, spec[1], 3.0), city if int(spec[0]) % 2 == 0 else city2)
 		for w in 26:
@@ -7058,15 +7163,15 @@ func _build_apartment() -> void:
 	strip.emission_enabled = true
 	strip.emission = Color(1.0, 0.30, 0.22)
 	strip.emission_energy_multiplier = 1.5
-	box(apt_root, Vector3(APT_X + 22.40, 5.0, -16.5), Vector3(0.32, 8.0, 0.2), strip)
+	box(apt_root, Vector3(APT_X + 23.6, 5.0, -16.5), Vector3(0.32, 8.0, 0.2), strip)
 	# 阳台下方街道车辆（远景小车，冷光）
 	var street_car := _glb_instance("res://assets_p0/vehicles/sedan.glb")
-	street_car.position = Vector3(APT_X + 25.90, -8.6, -11.0)
+	street_car.position = Vector3(APT_X + 27.1, -8.6, -11.0)
 	street_car.rotation.y = PI / 2.0
 	street_car.scale = Vector3(1.20, 1.12, 1.725)
 	apt_root.add_child(street_car)
 	_tune_glb(street_car, L_WORLD, 0.5, 0.5, Color(0.7, 0.76, 0.88))
-	omni(apt_root, Vector3(APT_X + 18.10, 2.0, 1.4), Color(0.45, 0.65, 1.0), 1.5, 8.0)
+	omni(apt_root, Vector3(APT_X + 19.3, 2.0, 1.4), Color(0.45, 0.65, 1.0), 1.5, 8.0)
 	# ---- 01 玄关：入户门/鞋柜/挂衣架/门禁 ----
 	# 生活逻辑重排(2026-12-25 Hao判穿模): 门西侧净空, 鞋柜贴东隔断, 衣帽架鞋柜前东角, 逐件footprint不重叠
 	apt_furn_refs["doorway"] = _furn(apt_root, "doorway_front", 0.12, -1.70, 1.7)
@@ -7111,30 +7216,30 @@ func _build_apartment() -> void:
 	# 餐桌横放(Hao 2026-12-25令重新摆放家具贴合人物): 桌长轴横向(rot0), 人物坐两端
 	# 桌footprint x[4.55,6.32]z[-0.59,0.35]; 西椅x[4.02,4.42]东椅x[6.42,6.82]间隙0.13膝入桌下
 	# 两椅z[-0.32,0.08]中心-0.12对齐桌心; 桌前沿z0.35通行带z0.9净空0.55; 东椅不撞沙发x6.85
-	apt_furn_refs["table_dine"] = _furn(apt_root, "table", 4.55, 0.35, 1.78, 0.0)
+	apt_furn_refs["table_dine"] = _furn(apt_root, "table", 5.15, 0.35, 1.78, 0.0)
 	var west_setting := _make_dine_setting(apt_furn_refs["table_dine"], 0.22)
 	apt_dine_w = west_setting["setting"]; apt_dine_meal = west_setting["meal"]; apt_dine_snack = west_setting["snack"]
 	var east_setting := _make_dine_setting(apt_furn_refs["table_dine"], 0.64)
 	apt_dine_e = east_setting["setting"]; (east_setting["snack"] as Node3D).visible = false
 	# 椅GLB局部x[0,0.2]z[-0.2,0]缩放1.98: 西椅rot+90 footprint x[origin-0.40,origin]z[origin-0.40,origin]
 	# 东椅rot-90 footprint x[origin,origin+0.40]z[origin,origin+0.40]
-	apt_chair_w = _furn(apt_root, "chair", 4.42, 0.08, 1.68, PI / 2.0)  # 西端椅朝东(HAO)
-	apt_chair_e = _furn(apt_root, "chair", 6.42, -0.32, 1.68, -PI / 2.0)  # 东端椅朝西(映月)
-	omni(apt_root, Vector3(APT_X + 5.1, 2.4, -0.5), Color(1.0, 0.74, 0.46), 2.0, 6.0)
+	apt_chair_w = _furn(apt_root, "chair", 5.02, 0.08, 1.68, PI / 2.0)  # 西端椅朝东(HAO)
+	apt_chair_e = _furn(apt_root, "chair", 7.02, -0.32, 1.68, -PI / 2.0)  # 东端椅朝西(映月)
+	omni(apt_root, Vector3(APT_X + 5.7, 2.4, -0.5), Color(1.0, 0.74, 0.46), 2.0, 6.0)
 	# ---- 04 起居/书桌：沙发/电视/桌PC/收音机/地毯/落地灯 ----
-	_furn(apt_root, "rug_rectangle", 8.30, -0.28, 0.75, PI / 2.0)  # 地毯沙发-茶几-T V之间
+	_furn(apt_root, "rug_rectangle", 9.5, -0.28, 0.75, PI / 2.0)  # 地毯沙发-茶几-T V之间
 	# 沙发朝东(靠背西 x[6.85,7.55] z[-1.83,-0.15]), 茶几居中, 电视东端朝西: 真看电视布局
-	apt_furn_refs["sofa"] = _furn(apt_root, "lounge_sofa", 7.55, -0.15, 1.45, PI / 2.0,
+	apt_furn_refs["sofa"] = _furn(apt_root, "lounge_sofa", 8.75, -0.15, 1.45, PI / 2.0,
 		0.0, 0.62, Color(0.60, 0.55, 0.52))  # 靠背carpet条纹压暗去饱和, 不再像立着的毯子
 	# 真毯子翻平: 平铺座面南半+垂搭南扶手, 不立着(Hao 2026-12-25)
 	var blanket_m := _mat_tex("bench_cloth", 0.95, 0.0, Vector3(0.8, 0.8, 1),
 		Color(0.52, 0.34, 0.30))
 	apt_prop_refs["apt_sofa"] = [
-		box(apt_root, Vector3(APT_X + 7.20, 0.46, -0.48), Vector3(0.62, 0.045, 0.62), blanket_m),
-		box(apt_root, Vector3(APT_X + 7.20, 0.30, -0.14), Vector3(0.62, 0.34, 0.04), blanket_m)]  # 毯子随沙发
-	_furn(apt_root, "side_table", 8.15, -0.60, 1.2, PI / 2.0)  # 茶几 x[7.84,8.15]
-	_furn(apt_root, "side_table", 9.38, -0.60, 1.25, PI / 2.0)  # 电视柜 x[9.06,9.38]
-	apt_furn_refs["tv"] = _furn(apt_root, "television_modern", 9.22, -0.99, 1.25, -PI / 2.0, 0.47)
+		box(apt_root, Vector3(APT_X + 8.4, 0.46, -0.48), Vector3(0.62, 0.045, 0.62), blanket_m),
+		box(apt_root, Vector3(APT_X + 8.4, 0.30, -0.14), Vector3(0.62, 0.34, 0.04), blanket_m)]  # 毯子随沙发
+	_furn(apt_root, "side_table", 9.35, -0.60, 1.2, PI / 2.0)  # 茶几 x[7.84,8.15]
+	_furn(apt_root, "side_table", 10.58, -0.60, 1.25, PI / 2.0)  # 电视柜 x[9.06,9.38]
+	apt_furn_refs["tv"] = _furn(apt_root, "television_modern", 10.42, -0.99, 1.25, -PI / 2.0, 0.47)
 	# 电视开着：屏幕自发光（节目画面色块随时间切换，见 _set_state），
 	# 冷光溢到沙发/地面，与电视闷声对应
 	tv_screen_mat = StandardMaterial3D.new()
@@ -7143,107 +7248,107 @@ func _build_apartment() -> void:
 	tv_screen_mat.emission_enabled = true
 	tv_screen_mat.emission = Color(0.55, 0.68, 0.92)
 	tv_screen_mat.emission_energy_multiplier = 1.6
-	var tv_scr := quad(apt_root, Vector3(APT_X + 9.12, 0.82, -0.99), Vector2(0.84, 0.50),
+	var tv_scr := quad(apt_root, Vector3(APT_X + 10.32, 0.82, -0.99), Vector2(0.84, 0.50),
 		tv_screen_mat)
 	tv_scr.rotation.y = -PI / 2.0  # 屏幕朝西对沙发
-	tv_light = omni(apt_root, Vector3(APT_X + 8.85, 0.95, -0.99),
+	tv_light = omni(apt_root, Vector3(APT_X + 10.05, 0.95, -0.99),
 		Color(0.55, 0.68, 0.95), 0.55, 3.2, false, false)
 	apt_prop_refs["apt_tv"] = [tv_scr, tv_light]  # 屏幕/电视光随电视
 	# 书桌移卧室西段(衣柜-床之间贴后墙), 起居只留沙发茶几电视
 	# 电脑桌椅整体放大(Hao 2026-12-25 判太小): 桌高0.57->0.75m 宽1.08->1.40m,
 	# 椅高0.67->0.85m, 屏幕/键盘/书同步放大上桌(桌面y=0.62)
-	apt_furn_refs["desk"] = _furn(apt_root, "desk", 10.66, -1.10, 1.62)  # x[10.64,12.04] z[-1.83,-0.76]
-	apt_furn_refs["screen"] = _furn(apt_root, "computer_screen", 10.99, -1.55, 1.5, 0.0, 0.62)
-	apt_furn_refs["keyboard"] = _furn(apt_root, "computer_keyboard", 11.10, -1.05, 1.45, 0.0, 0.62)
-	_furn(apt_root, "chair_desk", 11.68, 0.0, 1.72, PI)  # 椅朝书桌 x[11.00,11.68] z[-0.62,0.0]
+	apt_furn_refs["desk"] = _furn(apt_root, "desk", 11.86, -1.10, 1.62)  # x[10.64,12.04] z[-1.83,-0.76]
+	apt_furn_refs["screen"] = _furn(apt_root, "computer_screen", 12.19, -1.55, 1.5, 0.0, 0.62)
+	apt_furn_refs["keyboard"] = _furn(apt_root, "computer_keyboard", 12.3, -1.05, 1.45, 0.0, 0.62)
+	_furn(apt_root, "chair_desk", 12.88, 0.0, 1.72, PI)  # 椅朝书桌 x[11.00,11.68] z[-0.62,0.0]
 	_furn(apt_root, "radio", 4.78, -1.62, 1.0, 0.0, 0.72)  # 收音机厨房台面后角
-	_furn(apt_root, "lamp_round_floor", 6.65, -1.62, 1.5)  # 落地灯沙发靠背北角外
-	_furn(apt_root, "books", 10.74, -1.32, 1.35, 0.3, 0.62)
-	omni(apt_root, Vector3(APT_X + 8.0, 2.35, -0.4), Color(1.0, 0.74, 0.48), 1.9, 6.5)
+	_furn(apt_root, "lamp_round_floor", 7.85, -1.62, 1.5)  # 落地灯沙发靠背北角外
+	_furn(apt_root, "books", 11.94, -1.32, 1.35, 0.3, 0.62)
+	omni(apt_root, Vector3(APT_X + 9.2, 2.35, -0.4), Color(1.0, 0.74, 0.48), 1.9, 6.5)
 	# ---- 05 卧室（扩大一倍 9.5-15.3）：衣柜西/床中东/床头柜东，家具疏开 ----
-	apt_furn_refs["wardrobe"] = _furn(apt_root, "bookcase_closed_doors", 9.60, -1.28, 1.85)  # 衣柜左移贴卧室西隔断 x[9.60,10.47], 不卡电脑桌x[10.64,12.04](Hao 2026-12-25)
+	apt_furn_refs["wardrobe"] = _furn(apt_root, "bookcase_closed_doors", 10.8, -1.28, 1.85)  # 衣柜左移贴卧室西隔断 x[9.60,10.47], 不卡电脑桌x[10.64,12.04](Hao 2026-12-25)
 	# 床：GLB原点不在中心（AABB x[0.385,0.956] z[-1.125,0]，枕头在z=-1.03端）。
 	# 旧摆法(11.05,-1.05,rot90°)整床落到z[-2.95,-1.81]后墙外=Hao问"床呢"根因。
 	# 现按包围盒对齐：床右移贴床头柜 x[12.76,14.50] z[-1.72,-0.84](Hao 2026-12-25), 床头柜x[14.59,14.92]
-	apt_furn_refs["bed"] = _furn(apt_root, "bed_single", 14.50, -0.25, 1.55, PI / 2.0)
-	apt_furn_refs["pillow"] = _furn(apt_root, "pillow", 12.89, -1.10, 1.2, 0.2, 0.50)
-	apt_furn_refs["cabinet_bed"] = _furn(apt_root, "cabinet_bed_drawer", 14.60, -1.50, 1.05)
-	apt_furn_refs["lamp_table"] = _furn(apt_root, "lamp_round_table", 14.76, -1.52, 1.3, 0.0, 0.28)
-	_furn(apt_root, "cardboard_box_closed", 14.62, -0.38, 1.3, 0.15)  # 纸箱床尾东前侧, 床右移后不压床角/不挡动线
-	omni(apt_root, Vector3(APT_X + 12.4, 1.9, -0.6), Color(1.0, 0.68, 0.40), 1.35, 6.5)
+	apt_furn_refs["bed"] = _furn(apt_root, "bed_single", 15.7, -0.25, 1.55, PI / 2.0)
+	apt_furn_refs["pillow"] = _furn(apt_root, "pillow", 14.09, -1.10, 1.2, 0.2, 0.50)
+	apt_furn_refs["cabinet_bed"] = _furn(apt_root, "cabinet_bed_drawer", 15.8, -1.50, 1.05)
+	apt_furn_refs["lamp_table"] = _furn(apt_root, "lamp_round_table", 15.96, -1.52, 1.3, 0.0, 0.28)
+	_furn(apt_root, "cardboard_box_closed", 15.82, -0.38, 1.3, 0.15)  # 纸箱床尾东前侧, 床右移后不压床角/不挡动线
+	omni(apt_root, Vector3(APT_X + 13.6, 1.9, -0.6), Color(1.0, 0.68, 0.40), 1.35, 6.5)
 	# ---- 06 大露台（高楼）：推拉门/栏杆/小桌椅/盆栽/晾衣/烟灰缸 ----
 	# 卧室与露台之间推拉门（x=15.3）：后段墙+固定玻璃+滑开的玻璃扇，
 	# 开口在前侧 z[0.75,1.8] 与通行带对齐，室内外连续通行
-	box(apt_root, Vector3(APT_X + 15.30, 1.35, -1.28), Vector3(0.14, 2.7, 1.05), plaster)
-	box(apt_root, Vector3(APT_X + 15.30, 2.52, 0.65), Vector3(0.14, 0.36, 2.5), dark)
-	box(apt_root, Vector3(APT_X + 15.30, 0.03, 0.65), Vector3(0.18, 0.06, 2.5), dark)
+	box(apt_root, Vector3(APT_X + 16.5, 1.35, -1.28), Vector3(0.14, 2.7, 1.05), plaster)
+	box(apt_root, Vector3(APT_X + 16.5, 2.52, 0.65), Vector3(0.14, 0.36, 2.5), dark)
+	box(apt_root, Vector3(APT_X + 16.5, 0.03, 0.65), Vector3(0.18, 0.06, 2.5), dark)
 	var slide_glass := StandardMaterial3D.new()
 	slide_glass.albedo_color = Color(0.55, 0.78, 0.95, 0.20)
 	slide_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	slide_glass.roughness = 0.06
-	var sg1 := quad(apt_root, Vector3(APT_X + 15.26, 1.22, -0.28), Vector2(1.0, 2.3), slide_glass)
+	var sg1 := quad(apt_root, Vector3(APT_X + 16.46, 1.22, -0.28), Vector2(1.0, 2.3), slide_glass)
 	sg1.rotation.y = PI / 2.0
-	var sg2 := quad(apt_root, Vector3(APT_X + 15.40, 1.22, 0.28), Vector2(1.0, 2.3), slide_glass)
+	var sg2 := quad(apt_root, Vector3(APT_X + 16.6, 1.22, 0.28), Vector2(1.0, 2.3), slide_glass)
 	sg2.rotation.y = PI / 2.0
 	for pz in [-0.78, 0.22, 0.78]:
-		box(apt_root, Vector3(APT_X + 15.33, 1.22, pz), Vector3(0.07, 2.3, 0.07), dark)
+		box(apt_root, Vector3(APT_X + 16.53, 1.22, pz), Vector3(0.07, 2.3, 0.07), dark)
 	# 露台后墙：本栋外立面延续（邻户窗+空调外机），非平地围墙
-	box(apt_root, Vector3(APT_X + 17.80, 1.35, -1.92), Vector3(5.0, 2.7, 0.18), plaster_cool)
-	quad(apt_root, Vector3(APT_X + 18.80, 1.55, -1.81), Vector2(1.1, 1.2),
+	box(apt_root, Vector3(APT_X + 19, 1.35, -1.92), Vector3(5.0, 2.7, 0.18), plaster_cool)
+	quad(apt_root, Vector3(APT_X + 20, 1.55, -1.81), Vector2(1.1, 1.2),
 		_apt_emissive(Color(1.0, 0.72, 0.42), 0.5))
-	box(apt_root, Vector3(APT_X + 18.80, 1.55, -1.84), Vector3(1.24, 1.34, 0.05), dark)
-	box(apt_root, Vector3(APT_X + 16.20, 0.55, -1.62), Vector3(0.85, 0.62, 0.35),
+	box(apt_root, Vector3(APT_X + 20, 1.55, -1.84), Vector3(1.24, 1.34, 0.05), dark)
+	box(apt_root, Vector3(APT_X + 17.4, 0.55, -1.62), Vector3(0.85, 0.62, 0.35),
 		mat_color(Color(0.55, 0.57, 0.60), 0.6, 0.3))  # 空调外机
 	# 栏杆：前(z=3.32)/东(x=20.28)/西回折(x=15.32)，立柱+上下横杆
 	var rail := mat_color(Color(0.32, 0.36, 0.42), 0.5, 0.55)
 	for i in 11:
-		box(apt_root, Vector3(APT_X + 15.35 + i * 0.49, 0.55, 3.32),
+		box(apt_root, Vector3(APT_X + 16.55 + i * 0.49, 0.55, 3.32),
 			Vector3(0.04, 1.1, 0.04), rail)
 	for i in 11:
-		box(apt_root, Vector3(APT_X + 20.28, 0.55, -1.75 + i * 0.51),
+		box(apt_root, Vector3(APT_X + 21.48, 0.55, -1.75 + i * 0.51),
 			Vector3(0.04, 1.1, 0.04), rail)
 	for i in 4:
-		box(apt_root, Vector3(APT_X + 15.32, 0.55, 1.9 + i * 0.47),
+		box(apt_root, Vector3(APT_X + 16.52, 0.55, 1.9 + i * 0.47),
 			Vector3(0.04, 1.1, 0.04), rail)
-	box(apt_root, Vector3(APT_X + 17.80, 1.12, 3.32), Vector3(5.0, 0.06, 0.09), rail)
-	box(apt_root, Vector3(APT_X + 17.80, 0.58, 3.32), Vector3(5.0, 0.04, 0.05), rail)
-	box(apt_root, Vector3(APT_X + 20.28, 1.12, 0.8), Vector3(0.09, 0.06, 5.2), rail)
-	box(apt_root, Vector3(APT_X + 20.28, 0.58, 0.8), Vector3(0.05, 0.04, 5.2), rail)
-	box(apt_root, Vector3(APT_X + 15.32, 1.12, 2.6), Vector3(0.09, 0.06, 1.5), rail)
+	box(apt_root, Vector3(APT_X + 19, 1.12, 3.32), Vector3(5.0, 0.06, 0.09), rail)
+	box(apt_root, Vector3(APT_X + 19, 0.58, 3.32), Vector3(5.0, 0.04, 0.05), rail)
+	box(apt_root, Vector3(APT_X + 21.48, 1.12, 0.8), Vector3(0.09, 0.06, 5.2), rail)
+	box(apt_root, Vector3(APT_X + 21.48, 0.58, 0.8), Vector3(0.05, 0.04, 5.2), rail)
+	box(apt_root, Vector3(APT_X + 16.52, 1.12, 2.6), Vector3(0.09, 0.06, 1.5), rail)
 	# 凉棚柱+前梁+串灯（暖光小灯泡，露台生活感）
-	for px in [15.45, 20.15]:
+	for px in [16.65, 21.35]:
 		box(apt_root, Vector3(APT_X + px, 1.25, 3.22), Vector3(0.09, 2.5, 0.09), dark)
-	box(apt_root, Vector3(APT_X + 17.80, 2.52, 3.22), Vector3(4.8, 0.09, 0.09), dark)
-	_catenary(apt_root, Vector3(APT_X + 15.50, 2.45, 3.2),
-		Vector3(APT_X + 20.10, 2.45, 3.2), 0.35, 0.012, dark)
+	box(apt_root, Vector3(APT_X + 19, 2.52, 3.22), Vector3(4.8, 0.09, 0.09), dark)
+	_catenary(apt_root, Vector3(APT_X + 16.7, 2.45, 3.2),
+		Vector3(APT_X + 21.3, 2.45, 3.2), 0.35, 0.012, dark)
 	for i in 9:
-		var fx := 15.75 + i * 0.51
+		var fx := 16.95 + i * 0.51
 		var fy := 2.45 - 0.35 * 4.0 * (float(i) / 8.0) * (1.0 - float(i) / 8.0) - 0.07
 		terrace_bulbs.append(box(apt_root, Vector3(APT_X + fx, fy, 3.2),
 			Vector3(0.07, 0.09, 0.07), _apt_emissive(Color(1.0, 0.72, 0.40), 1.6)))
-	terrace_lights.append(omni(apt_root, Vector3(APT_X + 17.80, 2.1, 2.6),
+	terrace_lights.append(omni(apt_root, Vector3(APT_X + 19, 2.1, 2.6),
 		Color(1.0, 0.70, 0.42), 1.9, 7.0))
-	for lx2 in [16.3, 17.8, 19.3]:  # 串灯真实光池（不只是装饰点）
+	for lx2 in [17.5, 19, 20.5]:  # 串灯真实光池（不只是装饰点）
 		terrace_lights.append(omni(apt_root, Vector3(APT_X + lx2, 2.15, 3.0),
 			Color(1.0, 0.72, 0.42), 0.95, 3.6))
 	# 地毯/盆栽(阳台桌椅凳及桌上烟灰缸已按Hao 2026-12-25移除, 并肩看壁画区净空)
-	box(apt_root, Vector3(APT_X + 18.40, 0.02, 1.9), Vector3(2.7, 0.03, 1.9),
+	box(apt_root, Vector3(APT_X + 19.6, 0.02, 1.9), Vector3(2.7, 0.03, 1.9),
 		_mat_tex("bench_cloth", 0.95, 0.0, Vector3(1, 1, 1), Color(0.42, 0.36, 0.34)))
-	_furn(apt_root, "potted_plant", 15.70, 2.85, 1.9)
-	_furn(apt_root, "potted_plant", 19.90, 2.85, 2.2)
-	_furn(apt_root, "potted_plant", 19.85, -1.25, 1.7)
+	_furn(apt_root, "potted_plant", 16.9, 2.85, 1.9)
+	_furn(apt_root, "potted_plant", 21.1, 2.85, 2.2)
+	_furn(apt_root, "potted_plant", 21.05, -1.25, 1.7)
 	# 晾衣架贴后墙：两杆+横杆+衣物
-	_tube(apt_root, [Vector3(APT_X + 16.00, 0.0, -1.35),
-		Vector3(APT_X + 16.00, 1.55, -1.35)], 0.025, rail)
-	_tube(apt_root, [Vector3(APT_X + 17.60, 0.0, -1.35),
-		Vector3(APT_X + 17.60, 1.55, -1.35)], 0.025, rail)
-	_tube(apt_root, [Vector3(APT_X + 16.00, 1.55, -1.35),
-		Vector3(APT_X + 17.60, 1.55, -1.35)], 0.02, rail)
+	_tube(apt_root, [Vector3(APT_X + 17.2, 0.0, -1.35),
+		Vector3(APT_X + 17.2, 1.55, -1.35)], 0.025, rail)
+	_tube(apt_root, [Vector3(APT_X + 18.8, 0.0, -1.35),
+		Vector3(APT_X + 18.8, 1.55, -1.35)], 0.025, rail)
+	_tube(apt_root, [Vector3(APT_X + 17.2, 1.55, -1.35),
+		Vector3(APT_X + 18.8, 1.55, -1.35)], 0.02, rail)
 	# 三条毛巾搭在横杆上：杆顶 y=1.57（杆心1.55+半径0.02），
 	# 前垂面贴杆前(z=-1.315)、后垂短面贴杆后(z=-1.385)，
 	# 顶边与杆顶齐平并以折边盖住杆身，不悬空不穿杆、无倾斜
 	for i in 3:
-		var tx := APT_X + 16.30 + i * 0.45
+		var tx := APT_X + 17.5 + i * 0.45
 		var th: float = [0.68, 0.62, 0.71][i]
 		var tcol: Color = [Color(0.55, 0.62, 0.70), Color(0.70, 0.60, 0.50),
 			Color(0.45, 0.55, 0.48)][i]
@@ -7255,38 +7360,38 @@ func _build_apartment() -> void:
 			Vector3(0.4, 0.35, 1), tcol.darkened(0.35)))
 		box(apt_root, Vector3(tx, 1.565, -1.35), Vector3(0.38, 0.025, 0.075), tmat)
 	# 露台板悬挑结构：前缘饰带+斜撑入下方立面（下方是空的）
-	box(apt_root, Vector3(APT_X + 17.80, -0.30, 3.38), Vector3(5.0, 0.38, 0.12), dark)
-	box(apt_root, Vector3(APT_X + 20.32, -0.30, 0.8), Vector3(0.12, 0.38, 5.2), dark)
-	for bx in [15.9, 17.8, 19.7]:
+	box(apt_root, Vector3(APT_X + 19, -0.30, 3.38), Vector3(5.0, 0.38, 0.12), dark)
+	box(apt_root, Vector3(APT_X + 21.52, -0.30, 0.8), Vector3(0.12, 0.38, 5.2), dark)
+	for bx in [17.1, 19, 20.9]:
 		_tube(apt_root, [Vector3(APT_X + bx, -0.35, 3.25),
 			Vector3(APT_X + bx, -2.6, -1.7)], 0.05, rail)
 	# ---- 生活痕迹：海报/照片/杯子/衣物/电线/杂物 ----
 	# 海报/照片：旧bench_poster是招租告示拼贴，低分辨率下像怪脸，已换
-	box(apt_root, Vector3(APT_X + 8.2, 1.95, -1.76), Vector3(0.93, 1.23, 0.04), dark)
-	quad(apt_root, Vector3(APT_X + 8.2, 1.95, -1.73), Vector2(0.85, 1.15),
+	box(apt_root, Vector3(APT_X + 9.4, 1.95, -1.76), Vector3(0.93, 1.23, 0.04), dark)
+	quad(apt_root, Vector3(APT_X + 9.4, 1.95, -1.73), Vector2(0.85, 1.15),
 		mat_albedo("apt_poster_city", 0.95))
-	box(apt_root, Vector3(APT_X + 13.0, 2.0, -1.76), Vector3(0.78, 1.03, 0.04), dark)
-	quad(apt_root, Vector3(APT_X + 13.0, 2.0, -1.73), Vector2(0.7, 0.95),
+	box(apt_root, Vector3(APT_X + 14.2, 2.0, -1.76), Vector3(0.78, 1.03, 0.04), dark)
+	quad(apt_root, Vector3(APT_X + 14.2, 2.0, -1.73), Vector2(0.7, 0.95),
 		mat_albedo("apt_photo_lake", 0.95))
-	for spec in [[5.44, 0.52, -0.12], [11.95, 0.52, -1.30], [12.24, 0.34, -1.42]]:
+	for spec in [[6.04, 0.52, -0.12], [13.15, 0.52, -1.30], [13.44, 0.34, -1.42]]:
 		cyl(apt_root, Vector3(APT_X + spec[0], spec[1], spec[2]), 0.04, 0.09,
 			mat_color(Color(0.78, 0.76, 0.72), 0.4))
-	_catenary(apt_root, Vector3(APT_X + 11.1, 0.60, -1.80),
-		Vector3(APT_X + 11.7, 0.12, -1.78), 0.16, 0.014,
+	_catenary(apt_root, Vector3(APT_X + 12.3, 0.60, -1.80),
+		Vector3(APT_X + 12.9, 0.12, -1.78), 0.16, 0.014,
 		mat_color(Color(0.05, 0.05, 0.06), 0.8))
 	# 马桶刷已删(Hao 2026-12-25): 原马桶前trashcan高窄筒读成马桶刷, 卫生间只留东前角垃圾桶
 	# 建筑外环境：住高楼——本栋立面自公寓下方直落十余米，
 	# 露台外下方高空虚空：雾层/低层屋顶/远处街道灯火车流，禁平地贴阳台
 	var facade := _pbr_mat("facade_grey_plaster", Vector3(6, 2, 1),
 		Color(0.42, 0.44, 0.50))
-	box(apt_root, Vector3(APT_X + 8.0, 4.6, -2.4), Vector3(23.0, 3.6, 0.3), facade)
+	box(apt_root, Vector3(APT_X + 8.6, 4.6, -2.4), Vector3(24.2, 3.6, 0.3), facade)
 	box(apt_root, Vector3(APT_X - 1.6, 1.35, -0.9), Vector3(3.0, 2.7, 0.3), facade)
-	box(apt_root, Vector3(APT_X + 21.80, 1.35, -0.9), Vector3(2.6, 2.7, 0.3), facade)
+	box(apt_root, Vector3(APT_X + 23, 1.35, -0.9), Vector3(2.6, 2.7, 0.3), facade)
 	for wx in [-1.8, 21.7]:
 		for wy in [0.9, 1.9]:
 			quad(apt_root, Vector3(APT_X + wx, wy, -0.72), Vector2(0.7, 0.9),
 				_apt_emissive(Color(1.0, 0.72, 0.42), 0.55))
-	for wx in [1.5, 5.0, 8.5, 12.0, 15.5, 19.0]:
+	for wx in [1.5, 5.0, 9.7, 13.2, 16.7, 20.2]:
 		quad(apt_root, Vector3(APT_X + wx, 4.7, -2.22), Vector2(0.8, 1.0),
 			_apt_emissive(Color(0.75, 0.82, 0.95), 0.35))
 	# 本栋立面下坠 v5：立面齐露台前缘(z=3.30)与公寓剖面前缘(z=1.82)向下连续多层，
@@ -7299,7 +7404,7 @@ func _build_apartment() -> void:
 	var rng2 := RandomNumberGenerator.new()
 	rng2.seed = 97
 	# 两段下坠立面：[中心x, 宽, z]
-	for fseg in [[17.9, 9.6, 3.30], [7.05, 16.5, 1.82]]:
+	for fseg in [[19.1, 9.6, 3.30], [7.65, 17.7, 1.82]]:
 		box(apt_root, Vector3(APT_X + fseg[0], -8.2, fseg[2]),
 			Vector3(fseg[1], 15.8, 0.3), facade_low)
 		for row in 5:  # 五层下坠，层高2.85透视收分靠真实透视
@@ -7333,25 +7438,25 @@ func _build_apartment() -> void:
 	# 露台地面与室内区分：户外灰蓝地砖（低粗糙潮湿反光）+排水口+湿痕
 	var terrace_tile := _pbr_mat("bathroom_blue_tile", Vector3(5, 5, 1),
 		Color(0.52, 0.58, 0.66), 0.38)
-	box(apt_root, Vector3(APT_X + 17.80, 0.012, 0.8), Vector3(5.0, 0.025, 5.2),
+	box(apt_root, Vector3(APT_X + 19, 0.012, 0.8), Vector3(5.0, 0.025, 5.2),
 		terrace_tile)
-	cyl(apt_root, Vector3(APT_X + 19.80, 0.03, 3.0), 0.11, 0.02,
+	cyl(apt_root, Vector3(APT_X + 21, 0.03, 3.0), 0.11, 0.02,
 		mat_color(Color(0.16, 0.17, 0.19), 0.4, 0.7))  # 地漏
 	var wet := StandardMaterial3D.new()
 	wet.albedo_color = Color(0.05, 0.08, 0.12, 0.45)
 	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	wet.roughness = 0.08
-	box(apt_root, Vector3(APT_X + 17.10, 0.028, 2.5), Vector3(2.2, 0.006, 1.3), wet)
+	box(apt_root, Vector3(APT_X + 18.3, 0.028, 2.5), Vector3(2.2, 0.006, 1.3), wet)
 	# 雾层分层（横向薄雾，越低越浓，栏杆外保留天空负空间）
 	for fspec in [[-3.4, 0.045], [-6.8, 0.075], [-11.0, 0.11]]:
 		var fogm := StandardMaterial3D.new()
 		fogm.albedo_color = Color(0.55, 0.65, 0.82, fspec[1])
 		fogm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fogm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
-		box(apt_root, Vector3(APT_X + 18.90, fspec[0], -12.0),
+		box(apt_root, Vector3(APT_X + 20.1, fspec[0], -12.0),
 			Vector3(72.0, 0.06, 34.0), fogm)
 	# 低层屋顶剪影（远低于露台、退到后方）
-	for rspec in [[24.0, -7.5, -14.0, 7.0], [30.0, -9.5, -18.0, 8.0],
+	for rspec in [[25.2, -7.5, -14.0, 7.0], [31.2, -9.5, -18.0, 8.0],
 			[25.0, -11.0, -22.0, 9.0]]:
 		box(apt_root, Vector3(APT_X + rspec[0], rspec[1] - 2.5, rspec[2]),
 			Vector3(rspec[3], 5.0, 6.0), mat_color(Color(0.030, 0.040, 0.062), 1.0))
@@ -7363,15 +7468,15 @@ func _build_apartment() -> void:
 			quad(apt_root, Vector3(APT_X + rspec[0] + rng2.randf_range(-2.8, 2.8),
 				rspec[1] - rng2.randf_range(1.0, 4.0), rspec[2] + 3.03),
 				Vector2(0.16, 0.22), _apt_emissive(Color(1.0, 0.72, 0.42), 0.35))
-	box(apt_root, Vector3(APT_X + 32.90, -6.8, -18.0), Vector3(0.10, 0.10, 0.10),
+	box(apt_root, Vector3(APT_X + 34.1, -6.8, -18.0), Vector3(0.10, 0.10, 0.10),
 		_apt_emissive(Color(1.0, 0.25, 0.2), 1.6))  # 屋顶红航标
 	# 远下方城市（y=-16）：细小光点+街道光带，禁止大方块
-	box(apt_root, Vector3(APT_X + 18.90, -16.2, -18.0), Vector3(76.0, 0.2, 44.0),
+	box(apt_root, Vector3(APT_X + 20.1, -16.2, -18.0), Vector3(76.0, 0.2, 44.0),
 		mat_color(Color(0.016, 0.022, 0.036), 1.0))
 	for az in [-10.0, -17.0, -25.0]:
-		box(apt_root, Vector3(APT_X + 18.90, -16.05, az), Vector3(72.0, 0.03, 0.35),
+		box(apt_root, Vector3(APT_X + 20.1, -16.05, az), Vector3(72.0, 0.03, 0.35),
 			_apt_emissive(Color(1.0, 0.66, 0.34), 0.13))
-	for ax in [0.0, 12.0, 24.0, 36.0]:
+	for ax in [0.0, 13.2, 25.2, 37.2]:
 		box(apt_root, Vector3(APT_X + ax, -16.05, -18.0), Vector3(0.35, 0.03, 40.0),
 			_apt_emissive(Color(0.75, 0.82, 0.95), 0.15))
 	for i in 260:
@@ -7382,7 +7487,7 @@ func _build_apartment() -> void:
 			_apt_emissive(Color(1.0, 0.72, 0.42) if warm3
 			else Color(0.55, 0.85, 1.0), rng2.randf_range(0.4, 0.9)))
 	for i in 7:
-		var streak := box(apt_root, Vector3(APT_X + 10.0, -15.95,
+		var streak := box(apt_root, Vector3(APT_X + 11.2, -15.95,
 			[-9.7, -10.3, -16.7, -17.3, -24.7, -25.3, -16.7][i]),
 			Vector3(0.8, 0.05, 0.10),
 			_apt_emissive(Color(1.0, 0.92, 0.78) if i % 2 == 0
@@ -7393,7 +7498,7 @@ func _build_apartment() -> void:
 	# (gen_graffiti_v6.py)，无自发光；粉/绿墙灯近距掠射真实衰减，
 	# 近灯亮远处暗；管线/窗/空调真实遮挡涂鸦并投局部阴影
 	var opp := mat_color(Color(0.10, 0.10, 0.12), 0.95)
-	box(apt_root, Vector3(APT_X + 27.40, -4.15, -9.5), Vector3(10.0, 13.1, 6.0), opp)
+	box(apt_root, Vector3(APT_X + 28.6, -4.15, -9.5), Vector3(10.0, 13.1, 6.0), opp)
 	var graf_m := StandardMaterial3D.new()
 	graf_m.albedo_texture = load_tex("graffiti_wall")
 	graf_m.albedo_color = Color(0.88, 0.90, 0.96)  # 压进夜景，不抢
@@ -7402,18 +7507,18 @@ func _build_apartment() -> void:
 	graf_m.normal_scale = 0.85
 	graf_m.roughness = 0.96
 	graf_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	quad(apt_root, Vector3(APT_X + 27.40, -3.85, -6.47), Vector2(10.0, 12.5), graf_m)
+	quad(apt_root, Vector3(APT_X + 28.6, -3.85, -6.47), Vector2(10.0, 12.5), graf_m)
 	var trim_m := mat_color(Color(0.16, 0.17, 0.20), 0.85)
-	box(apt_root, Vector3(APT_X + 27.40, 2.48, -6.38), Vector3(10.3, 0.22, 0.45), trim_m)  # 女儿墙压顶
-	box(apt_root, Vector3(APT_X + 27.40, -6.55, -6.40), Vector3(10.1, 0.16, 0.28), trim_m)  # 楼层腰线
+	box(apt_root, Vector3(APT_X + 28.6, 2.48, -6.38), Vector3(10.3, 0.22, 0.45), trim_m)  # 女儿墙压顶
+	box(apt_root, Vector3(APT_X + 28.6, -6.55, -6.40), Vector3(10.1, 0.16, 0.28), trim_m)  # 楼层腰线
 	# 排水立管（穿过涂鸦头发，粉灯下投长影）+ 管卡
 	var pipe_m := mat_color(Color(0.20, 0.22, 0.26), 0.55, 0.45)
-	for px3 in [22.2, 27.85]:
+	for px3 in [23.4, 29.05]:
 		cyl(apt_root, Vector3(APT_X + px3, -3.9, -6.30), 0.07, 12.6, pipe_m)
 		for py3 in [1.6, -1.8, -5.2, -8.4]:
 			box(apt_root, Vector3(APT_X + px3, py3, -6.38), Vector3(0.20, 0.07, 0.16), trim_m)
 	# 窗（右窗切进头发、左下窗微暖光）+ 窗台，真实遮挡漆面
-	for wspec in [[28.45, -0.45, 0.0], [20.35, -5.45, 1.0]]:
+	for wspec in [[29.65, -0.45, 0.0], [21.55, -5.45, 1.0]]:
 		box(apt_root, Vector3(APT_X + wspec[0], wspec[1], -6.40),
 			Vector3(0.98, 1.34, 0.14), mat_color(Color(0.13, 0.14, 0.17), 0.7))
 		var wglass: Material = _apt_emissive(Color(1.0, 0.68, 0.38), 0.30) \
@@ -7424,15 +7529,15 @@ func _build_apartment() -> void:
 		box(apt_root, Vector3(APT_X + wspec[0], wspec[1] - 0.74, -6.33),
 			Vector3(1.12, 0.09, 0.30), trim_m)
 	# 空调外机 + 通风口（压住涂鸦下缘）
-	box(apt_root, Vector3(APT_X + 29.80, -5.75, -6.22), Vector3(0.92, 0.68, 0.42),
+	box(apt_root, Vector3(APT_X + 31, -5.75, -6.22), Vector3(0.92, 0.68, 0.42),
 		mat_color(Color(0.34, 0.36, 0.39), 0.65, 0.3))
 	for gi in 4:
-		box(apt_root, Vector3(APT_X + 29.80, -5.95 + gi * 0.14, -6.00),
+		box(apt_root, Vector3(APT_X + 31, -5.95 + gi * 0.14, -6.00),
 			Vector3(0.78, 0.045, 0.03), trim_m)
-	box(apt_root, Vector3(APT_X + 23.55, -2.85, -6.42), Vector3(0.55, 0.55, 0.10), trim_m)
+	box(apt_root, Vector3(APT_X + 24.75, -2.85, -6.42), Vector3(0.55, 0.55, 0.10), trim_m)
 	# 墙面垂缆（分段下垂，横切涂鸦上部）
-	var cable_pts := [Vector2(19.6, 1.15), Vector2(22.0, 0.72), Vector2(24.5, 0.60),
-		Vector2(27.0, 0.78), Vector2(29.4, 1.25)]
+	var cable_pts := [Vector2(20.8, 1.15), Vector2(23.2, 0.72), Vector2(25.7, 0.60),
+		Vector2(28.2, 0.78), Vector2(30.6, 1.25)]
 	for ci in cable_pts.size() - 1:
 		var pa2: Vector2 = cable_pts[ci]
 		var pb2: Vector2 = cable_pts[ci + 1]
@@ -7442,10 +7547,10 @@ func _build_apartment() -> void:
 			mat_color(Color(0.05, 0.05, 0.06), 0.8), L_WORLD,
 			Vector3(0, 0, atan2(pb2.y - pa2.y, pb2.x - pa2.x)))
 	# 粉/绿墙灯：灯具实体在墙上，掠射打墙——近灯亮、远处衰减暗
-	for lspec in [[20.75, 2.05, Color(1.0, 0.36, 0.60), 11.5, 14.0, 44.0,
-			Vector3(APT_X + 28.10, -2.6, -6.5), true],
+	for lspec in [[21.95, 2.05, Color(1.0, 0.36, 0.60), 11.5, 14.0, 44.0,
+			Vector3(APT_X + 29.3, -2.6, -6.5), true],
 			[28.85, -4.95, Color(0.32, 1.0, 0.58), 6.5, 11.0, 40.0,
-			Vector3(APT_X + 27.50, -2.2, -6.5), false]]:
+			Vector3(APT_X + 28.7, -2.2, -6.5), false]]:
 		var lx3: float = lspec[0]
 		var ly3: float = lspec[1]
 		var lcol: Color = lspec[2]
@@ -7468,14 +7573,14 @@ func _build_apartment() -> void:
 		apt_root.add_child(wspot)
 		wspot.look_at_from_position(Vector3(APT_X + lx3, ly3, -4.30), lspec[6])
 		light_registry.append(wspot)
-	box(apt_root, Vector3(APT_X + 23.90, 3.15, -7.2), Vector3(0.9, 1.6, 0.9),
+	box(apt_root, Vector3(APT_X + 25.1, 3.15, -7.2), Vector3(0.9, 1.6, 0.9),
 		mat_color(Color(0.24, 0.18, 0.16), 0.9))  # 烟囱
-	box(apt_root, Vector3(APT_X + 23.90, 4.02, -7.2), Vector3(1.1, 0.18, 1.1), dark)
+	box(apt_root, Vector3(APT_X + 25.1, 4.02, -7.2), Vector3(1.1, 0.18, 1.1), dark)
 	chimney_smoke = GPUParticles3D.new()
 	chimney_smoke.amount = 26
 	chimney_smoke.lifetime = 6.5
 	chimney_smoke.preprocess = 6.0
-	chimney_smoke.position = Vector3(APT_X + 23.90, 4.18, -7.2)
+	chimney_smoke.position = Vector3(APT_X + 25.1, 4.18, -7.2)
 	var spm := ParticleProcessMaterial.new()
 	spm.direction = Vector3(0.35, 1, 0)
 	spm.spread = 14.0
@@ -7500,7 +7605,7 @@ func _build_apartment() -> void:
 	# v25 搜查物件实体（占位，专属形象后补）：映月包/手机/药柜
 	# 此前只有橙点无实体，描边须有物件可描
 	var bag_g := Node3D.new()
-	bag_g.position = Vector3(APT_X + 7.65, 0.02, -0.10)  # 地上靠沙发南端
+	bag_g.position = Vector3(APT_X + 8.85, 0.02, -0.10)  # 地上靠沙发南端
 	apt_root.add_child(bag_g)
 	box(bag_g, Vector3(0, 0.11, 0), Vector3(0.34, 0.22, 0.14),
 		mat_color(Color(0.16, 0.12, 0.14), 0.6))
@@ -7517,7 +7622,7 @@ func _build_apartment() -> void:
 	bag_g.add_child(handle)
 	apt_furn_refs["bag"] = bag_g
 	var phone_g := Node3D.new()
-	phone_g.position = Vector3(APT_X + 11.86, 0.78, -1.42)
+	phone_g.position = Vector3(APT_X + 13.06, 0.78, -1.42)
 	phone_g.rotation.x = deg_to_rad(-62)
 	apt_root.add_child(phone_g)
 	box(phone_g, Vector3.ZERO, Vector3(0.17, 0.34, 0.025),
@@ -7525,6 +7630,7 @@ func _build_apartment() -> void:
 	box(phone_g, Vector3(0, 0, 0.016), Vector3(0.145, 0.31, 0.006),
 		_apt_emissive(Color(0.45, 0.65, 0.95), 0.9))
 	apt_furn_refs["phone"] = phone_g
+	apt_prop_refs["apt_desk"] = [phone_g]  # 手机随书桌变换, 移桌不悬空(纠察2026-12-26)
 	var med_g := Node3D.new()
 	med_g.position = Vector3(APT_X + 3.60, 1.62, -0.95)  # 东隔断内侧面, 原位盖住镜子
 	med_g.rotation.y = -PI / 2.0
@@ -7552,27 +7658,27 @@ func _build_apartment() -> void:
 		[apt_furn_refs["fridge"]], [], "fridge")  # 06 开冰箱
 	_apt_dot(5.07, -1, Vector4(5.07, 0.42, 0.74, 0.84), -1.45,
 		[apt_furn_refs["sink_k"]])  # 07 洗菜备餐
-	_apt_dot(5.87, -1, Vector4(5.87, 0.39, 0.74, 0.77), -1.45,
+	_apt_dot(5.87, -1, Vector4(5.70, 0.39, 0.74, 0.77), -1.45,  # 标记偏灶台西半, 与进食点拉开防误点
 		[apt_furn_refs["stove"]])  # 08 烹饪
-	_apt_dot(4.47, 1, Vector4(5.44, 0.35, 1.77, 0.70), -0.12,
+	_apt_dot(5.07, 1, Vector4(6.40, 0.35, 1.77, 0.70), -0.12,  # 标记偏餐桌东半, 与烹饪点拉开防误点
 		[apt_furn_refs["table_dine"], apt_chair_e], [], "",
 		[apt_furn_refs["table_dine"]])  # 09 拉椅进食（框只围餐桌，椅会移位）
-	_apt_dot(7.20, 1, Vector4(7.20, 0.40, 0.75, 0.80), -1.0,
+	_apt_dot(8.4, 1, Vector4(8.4, 0.40, 0.75, 0.80), -1.0,
 		[apt_furn_refs["sofa"]])  # 10 沙发休息
-	_apt_dot(8.60, 1, Vector4(9.22, 0.82, 0.35, 0.70), -1.0,
+	_apt_dot(9.8, 1, Vector4(10.42, 0.82, 0.35, 0.70), -1.0,
 		[apt_furn_refs["tv"]], [], "tv")  # 11 看电视
-	_apt_dot(11.34, -1, Vector4(11.34, 0.85, 0.72, 0.55), -1.5,
+	_apt_dot(12.54, -1, Vector4(12.54, 0.85, 0.72, 0.55), -1.5,
 		[apt_furn_refs["screen"], apt_furn_refs["keyboard"]],
 		[], "phone")  # 12 电脑查阅
-	_apt_dot(9.90, -1, Vector4(10.04, 0.78, 0.87, 1.57), -1.1,
+	_apt_dot(11.1, -1, Vector4(11.24, 0.78, 0.87, 1.57), -1.1,
 		[apt_furn_refs["wardrobe"]], [], "wardrobe")  # 13 换装储物
-	_apt_dot(13.40, 1, Vector4(13.63, 0.38, 1.74, 0.77), -0.8,
+	_apt_dot(14.6, 1, Vector4(14.83, 0.38, 1.74, 0.77), -0.8,
 		[apt_furn_refs["bed"], apt_furn_refs["pillow"]])  # 14 坐床躺起床
-	_apt_dot(14.60, -1, Vector4(14.76, 0.48, 0.35, 0.69), -1.3,
+	_apt_dot(15.8, -1, Vector4(15.96, 0.48, 0.35, 0.69), -1.3,
 		[apt_furn_refs["lamp_table"],
 		apt_furn_refs["cabinet_bed"]])  # 15 床头灯
-	_apt_dot(19.45, 1, Vector4(19.45, 0.60, 1.7, 1.2), 3.3,
-		[], [[19.45, 0.58, 1.7, 1.16, 3.34]])  # 16 露台靠栏吸烟
+	_apt_dot(20.65, 1, Vector4(20.65, 0.60, 1.7, 1.2), 3.3,
+		[], [[20.65, 0.58, 1.7, 1.16, 3.34]])  # 16 露台靠栏吸烟
 	apt_root.visible = false
 
 
@@ -7606,48 +7712,50 @@ func _build_p13() -> void:
 	damage_root.name = "P13Damage"
 	apt_root.add_child(damage_root)
 	# 弹孔：露台后墙/起居卧室后墙（扫射穿透方向东→西散布）
-	for spec in [[17.05, 1.72, -1.80], [19.65, 1.18, -1.80], [16.45, 2.14, -1.80],
-			[17.95, 2.30, -1.80], [8.92, 1.86, -1.73], [7.55, 2.24, -1.73],
-			[11.82, 1.94, -1.73], [10.35, 2.32, -1.73]]:
+	for spec in [[18.25, 1.72, -1.80], [20.85, 1.18, -1.80], [17.65, 2.14, -1.80],
+			[19.15, 2.30, -1.80], [10.12, 1.86, -1.73], [8.75, 2.24, -1.73],
+			[13.02, 1.94, -1.73], [11.55, 2.32, -1.73]]:
 		clue_hole_nodes.append(quad(damage_root,
 			Vector3(APT_X + spec[0], spec[1], spec[2]),
 			Vector2(0.30, 0.30), _decal_mat("bullet-hole")))
 	# 玻璃碎：推拉门裂纹+地面碎片(起居前窗已删, 无悬空裂纹)
-	var crack := quad(damage_root, Vector3(APT_X + 15.34, 1.35, 0.28),
+	var crack := quad(damage_root, Vector3(APT_X + 16.54, 1.35, 0.28),
 		Vector2(1.05, 1.55), _decal_mat("glass-crack", 0.92))
 	crack.rotation.y = PI / 2.0
-	_floor_decal(damage_root, "glass-shards", 15.75, 0.85, Vector2(1.5, 0.8), 0.4)
-	_floor_decal(damage_root, "glass-shards", 18.6, 2.35, Vector2(1.3, 0.7), -0.3)
-	_floor_decal(damage_root, "glass-shards", 8.1, 0.55, Vector2(1.4, 0.7), 0.2)
+	_floor_decal(damage_root, "glass-shards", 16.95, 0.85, Vector2(1.5, 0.8), 0.4)
+	_floor_decal(damage_root, "glass-shards", 19.8, 2.35, Vector2(1.3, 0.7), -0.3)
+	_floor_decal(damage_root, "glass-shards", 9.3, 0.55, Vector2(1.4, 0.7), 0.2)
 	# 血泊：露台椅下+拖行血痕一路进卧室+尸体下
-	blood_decals.append(_floor_decal(damage_root, "blood-pool", 18.45, 1.95, Vector2(1.7, 0.95), 0.15, 0.045))
-	for spec in [[17.65, 1.62], [16.75, 1.45], [15.85, 1.25], [14.90, 1.10],
-			[13.95, 0.95], [13.00, 0.85], [12.15, 1.05]]:  # 拖行血痕随卧室扩大延长
+	blood_decals.append(_floor_decal(damage_root, "blood-pool", 19.65, 1.95, Vector2(1.7, 0.95), 0.15, 0.045))
+	for spec in [[18.85, 1.62], [17.95, 1.45], [17.05, 1.25], [16.1, 1.10],
+			[15.15, 0.95], [14.2, 0.85], [13.35, 1.05]]:  # 拖行血痕随卧室扩大延长
 		blood_decals.append(_floor_decal(damage_root, "blood-pool", spec[0], spec[1],
 			Vector2(1.25, 0.42), 0.06, 0.042))
-	blood_decals.append(_floor_decal(damage_root, "blood-pool", 11.35, 0.72, Vector2(2.0, 1.05), 0.1, 0.046))
+	blood_decals.append(_floor_decal(damage_root, "blood-pool", 12.55, 0.72, Vector2(2.0, 1.05), 0.1, 0.046))
 	# 沙发/电视受损：血溅、屏幕裂纹
-	quad(damage_root, Vector3(APT_X + 7.20, 0.55, -0.99), Vector2(0.52, 0.52),
+	var sofa_splash := quad(damage_root, Vector3(APT_X + 8.4, 0.55, -0.99), Vector2(0.52, 0.52),
 		_decal_mat("blood-splash", 0.85))
-	var tv_crack := quad(damage_root, Vector3(APT_X + 9.11, 0.82, -0.99), Vector2(0.86, 0.52),
+	apt_prop_refs["apt_sofa"].append(sofa_splash)  # 血溅随沙发, 移沙发不留原地(纠察)
+	var tv_crack := quad(damage_root, Vector3(APT_X + 10.31, 0.82, -0.99), Vector2(0.86, 0.52),
 		_decal_mat("glass-crack", 0.95))
 	tv_crack.rotation.y = -PI / 2.0
+	apt_prop_refs["apt_tv"].append(tv_crack)  # 屏幕裂纹随电视(纠察)
 	# 弹壳（露台地面数枚）+ 信物（尸体手边黑色金属牌）
-	for spec in [[17.52, 2.48, 0.5], [17.85, 2.62, -0.4], [18.18, 2.42, 1.1],
+	for spec in [[18.72, 2.48, 0.5], [19.05, 2.62, -0.4], [19.38, 2.42, 1.1],
 			[19.25, 1.35, 0.2]]:
 		clue_shell_nodes.append(_floor_decal(damage_root, "shell-casing",
 			spec[0], spec[1], Vector2(0.17, 0.14), spec[2], 0.05))
-	clue_token_node = _floor_decal(damage_root, "clue-token", 11.86, 1.02,
+	clue_token_node = _floor_decal(damage_root, "clue-token", 13.06, 1.02,
 		Vector2(0.34, 0.23), -0.35, 0.052)
 	# 翻倒的盆栽（扫射时被打翻; 露台椅已移除不再有翻倒椅）
-	var pot := _furn(damage_root, "potted_plant", 16.30, 2.75, 1.7, 0.4)
+	var pot := _furn(damage_root, "potted_plant", 17.5, 2.75, 1.7, 0.4)
 	pot.rotation.z = deg_to_rad(88)
 	pot.position.y = 0.22
 	# 串灯被打断：垂落的断线+熄灭灯泡
-	_tube(damage_root, [Vector3(APT_X + 18.25, 2.16, 3.2),
-		Vector3(APT_X + 18.52, 1.72, 3.2), Vector3(APT_X + 18.60, 1.38, 3.2)],
+	_tube(damage_root, [Vector3(APT_X + 19.45, 2.16, 3.2),
+		Vector3(APT_X + 19.72, 1.72, 3.2), Vector3(APT_X + 19.8, 1.38, 3.2)],
 		0.014, mat_color(Color(0.05, 0.05, 0.06), 0.8))
-	for spec in [[18.52, 1.66], [18.60, 1.34]]:
+	for spec in [[19.72, 1.66], [19.8, 1.34]]:
 		box(damage_root, Vector3(APT_X + spec[0], spec[1], 3.2),
 			Vector3(0.07, 0.09, 0.07), mat_color(Color(0.16, 0.14, 0.12), 0.6))
 	damage_root.visible = false
@@ -7660,18 +7768,18 @@ func _build_p13() -> void:
 	tracer_mat.emission = Color(1.0, 0.55, 0.16)
 	tracer_mat.emission_energy_multiplier = 4.5
 	tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # 例外: 特效/UI/发光字, 非人物模型(19:23常驻规矩)
-	var targets := [Vector3(APT_X + 18.45, 1.15, 1.85), Vector3(APT_X + 18.25, 1.42, 1.9),
-		Vector3(APT_X + 17.05, 1.72, -1.7), Vector3(APT_X + 19.65, 1.18, -1.7),
-		Vector3(APT_X + 18.80, 0.75, 2.5), Vector3(APT_X + 16.45, 2.14, -1.7),
-		Vector3(APT_X + 18.52, 1.05, 1.8), Vector3(APT_X + 15.34, 1.35, 0.28),
-		Vector3(APT_X + 17.95, 2.30, -1.7), Vector3(APT_X + 19.45, 0.55, 2.55),
-		Vector3(APT_X + 18.35, 1.30, 1.88), Vector3(APT_X + 11.82, 1.94, -1.65),
-		Vector3(APT_X + 17.75, 0.35, 2.7), Vector3(APT_X + 18.60, 0.95, 1.82),
-		Vector3(APT_X + 8.92, 1.86, -1.65), Vector3(APT_X + 16.05, 0.45, 2.8),
-		Vector3(APT_X + 18.42, 1.22, 1.86), Vector3(APT_X + 10.35, 2.32, -1.65),
-		Vector3(APT_X + 19.10, 1.65, 0.4), Vector3(APT_X + 18.38, 1.08, 1.84),
-		Vector3(APT_X + 7.55, 2.24, -1.65), Vector3(APT_X + 18.48, 1.18, 1.87)]
-	var from := Vector3(APT_X + 24.30, 3.05, -6.05)
+	var targets := [Vector3(APT_X + 19.65, 1.15, 1.85), Vector3(APT_X + 19.45, 1.42, 1.9),
+		Vector3(APT_X + 18.25, 1.72, -1.7), Vector3(APT_X + 20.85, 1.18, -1.7),
+		Vector3(APT_X + 20, 0.75, 2.5), Vector3(APT_X + 17.65, 2.14, -1.7),
+		Vector3(APT_X + 19.72, 1.05, 1.8), Vector3(APT_X + 16.54, 1.35, 0.28),
+		Vector3(APT_X + 19.15, 2.30, -1.7), Vector3(APT_X + 20.65, 0.55, 2.55),
+		Vector3(APT_X + 19.55, 1.30, 1.88), Vector3(APT_X + 13.02, 1.94, -1.65),
+		Vector3(APT_X + 18.95, 0.35, 2.7), Vector3(APT_X + 19.8, 0.95, 1.82),
+		Vector3(APT_X + 10.12, 1.86, -1.65), Vector3(APT_X + 17.25, 0.45, 2.8),
+		Vector3(APT_X + 19.62, 1.22, 1.86), Vector3(APT_X + 11.55, 2.32, -1.65),
+		Vector3(APT_X + 20.3, 1.65, 0.4), Vector3(APT_X + 19.58, 1.08, 1.84),
+		Vector3(APT_X + 8.75, 2.24, -1.65), Vector3(APT_X + 19.68, 1.18, 1.87)]
+	var from := Vector3(APT_X + 25.5, 3.05, -6.05)
 	for i in targets.size():
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -7698,8 +7806,8 @@ func _build_p13() -> void:
 	add_child(muzzle_flash)
 	muzzle_light = omni(self, from, Color(1.0, 0.60, 0.22), 0.0, 16.0, false, false)
 	# 中弹血雾 + 弹着火花
-	blood_fx = _make_fx(Vector3(APT_X + 18.50, 1.15, 1.9), Color(0.36, 0.02, 0.04, 0.55), 90, 0.5)
-	spark_fx = _make_fx(Vector3(APT_X + 17.90, 1.6, -1.5), Color(1.0, 0.72, 0.30, 0.9), 60, 0.35)
+	blood_fx = _make_fx(Vector3(APT_X + 19.7, 1.15, 1.9), Color(0.36, 0.02, 0.04, 0.55), 90, 0.5)
+	spark_fx = _make_fx(Vector3(APT_X + 19.1, 1.6, -1.5), Color(1.0, 0.72, 0.30, 0.9), 60, 0.35)
 	# Hao 肩伤血迹（自由行走时贴身）
 	hero_blood_spr = Sprite3D.new()
 	hero_blood_spr.render_priority = 3
@@ -7713,30 +7821,30 @@ func _build_p13() -> void:
 	hero_blood_spr.visible = false
 	add_child(hero_blood_spr)
 	# v25 线索/搜查黄色感叹号（死亡后出现，两段式查看；处理完消失）
-	_add_p13_dot("corpse", APT_X + 10.55, 1,
-		Vector4(11.35, 0.45, 1.9, 0.9), 0.95)  # 映月副本+血迹光晕
-	_add_p13_dot("token", APT_X + 11.15, 1,
-		Vector4(11.86, 0.35, 0.7, 0.7), 1.02, [], [],
+	_add_p13_dot("corpse", APT_X + 11.75, 1,
+		Vector4(12.55, 0.45, 1.9, 0.9), 0.95)  # 映月副本+血迹光晕
+	_add_p13_dot("token", APT_X + 12.35, 1,
+		Vector4(13.06, 0.35, 0.7, 0.7), 1.02, [], [],
 		[clue_token_node])
-	_add_p13_dot("shells", APT_X + 17.85, 1,
-		Vector4(17.9, 0.35, 1.6, 0.7), 2.5, [], [], clue_shell_nodes)
-	_add_p13_dot("holes", APT_X + 17.95, -1,
-		Vector4(17.95, 1.75, 3.4, 1.3), -1.7, [], [], clue_hole_nodes)
-	_add_p13_dot("tv", APT_X + 8.60, 1,
-		Vector4(9.22, 0.82, 0.35, 0.70), -1.0, [apt_furn_refs["tv"]])
+	_add_p13_dot("shells", APT_X + 19.05, 1,
+		Vector4(19.1, 0.35, 1.6, 0.7), 2.5, [], [], clue_shell_nodes)
+	_add_p13_dot("holes", APT_X + 19.15, -1,
+		Vector4(19.15, 1.75, 3.4, 1.3), -1.7, [], [], clue_hole_nodes)
+	_add_p13_dot("tv", APT_X + 9.8, 1,
+		Vector4(10.42, 0.82, 0.35, 0.70), -1.0, [apt_furn_refs["tv"]])
 	# P1-4 搜查物件（黄感叹号）：映月包/书桌抽屉/药柜/冰箱/衣柜/手机
-	_add_p13_dot("bag", APT_X + 7.65, -1,
-		Vector4(7.65, 0.25, 0.46, 0.37), -0.25, [apt_furn_refs["bag"]])
-	_add_p13_dot("drawer", APT_X + 11.34, -1,
-		Vector4(11.34, 0.38, 1.40, 0.75), -1.5, [apt_furn_refs["desk"]])
+	_add_p13_dot("bag", APT_X + 8.85, -1,
+		Vector4(8.85, 0.25, 0.46, 0.37), -0.25, [apt_furn_refs["bag"]])
+	_add_p13_dot("drawer", APT_X + 12.54, -1,
+		Vector4(12.54, 0.38, 1.40, 0.75), -1.5, [apt_furn_refs["desk"]])
 	_add_p13_dot("medcab", APT_X + 3.42, -1,
 		Vector4(3.60, 1.62, 0.34, 0.62), -0.95, [apt_furn_refs["medcab"]])
 	_add_p13_dot("fridge", APT_X + 4.05, -1,
 		Vector4(4.20, 0.90, 0.84, 1.79), -1.0, [apt_furn_refs["fridge"]])
-	_add_p13_dot("wardrobe", APT_X + 9.90, -1,
-		Vector4(10.04, 0.78, 0.87, 1.57), -1.1, [apt_furn_refs["wardrobe"]])
-	_add_p13_dot("phone", APT_X + 11.86, -1,
-		Vector4(11.86, 0.78, 0.30, 0.36), -1.42, [apt_furn_refs["phone"]])
+	_add_p13_dot("wardrobe", APT_X + 11.1, -1,
+		Vector4(11.24, 0.78, 0.87, 1.57), -1.1, [apt_furn_refs["wardrobe"]])
+	_add_p13_dot("phone", APT_X + 13.06, -1,
+		Vector4(13.06, 0.78, 0.30, 0.36), -1.42, [apt_furn_refs["phone"]])
 
 func _make_fx(pos: Vector3, col: Color, amount: int, life: float) -> GPUParticles3D:
 	var fx := GPUParticles3D.new()
@@ -8181,6 +8289,92 @@ func _show_marker(pos: Vector3) -> void:
 		click_marker.visible = true
 		click_marker_t = 0.6
 
+
+func _clear_auto_interact() -> void:
+	auto_dot = ""; auto_apt = -1; auto_p13 = ""
+	auto_npc = false; auto_woman = false
+
+func _hover_is(kind: String, id := "", i := -999, spr: Object = null) -> bool:
+	if hover_pick.is_empty() or String(hover_pick.get("kind", "")) != kind:
+		return false
+	if kind in ["dot", "p13"]:
+		return String(hover_pick.get("id", "")) == id
+	if kind == "apt":
+		return int(hover_pick.get("i", -999)) == i
+	if kind == "npc":
+		var info: Dictionary = hover_pick.get("info", {})
+		return spr != null and info.get("spr") == spr
+	return true
+
+func _hover_blocked() -> bool:
+	return menu_active or battle_active or opening or exam_active or act_kind != "" \
+		or pano or furn_editor != null \
+		or (choice_panel and choice_panel.visible) \
+		or (shop_panel and shop_panel.visible) \
+		or (bag_panel and bag_panel.visible) \
+		or (char_panel and char_panel.visible)
+
+func _update_mouse_hover(pos: Vector2) -> void:
+	hover_mouse_seen = true
+	hover_mouse_pos = pos
+	if _hover_blocked() or get_viewport().gui_get_hovered_control() != null:
+		hover_pick = {}
+	else:
+		if hero_level == 3 and opening_phase == 9 and not story_dead \
+				and _dot_fade(absf(hero_x - (woman_x - 0.78)), woman_armed) > 0.10 \
+				and _screen_rect(Vector4(woman_x - APT_X, 1.0, 0.9, 1.9), woman_z).has_point(pos):
+			hover_pick = {"kind": "woman"}
+		else:
+			hover_pick = _pick_apt_interaction(pos) if hero_level == 3 \
+				else _pick_world_interaction(pos)
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND \
+		if not hover_pick.is_empty() else Input.CURSOR_ARROW)
+
+func _refresh_mouse_hover() -> void:
+	if hover_mouse_seen:
+		_update_mouse_hover(hover_mouse_pos)
+
+func _finish_dot_arrival() -> void:
+	if pending_dot == "":
+		return
+	var id := pending_dot
+	pending_dot = ""
+	var cd := _find_dot(id)
+	if auto_dot != id or cd.is_empty() or not _dot_available(cd):
+		if auto_dot == id: auto_dot = ""
+		armed_dot = id
+		return
+	armed_dot = id
+	_dot_action(cd)
+	# 店门链: 走到门前->进门廊->进店/开店, 同一次鼠标点击内完成;
+	# 其余动作到此结束, 清 auto 防退出门廊后误重进。
+	if not (pending_dot == id and nav_z_has):
+		auto_dot = ""
+
+func _finish_apt_arrival() -> void:
+	if pending_apt < 0:
+		return
+	var i := pending_apt
+	pending_apt = -1
+	if auto_apt == i:
+		auto_apt = -1
+		armed_apt = i
+		_click_apt_dot(i)
+	else:
+		armed_apt = i
+
+func _finish_p13_arrival() -> void:
+	if p13_pending == "":
+		return
+	var id := p13_pending
+	p13_pending = ""
+	if auto_p13 == id:
+		auto_p13 = ""
+		p13_armed = id
+		_click_p13_dot(id)
+	else:
+		p13_armed = id
+
 func _cancel_nav(keep_motion := false) -> void:
 	if not keep_motion: _reset_locomotion()
 	bar_path.clear()
@@ -8197,6 +8391,7 @@ func _cancel_nav(keep_motion := false) -> void:
 	armed_apt = -1
 	p13_pending = ""; p13_armed = ""
 	pending_npc = {}; hl_npc = {}
+	_clear_auto_interact()
 	apt_target = -1.0
 
 func _nav_to(x: float, face := 0) -> void:
@@ -8256,7 +8451,7 @@ func _nav_to(x: float, face := 0) -> void:
 	elif hero_level == 4:
 		x = clampf(x, OFF_X + 0.6, OFF_X + OFF_W - 0.6)
 	elif hero_level == 3:
-		x = clampf(x, APT_X + 0.45, APT_X + 19.9)
+		x = clampf(x, APT_X + 0.45, APT_X + 21.1)
 	elif hero_level == 0:
 		x = clampf(x, -32.8, 38.0)
 	elif hero_level == 1:
@@ -8277,6 +8472,7 @@ func _click_ground_bar(x: float, lz: float) -> void:
 	hl_npc = {}
 	pending_dot = ""
 	armed_dot = ""
+	_clear_auto_interact()
 	nav_tz = clampf(lz, 0.30, 3.20)
 	_nav_to(x, 1 if x > hero_x else -1)
 	_show_marker(Vector3(nav_x, 0.0, -nav_tz))
@@ -8286,6 +8482,7 @@ func _click_ground_clinic(x: float, lz: float) -> void:
 	hl_npc = {}
 	pending_dot = ""
 	armed_dot = ""
+	_clear_auto_interact()
 	nav_tz = clampf(lz, 0.30, _clinic_d() - 0.35)
 	_nav_to(x, 1 if x > hero_x else -1)
 	_show_marker(Vector3(nav_x, 0.0, -nav_tz))
@@ -8295,6 +8492,7 @@ func _click_ground_rep(x: float, lz: float) -> void:
 	hl_npc = {}
 	pending_dot = ""
 	armed_dot = ""
+	_clear_auto_interact()
 	nav_tz = clampf(lz, 0.30, _rep_d() - 0.35)
 	_nav_to(x, 1 if x > hero_x else -1)
 	_show_marker(Vector3(nav_x, 0.0, -nav_tz))
@@ -8304,6 +8502,7 @@ func _click_ground_ali(x: float, lz: float) -> void:
 	hl_npc = {}
 	pending_dot = ""
 	armed_dot = ""
+	_clear_auto_interact()
 	nav_tz = clampf(lz, 0.30, _ali_d() - 0.35)
 	_nav_to(x, 1 if x > hero_x else -1)
 	_show_marker(Vector3(nav_x, 0.0, -nav_tz))
@@ -8322,6 +8521,7 @@ func _click_ground_x(x: float) -> void:
 	armed_apt = -1
 	p13_armed = ""
 	p13_pending = ""
+	_clear_auto_interact()
 	_nav_to(x, 1 if x > hero_x else -1)
 	_show_marker(Vector3(nav_x, hero_floor, _hero_z() if hero_level != 0 else 0.0))
 
@@ -8331,7 +8531,7 @@ func _find_dot(id: String) -> Dictionary:
 			return cd
 	return {}
 
-func _click_dot(id: String) -> void:
+func _click_dot(id: String, direct := false) -> void:
 	if battle_active or (hero_level == 4 and office_node and office_node.stair_active) \
 			or (hero_level == 12 and ruin_stair_active):
 		return  # 战斗中/走楼梯中白点不可触发
@@ -8340,12 +8540,16 @@ func _click_dot(id: String) -> void:
 		return
 	pending_npc = {}; hl_npc = {}; p13_pending = ""; p13_armed = ""
 	pending_apt = -1; armed_apt = -1; woman_armed = false
+	if direct:
+		auto_dot = id; auto_apt = -1; auto_p13 = ""; auto_npc = false; auto_woman = false
+	elif auto_dot != id:
+		auto_dot = ""
 	if pending_dot == id and (nav_has or nav_z_has): return
 	_show_marker(Vector3(float(cd["stand"]), hero_floor,
 		-float(cd.get("stand_z", 0.85)) if hero_level in [5, 6, 7, 8, 9, 10, 11]
 		else _hero_z()))
-	# 两段式：已站定在该白点前（armed）再点才进入/互动；
-	# 未到站位时点（包括连点）只走近，绝不瞬移直接进。
+	# 鼠标 direct: 走近到位自动互动; 触摸/摇杆: 已站定 armed 再点才互动。
+	# 未到站位时都只走近，绝不瞬移直接进。
 	var at_stand := absf(hero_x - float(cd["stand"])) < 0.4
 	if hero_level == 5:
 		at_stand = Vector2(hero_x, hero_bar_z).distance_to(Vector2(
@@ -8359,7 +8563,14 @@ func _click_dot(id: String) -> void:
 	elif hero_level in [6, 7]:
 		at_stand = Vector2(hero_x, hero_clinic_z).distance_to(Vector2(
 			float(cd["stand"]), float(cd.get("stand_z", 0.85)))) < 0.45
-	if armed_dot == id and (at_stand or control_mode == "stick") and not nav_has and not nav_z_has:
+	if (armed_dot == id or direct) and at_stand and not nav_has and not nav_z_has:
+		armed_dot = id
+		pending_dot = ""
+		_dot_action(cd)
+		if not (pending_dot == id and nav_z_has):
+			auto_dot = ""
+		return
+	if armed_dot == id and control_mode == "stick" and not nav_has and not nav_z_has:
 		armed_dot = ""
 		pending_dot = ""
 		_dot_action(cd)
@@ -8370,7 +8581,7 @@ func _click_dot(id: String) -> void:
 	armed_apt = -1
 	hl_npc = {}
 	if at_stand and not nav_has and not nav_z_has:
-		# 已在旁: 首点只高亮(只视觉), 再点才交互(Hao 2026-12-25)
+		# 触摸已在旁: 首点只高亮, 再点才交互
 		armed_dot = id
 		pending_dot = ""
 		hero_dir = 1 if float(cd["stand"]) > hero_x + 0.05 else \
@@ -8384,7 +8595,11 @@ func _click_dot(id: String) -> void:
 	_nav_to(stand, 1 if stand > hero_x + 0.05 else (-1 if stand < hero_x - 0.05 else hero_dir))
 	if absf(hero_x - stand) < 0.08 and hero_zoff > -0.35 and hero_level not in [5, 6, 7, 8, 9, 10, 11]:
 		nav_has = false
-		armed_dot = id  # 本来就站在门前：第一次点只高亮，仍需再点
+		if direct:
+			_finish_dot_arrival()
+		else:
+			armed_dot = id
+			pending_dot = ""
 
 func _dot_action(cd: Dictionary) -> void:
 	match String(cd["action"]):
@@ -8435,8 +8650,10 @@ func _dot_action(cd: Dictionary) -> void:
 				armed_dot = String(cd["id"])
 				return
 			nav_z = 0.0 if hero_zoff < -0.4 else -3.6
+			if nav_z == 0.0:
+				auto_dot = ""  # 退出门廊不自动重进
 			nav_z_has = true
-			pending_dot = String(cd["id"])  # 到位后重新 armed，可再点退出
+			pending_dot = String(cd["id"])
 		"bar_exit":
 			_exit_bar()
 		"bar_b01", "bar_b02", "bar_b03", "bar_b04", "bar_b05":
@@ -8507,7 +8724,7 @@ func _dot_action(cd: Dictionary) -> void:
 					_p14_save()
 			_show_marker(Vector3(float(cd["stand"]), hero_floor, -2.2))
 
-func _click_apt_dot(i: int) -> void:
+func _click_apt_dot(i: int, direct := false) -> void:
 	if battle_active:
 		return  # 战斗中白点不可触发
 	if hero_level != 3 or i < 0 or i >= apt_dots.size():
@@ -8519,9 +8736,14 @@ func _click_apt_dot(i: int) -> void:
 	var d: Dictionary = apt_dots[i]
 	pending_npc = {}; hl_npc = {}; pending_dot = ""; armed_dot = ""
 	p13_armed = ""; p13_pending = ""; woman_armed = false
+	if direct:
+		auto_apt = i; auto_dot = ""; auto_p13 = ""; auto_npc = false; auto_woman = false
+	elif auto_apt != i:
+		auto_apt = -1
 	if pending_apt == i and nav_has: return
 	_show_marker(Vector3(float(d["stand"]), 0.0, 0.9))
-	if armed_apt == i and (absf(hero_x - float(d["stand"])) < 0.4 or control_mode == "stick") and not nav_has:
+	if (armed_apt == i or direct) and (absf(hero_x - float(d["stand"])) < 0.4 or control_mode == "stick") and not nav_has:
+		auto_apt = -1
 		armed_apt = -1
 		pending_apt = -1
 		hero_dir = int(d["face"])
@@ -8535,7 +8757,7 @@ func _click_apt_dot(i: int) -> void:
 	hl_npc = {}
 	apt_face = int(d["face"])
 	if absf(hero_x - float(d["stand"])) < 0.4 and not nav_has:
-		armed_apt = i  # 首点高亮(只视觉), 再点交互
+		armed_apt = i  # 触摸首点高亮, 再点交互
 		pending_apt = -1
 		hero_dir = apt_face
 		return
@@ -8545,7 +8767,11 @@ func _click_apt_dot(i: int) -> void:
 	if absf(hero_x - float(d["stand"])) < 0.08:
 		nav_has = false
 		hero_dir = apt_face
-		armed_apt = i
+		if direct:
+			_finish_apt_arrival()
+		else:
+			armed_apt = i
+			pending_apt = -1
 
 func _nav_step(delta: float) -> void:
 	if hero_level == 12 and ruin_stair_active:
@@ -8596,10 +8822,9 @@ func _nav_step(delta: float) -> void:
 					_enter_rep()
 				return
 			if pending_dot != "" and not nav_has:
-				armed_dot = pending_dot  # 门廊进/出到位，站定可再点
-				pending_dot = ""
+				_finish_dot_arrival()  # 鼠标到位自动进店/开店; 触摸站定待再点
 		else:
-			_move_hero_z(signf(dz) * _locomotion_step(delta, Vector2(0, dz), absf(dz), 2.0))
+			_move_hero_z(signf(dz) * _locomotion_step(delta, Vector2(0, dz), absf(dz)))  # 默认跑步(Hao 2026-12-26): z向同跑速不限速
 		return
 	if not nav_has:
 		_reset_locomotion()
@@ -8611,17 +8836,14 @@ func _nav_step(delta: float) -> void:
 		_reset_locomotion()
 		if nav_face != 0:
 			hero_dir = nav_face
-		if pending_dot != "":
-			armed_dot = pending_dot
-			pending_dot = ""
-		if pending_apt >= 0:
-			armed_apt = pending_apt
-			pending_apt = -1
-		if p13_pending != "":
-			p13_armed = p13_pending
-			p13_pending = ""
+		_finish_dot_arrival()
+		_finish_apt_arrival()
+		_finish_p13_arrival()
 		if hero_level == 3 and absf(hero_x - (woman_x - 0.78)) < 0.2:
 			woman_armed = true
+			if auto_woman:
+				auto_woman = false
+				_talk_woman()
 		return
 	var nav_step := _locomotion_step(delta, Vector2(diff, 0), absf(diff))
 	_move_hero(signf(diff) * nav_step)
@@ -8633,6 +8855,7 @@ func _nav_step(delta: float) -> void:
 			pending_dot = ""
 			pending_apt = -1
 			p13_pending = ""; pending_npc = {}
+			_clear_auto_interact()
 	else:
 		nav_block_t = 0.0
 	nav_prev_x = hero_x
@@ -8650,7 +8873,8 @@ func _npc_candidates() -> Array:
 		if may_spr and may_spr.visible:
 			out.append({"spr": may_spr, "kind": "may", "ref": {},
 				"stand_x": may_spr.position.x - 0.85,
-				"stand_z": clampf(-may_spr.position.z - 0.6, 0.65, 3.10)})
+				# 柜台后站位收回主通道, 否则玩家永远到不了stand_z无法对话
+				"stand_z": 1.22 if may_spr.position.x - BAR_X > 3.85 else clampf(-may_spr.position.z - 0.6, 0.65, 3.10)})
 	elif hero_level == 6:
 		if doctor_spr and doctor_spr.visible:
 			out.append({"spr": doctor_spr, "kind": "doctor", "ref": {},
@@ -8721,7 +8945,8 @@ func _update_npc_dots(t: float) -> void:
 			or (String(info["kind"]) == "zhou" \
 				and rep_quest_stage in [1, 2])
 		var hl_n: bool = not hl_npc.is_empty() and hl_npc.get("spr") == spr
-		var fade := _dot_fade(dist, quest_n or hl_n
+		var hover_n := _hover_is("npc", "", -999, spr)
+		var fade := _dot_fade(dist, quest_n or hl_n or hover_n
 			or (not pending_npc.is_empty()
 			and pending_npc.get("spr") == spr))
 		var outdoor_n := _is_outdoor_level(hero_level)
@@ -8733,14 +8958,16 @@ func _update_npc_dots(t: float) -> void:
 					and absf((cdq["pos"] as Vector3).x - spr.position.x) < 1.5:
 				quest_overlap = true  # 当前任务点和动态人物点不可双重显示
 				break
-		node.visible = fade > 0.02 and not pano and not battle_active and not quest_overlap
+		node.visible = fade > 0.02 and not pano and not battle_active and (hover_n or not quest_overlap)
 		node.position = spr.position + Vector3(0, 1.06 \
 			+ (0.0 if outdoor_n else sin(t * 2.2 + float(i) * 0.7) * 0.035), 0.06)
 		var npc_col := Color(1.0, 0.88, 0.25) if quest_n else Color(1, 1, 1)
-		if hl_n and not quest_n:
+		if hover_n:
+			npc_col = Color(npc_col.r * 1.45, npc_col.g * 1.45, npc_col.b * 1.45)
+		elif hl_n and not quest_n:
 			npc_col = Color(0.45, 0.95, 1.0)
-		npc_col.a = ((0.82 + 0.18 * sin(t * 9.0)) if hl_n else 0.94) * fade
-		node.scale = Vector3.ONE * (1.75 if hl_n else 1.0)
+		npc_col.a = 1.0 if hover_n else ((0.82 + 0.18 * sin(t * 9.0)) if hl_n else 0.94) * fade
+		node.scale = Vector3.ONE * (1.0 if hover_n else (1.75 if hl_n else 1.0))
 		_mark_set_color(slot["out_mat"] if outdoor_n else slot["mat"],
 			npc_col, t)
 		slot["info"] = info
@@ -8775,7 +9002,12 @@ func _update_npc_dots(t: float) -> void:
 			if arrived:
 				var info2 := pending_npc
 				pending_npc = {}
-				hl_npc = info2  # 到位先高亮(只视觉), 再点才对话
+				if auto_npc:
+					auto_npc = false
+					hl_npc = {}
+					_npc_talk(info2)  # 鼠标单击: 走近到位直接对话
+				else:
+					hl_npc = info2  # 触摸到位先高亮, 再点才对话
 			elif not nav_has:
 				if hero_level in [5, 6, 8, 9]:
 					nav_tz = float(pending_npc["stand_z"])
@@ -8796,15 +9028,20 @@ func _click_npc_dot(screen_pos: Vector2, max_d := 64.0) -> bool:
 		return false
 	return _select_npc_interaction(best)
 
-func _select_npc_interaction(best: Dictionary) -> bool:
+func _select_npc_interaction(best: Dictionary, direct := false) -> bool:
 	if best.is_empty(): return false
 	pending_dot = ""; armed_dot = ""
 	pending_apt = -1; armed_apt = -1
 	p13_armed = ""; p13_pending = ""; woman_armed = false
+	if direct:
+		auto_npc = true; auto_dot = ""; auto_apt = -1; auto_p13 = ""; auto_woman = false
+	else:
+		auto_npc = false
 	if not hl_npc.is_empty() and hl_npc.get("spr") == best.get("spr"):
 		hl_npc = {}
 		pending_npc = {}
-		_npc_talk(best)  # 已高亮再点才开启对话
+		auto_npc = false
+		_npc_talk(best)
 		return true
 	pending_dot = ""
 	armed_dot = ""
@@ -8884,7 +9121,7 @@ func _npc_talk(info: Dictionary) -> void:
 			else:
 				_p14_say([["阿May", "喝点什么？柜台那边点单。"]])
 
-func _handle_click(screen_pos: Vector2) -> void:
+func _handle_click(screen_pos: Vector2, direct := false) -> void:
 	# 连点跑步只适用于空地；对话/交互不得绕过防抖或被标成跑步。
 	var now_ms := Time.get_ticks_msec()
 	var locked_input := opening or battle_active or exam_active or act_kind != "" or (choice_panel and choice_panel.visible)
@@ -8941,17 +9178,17 @@ func _handle_click(screen_pos: Vector2) -> void:
 	if hero_level == 3 and opening_phase == 9 and not story_dead:
 		if _dot_fade(absf(hero_x - (woman_x - 0.78)), woman_armed) > 0.10 \
 				and _screen_rect(Vector4(woman_x - APT_X, 1.0, 0.9, 1.9), woman_z).has_point(screen_pos):
-			hero_running = false; last_ground_click_msec = -10000
-			_click_woman()
+			last_ground_click_msec = -10000
+			_click_woman(direct)
 			return
 	var pick := _pick_apt_interaction(screen_pos) if hero_level == 3 else _pick_world_interaction(screen_pos)
 	if not pick.is_empty():
-		hero_running = false; last_ground_click_msec = -10000
+		last_ground_click_msec = -10000  # 点互动点走近也跑(默认跑步), 不清标志
 		match String(pick["kind"]):
-			"p13": _click_p13_dot(String(pick["id"]))
-			"apt": _click_apt_dot(int(pick["i"]))
-			"dot": _click_dot(String(pick["id"]))
-			"npc": _select_npc_interaction(pick["info"])
+			"p13": _click_p13_dot(String(pick["id"]), direct)
+			"apt": _click_apt_dot(int(pick["i"]), direct)
+			"dot": _click_dot(String(pick["id"]), direct)
+			"npc": _select_npc_interaction(pick["info"], direct)
 		return
 	hero_running = true  # 单点就是跑动，二次点击仍为更改目标而非加速
 	last_ground_click_msec = now_ms
@@ -9027,9 +9264,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		just_unlocked = true
 		if opening and event is InputEventMouseButton:
 			return  # 首次点击只解锁声音，不推进开场
-	if event is InputEventMouseButton and event.pressed \
+	if event is InputEventMouseMotion:
+		_update_mouse_hover(event.position)
+	elif event is InputEventMouseButton and event.pressed \
 			and event.button_index == MOUSE_BUTTON_LEFT:
-		_handle_click(event.position)
+		_update_mouse_hover(event.position)
+		_handle_click(event.position, true)
 	elif event is InputEventScreenTouch:
 		if event.pressed:
 			touch_points[event.index] = event.position
@@ -9076,8 +9316,11 @@ func _run_apttest() -> void:
 	hero_level = 3
 	hero_x = APT_X + 0.85
 	_apply_level_visibility()
-	# 16 白点站位逐个点击走位可达
+	# 12 白点站位逐个点击走位可达(无功能4点已删, 见APT_DOT_REMOVED)
 	for i in apt_dots.size():
+		if i in APT_DOT_REMOVED:
+			if not _apt_dot_done(i): fails += 1; print("FAIL removed dot alive ", i)
+			continue
 		var d: Dictionary = apt_dots[i]
 		apt_face = d["face"]
 		if not _apt_walk_to(d["stand"]):
@@ -9086,14 +9329,23 @@ func _run_apttest() -> void:
 		elif hero_dir != int(d["face"]):
 			fails += 1
 			print("FAIL dot ", i + 1, " facing")
+	# 扩房防误点: 冰箱/餐桌站位相距>=0.8m, 点击矩形x区间不重叠
+	var fr_r: Vector4 = apt_dots[5]["rect"]
+	var tb_r: Vector4 = apt_dots[8]["rect"]
+	if absf(float(apt_dots[8]["stand"]) - float(apt_dots[5]["stand"])) < 0.8:
+		fails += 1; print("FAIL fridge/table stand too close")
+	if fr_r.x + fr_r.z / 2.0 > tb_r.x - tb_r.z / 2.0:
+		fails += 1; print("FAIL fridge/table rect overlap")
+	if absf(tb_r.x - (apt_dots[7]["rect"] as Vector4).x) < 0.6:
+		fails += 1; print("FAIL cook/eat marker too close")
 	# 全程通行 玄关->阳台->玄关
 	hero_x = APT_X + 0.5
-	_move_hero(20.0)
+	_move_hero(21.5)
 	if hero_floor != 0.0:
 		fails += 1; print("FAIL apartment floor_y=", hero_floor)
-	if hero_x < APT_X + 19.7:
+	if hero_x < APT_X + 20.9:
 		fails += 1; print("FAIL walk to balcony x=", hero_x)
-	_move_hero(-20.0)
+	_move_hero(-21.5)
 	if hero_x > APT_X + 0.6:
 		fails += 1; print("FAIL walk back entry x=", hero_x)
 	# 出门到街道 / 街道进门
@@ -9120,7 +9372,7 @@ func _run_apttest() -> void:
 	_try_interact()
 	if hero_level != 0:
 		fails += 1; print("FAIL apartment no shortcut level=", hero_level)
-	print("APTTEST ", "PASS 16/16 dots + walkthrough + doors" if fails == 0
+	print("APTTEST ", "PASS 12/12 dots + walkthrough + doors" if fails == 0
 		else "FAIL %d" % fails)
 	get_tree().quit()
 
@@ -9153,6 +9405,157 @@ func _nav_until_done(max_steps := 2400) -> void:
 		if not nav_has and not nav_z_has and not (office_node and office_node.stair_active):
 			return
 		_nav_step(1.0 / 30.0)
+
+func _run_mousetest() -> void:
+	var fails := 0
+	story_dead = true; opening = false; exam_active = false; act_kind = ""
+	p14_stage = 5; p14_money = 50; p14_inv["snack"] = 0
+	p14_clock = 21 * 60 + 30
+	hero_level = 0; hero_x = 6.8; hero_zoff = 0.0
+	_apply_level_visibility(); _set_state(1.0)
+	# 悬浮: 同色提亮>1微发光, 不变青不变大, 普通点悬浮时显形
+	var stall := _find_dot("stall_8.3")
+	var spos := cam.unproject_position(stall["pos"])
+	_update_mouse_hover(spos)
+	if String(hover_pick.get("kind", "")) != "dot" \
+			or String(hover_pick.get("id", "")) != "stall_8.3":
+		fails += 1; print("FAIL mouse hover pick ", hover_pick)
+	_set_state(1.05)
+	var hcol: Color = (stall["mat"] as ShaderMaterial).get_shader_parameter("col")
+	var hnode := stall["node"] as MeshInstance3D
+	if hcol.r < 1.4 or hcol.g < 1.4 or hcol.b < 1.4 or hcol.a < 0.99 \
+			or absf(hnode.scale.x - 1.0) > 0.01 or not hnode.visible:
+		fails += 1; print("FAIL mouse hover bright col=", hcol, " scale=", hnode.scale, " vis=", hnode.visible)
+	# 鼠标远处单击摊位: 走近到位自动交互(扣款), 不需二次点击
+	hero_x = 5.0; _apply_level_visibility()
+	_click_dot("stall_8.3", true)
+	if p14_money != 50 or pending_dot != "stall_8.3" or auto_dot != "stall_8.3":
+		fails += 1; print("FAIL mouse direct pending money=", p14_money, " pending=", pending_dot, " auto=", auto_dot)
+	_nav_until_done()
+	if p14_money != 44 or int(p14_inv.get("snack", 0)) != 1 or auto_dot != "":
+		fails += 1; print("FAIL mouse direct stall arrive money=", p14_money, " snack=", p14_inv.get("snack"), " auto=", auto_dot)
+	_p14_finish_dialogue()
+	# 鼠标单击店门: 走到门前->进门廊->进BAR, 一次点击全程
+	hero_level = 0; hero_x = -17.0; hero_zoff = 0.0
+	_apply_level_visibility()
+	_click_dot("shop_-13.6", true)
+	_nav_until_done()
+	if hero_level != 5:
+		fails += 1; print("FAIL mouse direct bar enter level=", hero_level, " x=", hero_x, " zoff=", hero_zoff, " pending=", pending_dot, " auto=", auto_dot)
+	# 鼠标单击关键NPC: 走近到位直接对话
+	p14_met_may = true; exam_active = false
+	hero_x = BAR_X + 0.8; hero_bar_z = 0.65
+	_apply_level_visibility(); _set_state(1.2)
+	var cands := _npc_candidates()
+	if cands.is_empty():
+		fails += 1; print("FAIL mouse npc no candidate")
+	else:
+		_select_npc_interaction(cands[0], true)
+		for i in 900:
+			_nav_step(1.0 / 30.0)
+			_set_state(1.2 + float(i) / 30.0)
+			if exam_active or act_kind != "":
+				break
+		if not exam_active and act_kind == "":
+			fails += 1; print("FAIL mouse direct npc talk exam=", exam_active, " act=", act_kind, " hl=", hl_npc, " pending=", pending_npc)
+		_p14_finish_dialogue()
+	# 公寓设施鼠标单击: 走近到位自动动作(出门点直接出街道)
+	hero_level = 3; hero_x = APT_X + 5.0; exam_active = false; act_kind = ""
+	_apply_level_visibility()
+	_click_apt_dot(0, true)
+	_nav_until_done()
+	if hero_level != 0:
+		fails += 1; print("FAIL mouse direct apt exit level=", hero_level, " armed=", armed_apt, " auto=", auto_apt)
+	# 线索鼠标单击: 走近到位自动查看
+	hero_level = 3; hero_x = APT_X + 0.85; exam_active = false
+	clues_examined.erase("token")
+	_apply_level_visibility()
+	_click_p13_dot("token", true)
+	_nav_until_done()
+	if not exam_active or not clues_examined.has("token"):
+		fails += 1; print("FAIL mouse direct p13 exam=", exam_active, " armed=", p13_armed, " auto=", auto_p13)
+	_p14_finish_dialogue()
+	# 触摸口径保留: 非direct首点只高亮不交互
+	hero_level = 0; hero_x = 11.0; hero_zoff = 0.0; exam_active = false
+	armed_dot = ""; pending_dot = ""; auto_dot = ""
+	var money1 := p14_money
+	_click_dot("stall_11.0")
+	if armed_dot != "stall_11.0" or p14_money != money1:
+		fails += 1; print("FAIL touch two-stage kept armed=", armed_dot)
+	print("MOUSETEST ", "PASS hover-bright + direct dot/shop/npc/apt/p13, touch kept" if fails == 0 else "FAIL %d" % fails)
+	get_tree().quit()
+
+var _mouse_cursor: Polygon2D
+func _run_mousedemo(delta: float) -> void:
+	demo_frame += 1
+	var f := demo_frame
+	if f == 1:
+		story_dead = true; opening = false; exam_active = false
+		p14_stage = 5; p14_money = 50; p14_clock = 20 * 60 + 30
+		hero_level = 0; hero_x = 6.4; hero_zoff = 0.0
+		_apply_level_visibility()
+		if dlg_panel: dlg_panel.visible = false
+		if dlg_hint: dlg_hint.visible = false
+		dlg_t = 0.0
+		var layer := CanvasLayer.new(); layer.layer = 200; add_child(layer)
+		_mouse_cursor = Polygon2D.new()
+		_mouse_cursor.polygon = PackedVector2Array([Vector2(0, 0), Vector2(0, 22),
+			Vector2(6, 17), Vector2(9, 26), Vector2(13, 24), Vector2(10, 15), Vector2(17, 15)])
+		_mouse_cursor.color = Color(1, 1, 1)
+		layer.add_child(_mouse_cursor)
+	var stall := _find_dot("stall_8.3")
+	if mousedemo_stage == 0:
+		# 鼠标悬浮摊位交互点: 提亮微发光
+		var sp := cam.unproject_position(stall["pos"]) if f > 2 else Vector2(480, 270)
+		_update_mouse_hover(sp)
+		if _mouse_cursor: _mouse_cursor.position = sp + Vector2(6, 4)
+		if f == 28:
+			get_viewport().get_texture().get_image().save_png("res://mouse-hover.png")
+		if f >= 36:
+			_handle_click(sp, true)  # 一次点击
+			mousedemo_stage = 1
+	elif mousedemo_stage == 1:
+		_nav_step(0.08)
+		if f == 58:
+			get_viewport().get_texture().get_image().save_png("res://mouse-walk.png")
+		if exam_active:
+			mousedemo_stage = 2
+			mousedemo_t = 0.0
+	elif mousedemo_stage == 2:
+		mousedemo_t += delta
+		if mousedemo_t > 0.8 and not has_meta("mouse_arrive_shot"):
+			set_meta("mouse_arrive_shot", true)
+			get_viewport().get_texture().get_image().save_png("res://mouse-arrive.png")
+		if mousedemo_t > 1.6:
+			_p14_finish_dialogue()
+			exam_active = false
+			var shop := _find_dot("shop_12.9")
+			_set_state(t_now)
+			var sp2 := cam.unproject_position((shop["node"] as MeshInstance3D).global_position)
+			_update_mouse_hover(sp2)
+			if _mouse_cursor: _mouse_cursor.position = sp2 + Vector2(6, 4)
+			_click_dot("shop_12.9", true)
+			mousedemo_stage = 3
+	elif mousedemo_stage == 3:
+		_nav_step(0.08)
+		if hero_level == 8:
+			mousedemo_stage = 4
+			mousedemo_t = 0.0
+	elif mousedemo_stage == 4:
+		mousedemo_t += delta
+		if mousedemo_t > 0.8:
+			get_viewport().get_texture().get_image().save_png("res://mouse-enter.png")
+			print("MOUSEDEMO DONE level=", hero_level, " money=", p14_money)
+			get_tree().quit()
+			return
+	_set_state(t_now + 1.0 / 30.0)
+	if f >= 4 and f % 4 == 0:
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		get_viewport().get_texture().get_image().save_png(
+			"res://capture/mouseframe_%04d.png" % (f / 4))
+	if f > 1500:
+		print("MOUSEDEMO TIMEOUT stage=", mousedemo_stage, " level=", hero_level)
+		get_tree().quit()
 
 func _run_clicktest() -> void:
 	var fails := 0
@@ -9358,7 +9761,7 @@ func _run_clicktest() -> void:
 			or dlg_panel.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 		fails += 1; print("FAIL P1 hint button/panel filter")
 	# 16 P1: 开发测试隔离——卧室开1V1退出回卧室原坐标, 存档不污染
-	hero_level = 3; hero_x = APT_X + 12.4; hero_floor = 0.0
+	hero_level = 3; hero_x = APT_X + 13.6; hero_floor = 0.0
 	cam_floor = 0.0; opening = false; exam_active = false
 	_apply_level_visibility()
 	p14_money = 123
@@ -9371,7 +9774,7 @@ func _run_clicktest() -> void:
 	p14_money = 999
 	_p14_save()  # 测试中禁止写正式存档
 	_leave_battle()
-	if hero_level != 3 or absf(hero_x - (APT_X + 12.4)) > 0.01 \
+	if hero_level != 3 or absf(hero_x - (APT_X + 13.6)) > 0.01 \
 			or p14_money != 123:
 		fails += 1; print("FAIL P1 test restore level=", hero_level,
 			" x=", hero_x, " money=", p14_money)
@@ -9414,13 +9817,13 @@ func _run_clickdemo() -> void:
 # ================= 开场亲密戏（v10 修订） =================
 # 开场单一路线：餐桌吃饭 -> 走露台 -> 并肩看对面壁画(Hao抽烟) -> 看壁画聊天 -> 扫射突袭（2026-12-25 Hao删拥抱戏）
 # 映月中弹死亡留信物、Hao 肩擦伤+肋骨挫伤。文艺晦涩聊天点击继续。
-const OPEN_SOFA_H := 7.25   # 沙发座位（audiotest/v15demo 定位用）
-const OPEN_SOFA_W := 7.25
-const P13_RAIL_W := 19.45   # 映月靠栏位(旧)
-const P13_MURAL_H := 17.85  # 并肩看壁画 Hao位(西)
-const P13_MURAL_W := 18.50  # 并肩看壁画 映月位(东, 与曳光命中点对齐)
-const P13_BODY_X := 11.35    # 拖进卧室尸体中心
-const P13_KNEEL_H := 10.62   # Hao 跪地止血位
+const OPEN_SOFA_H := 8.45   # 沙发座位（audiotest/v15demo 定位用）
+const OPEN_SOFA_W := 8.45
+const P13_RAIL_W := 20.65   # 映月靠栏位(旧)
+const P13_MURAL_H := 19.05  # 并肩看壁画 Hao位(西)
+const P13_MURAL_W := 19.7  # 并肩看壁画 映月位(东, 与曳光命中点对齐)
+const P13_BODY_X := 12.55    # 拖进卧室尸体中心
+const P13_KNEEL_H := 11.82   # Hao 跪地止血位
 const OPEN_LINES_DEATH := [
 	["Hao", "映月！别动，操……让我看看。"],
 	["映月", "他们……是找你的……"],
@@ -9892,7 +10295,7 @@ func _init_opening() -> void:
 		or city_demo != "" \
 		or skylinedemo or apttest or aptdemo or looptest or clicktest \
 		or clickdemo or stairdemo or loopdemo or safedemo or alleydemo or v15demo \
-		or p14test or p14demo or v22demo or v23demo or v24demo or v25demo or shot_name != "" or pano or bubbledemo or openingwalkdemo
+		or p14test or p14demo or v22demo or v23demo or v24demo or v25demo or shot_name != "" or pano or bubbledemo or openingwalkdemo or dragdemo
 	if p14test or p14demo or v22demo or v23demo or v24demo or v25demo:
 		opening = false
 		opening_phase = 17
@@ -10004,12 +10407,13 @@ func _update_opening(delta: float) -> void:
 				hero_custom = "hero-smoke-2"
 				woman_frame = "woman-standtalk-0"
 			elif t < 1.7:  # 中弹瘫坐, 他俯身伸手抓腋下(缺中弹专属帧, 用瘫坐帧过渡)
-				hero_custom = "hero-drag-%d" % (int(t * 7.5) % 8)
+				# 抓握单向推进: 蹲伸手(0)->后仰发力(2), 禁0-7循环反复蹲站
+				hero_custom = "hero-drag-0" if t < 1.15 else "hero-drag-2"
 				woman_frame = "woman-drag-3"
 				if t > 0.65:
 					_apply_damage()
 			else:  # 她被托住上身后仰, 头朝西靠向他、脚朝东拖地
-				hero_custom = "hero-drag-%d" % (int(t * 5.0) % 8)
+				hero_custom = "hero-drag-4"  # 托住站稳, 进拖行段再换步
 				woman_frame = "woman-drag-%d" % (2 - mini(2, int((t - 1.7) * 1.2)))
 			if t >= 2.65 and t < 2.88:
 				woman_frame = "woman-drag-3"  # 第三发命中抽动瘫坐
@@ -10034,8 +10438,10 @@ func _update_opening(delta: float) -> void:
 			var surge := t * 0.72 + sin(t * 2.1) * 0.22 + sin(t * 5.3) * 0.05
 			var drag_from := P13_MURAL_W - 0.85  # 抓握偏移0.85: 双手落她肩腋
 			var kd15 := clampf(surge / (drag_from - P13_KNEEL_H), 0.0, 1.0)
-			var pull_pose := [2, 4]
-			hero_custom = "hero-drag-%d" % int(pull_pose[int(kd15 * (drag_from - P13_KNEEL_H) / 0.35) % 2])
+			# 倒退步态按实际拖行距离换帧: 深拉(2)->跨步(4)->收脚(6)->跨步(4),
+			# 每0.16m一帧, 脚步与位移同步不滑步(旧2/4两帧硬跳)
+			var pull_pose := [2, 4, 6, 4]
+			hero_custom = "hero-drag-%d" % int(pull_pose[int(kd15 * (drag_from - P13_KNEEL_H) / 0.16) % 4])
 			woman_frame = "woman-drag-0"  # 被拖的伤者始终被动后仰，禁止循环坐起
 			hero_x = APT_X + _opening_walk(drag_from, P13_KNEEL_H, kd15) \
 				+ sin(t * 9.0) * 0.012  # 手抖/踉跄微晃
@@ -10132,8 +10538,8 @@ func _next_opening(phase: int) -> void:
 		# 起步帧对齐步态周期起点(frame0双脚触地), 不从跨步中间帧起步
 		hero_dist = roundf(hero_dist / (HERO_WALK_FRAME_M * 8.0)) * HERO_WALK_FRAME_M * 8.0
 		woman_dist = 0.0
-		open_from_h = (hero_x - APT_X) if hero_x > APT_X else 4.47
-		open_from_w = (woman_x - APT_X) if woman_x > APT_X else 6.52
+		open_from_h = (hero_x - APT_X) if hero_x > APT_X else 5.07
+		open_from_w = (woman_x - APT_X) if woman_x > APT_X else 7.12
 		_start_open_lines(OPEN_LINES_TERRACE)
 	if phase == 14:
 		hero_wounded = true; hero_blood_dirty = true  # 肩部擦伤+肋骨挫伤
@@ -10184,27 +10590,33 @@ func _talk_woman() -> void:
 	woman_talk_t = 3.2
 	woman_armed = true
 
-func _click_woman() -> void:
-	# 点她白点：两段式走近站定，再点交流；并排坐着时直接交流
+func _click_woman(direct := false) -> void:
+	# 鼠标单击走近到位直接交流; 触摸两段式; 并排坐着时直接交流
 	if hero_seated:
 		_talk_woman()
 		return
-	if woman_armed and absf(hero_x - (woman_x - 0.78)) < 0.45 and not nav_has:
+	if (woman_armed or direct) and absf(hero_x - (woman_x - 0.78)) < 0.45 and not nav_has:
+		auto_woman = false
 		_talk_woman()
 		return
+	auto_woman = direct
 	woman_armed = false
 	pending_apt = -1
 	armed_apt = -1
 	_nav_to(woman_x - 0.78, 1)
 	_show_marker(Vector3(woman_x - 0.78, 0.0, 0.9))
 
-func _click_p13_dot(id: String) -> void:
+func _click_p13_dot(id: String, direct := false) -> void:
 	if battle_active or hero_level != 3 or not story_dead:
 		return  # 仅安全屋剧情后的线索可交互
 	pending_dot = ""; armed_dot = ""; pending_apt = -1; armed_apt = -1
 	pending_npc = {}; hl_npc = {}; woman_armed = false
+	if direct:
+		auto_p13 = id; auto_dot = ""; auto_apt = -1; auto_npc = false; auto_woman = false
+	elif auto_p13 != id:
+		auto_p13 = ""
 	if p13_pending == id and nav_has: return
-	# 两段式：先走近站定转向，再点查看（黑框独白）
+	# 鼠标走近到位自动查看; 触摸先站定再点查看
 	if _p13_dot_done(id):
 		if p13_armed == id: p13_armed = ""
 		if p13_pending == id: p13_pending = ""
@@ -10212,8 +10624,9 @@ func _click_p13_dot(id: String) -> void:
 	for pd in p13_dots:
 		if String(pd["id"]) != id:
 			continue
-		if p13_armed == id and (absf(hero_x - float(pd["stand"])) < 0.45 or control_mode == "stick") and not nav_has:
+		if (p13_armed == id or direct) and (absf(hero_x - float(pd["stand"])) < 0.45 or control_mode == "stick") and not nav_has:
 			p13_armed = ""
+			auto_p13 = ""
 			if id == "corpse" and clues_examined.has("corpse"):
 				_corpse_interact()
 				return
@@ -10236,7 +10649,7 @@ func _click_p13_dot(id: String) -> void:
 				_p14_save()
 			return
 		if absf(hero_x - float(pd["stand"])) < 0.45 and not nav_has:
-			p13_armed = id  # 首点高亮(只视觉), 再点查看
+			p13_armed = id  # 触摸首点高亮, 再点查看
 			p13_pending = ""
 			hero_dir = int(pd["face"])
 			return
@@ -10352,6 +10765,27 @@ func _run_openingwalkdemo() -> void:
 		print("WALKCAP DONE ", walkcap, " phase=", opening_phase, " frames=", f)
 		get_tree().quit()
 
+func _run_dragdemo() -> void:
+	# 直达拖尸段录制: 自由状态->拖尸去露台, 逐帧捕获供拼录像
+	demo_frame += 1
+	var f := demo_frame
+	if f == 1:
+		_p14_setup_free()
+		DirAccess.make_dir_recursive_absolute("res://capture")
+		_start_action("corpse_self", 6.0, func() -> void: pass)
+	_update_action(1.0 / 15.0)
+	cam_floor = 0.0
+	_set_state(f / 15.0)
+	get_viewport().get_texture().get_image().save_png(
+		"res://capture/dragfix_%03d.png" % f)
+	if f % 15 == 0:
+		print("DRAGDEMO t=", snappedf(f / 15.0, 0.1), " hero_x=", snappedf(hero_x - APT_X, 0.01),
+			" woman_x=", snappedf(woman_x - APT_X, 0.01), " flip=", woman_flip,
+			" dir=", hero_dir, " pose=", hero_custom)
+	if f >= 100:
+		print("DRAGDEMO DONE")
+		get_tree().quit()
+
 func _run_openingdemo() -> void:
 	if demo_frame == 0 and not dlg_auto:
 		_toggle_auto()  # 演示用 AUTO 自动推进对话
@@ -10423,7 +10857,7 @@ func _run_openingdemo() -> void:
 			set_meta("free_step", 0)
 		var step := int(get_meta("free_step"))
 		if step == 0:
-			_click_ground_x(APT_X + 10.6)
+			_click_ground_x(APT_X + 11.8)
 			_start_stand()
 			set_meta("free_step", 1)
 		elif step == 1 and not nav_has and hero_stand_t <= 0.0:
@@ -10455,7 +10889,7 @@ func _run_v15demo() -> void:
 	var f := demo_frame
 	if f == 1:
 		opening = false; opening_phase = 9; story_dead = false
-		hero_level = 3; hero_x = APT_X + 7.45; hero_dir = 1
+		hero_level = 3; hero_x = APT_X + 8.65; hero_dir = 1
 		woman_x = APT_X + OPEN_SOFA_W; woman_z = -1.40
 		woman_frame = "woman-sitface-0"; woman_flip = true
 		hero.shaded = true  # 常驻规矩: shaded+室内环境光, 暖压调制补偿
@@ -10470,7 +10904,7 @@ func _run_v15demo() -> void:
 		woman_x = APT_X + P13_BODY_X; woman_z = 0.72
 		hero_x = APT_X + 4.00  # 最近线索(电视)4.4m外，弱提示显示方向距离
 	if f == 70:
-		hero_x = APT_X + 10.55  # 走近尸体，琥珀点近显
+		hero_x = APT_X + 11.75  # 走近尸体，琥珀点近显
 	_set_state(f / 10.0)
 	if f == 16:
 		get_viewport().get_texture().get_image().save_png(
@@ -10551,7 +10985,7 @@ func _run_audiotest() -> void:
 			"underground":
 				hero_level = 2; hero_x = 0.0; hero_custom_z = -999.0
 			"apt-post":
-				hero_level = 3; hero_x = APT_X + 11.0; hero_custom_z = -999.0
+				hero_level = 3; hero_x = APT_X + 12.2; hero_custom_z = -999.0
 				story_dead = true; opening = false; opening_phase = 17
 			"office-b1": hero_level = 4; office_floor = 0; hero_x = 215.0; opening = false
 			"office-2f": hero_level = 4; office_floor = 2; hero_x = 215.0; opening = false
@@ -10584,7 +11018,7 @@ func _run_audiotest() -> void:
 	gun_fired.clear(); gun_pending.clear()
 	gun_shot_count = 0; gun_whiz_count = 0
 	gun_impact_count = 0; gun_hit_count = 0
-	woman_x = APT_X + 18.50; woman_z = 2.38
+	woman_x = APT_X + 19.7; woman_z = 2.38
 	var gt := 0.0
 	while gt < 3.4:
 		gt += 1.0 / 60.0
@@ -10622,8 +11056,8 @@ func _run_audiotest() -> void:
 			"street-day": hero_level = 0; hero_x = -13.6; opening = false; p14_clock = 10 * 60
 			"street-night": hero_level = 0; hero_x = -13.6; opening = false; p14_clock = 22 * 60
 			"bar": hero_level = 5; hero_x = 305.0
-			"home": hero_level = 3; hero_x = APT_X + 11.0; story_dead = false; opening = false
-			"ending": hero_level = 3; hero_x = APT_X + 11.0; story_dead = true; opening = false; ending_bgm_active = true; ending_bgm_started = false
+			"home": hero_level = 3; hero_x = APT_X + 12.2; story_dead = false; opening = false
+			"ending": hero_level = 3; hero_x = APT_X + 12.2; story_dead = true; opening = false; ending_bgm_active = true; ending_bgm_started = false
 			"combat": hero_level = 0
 			"office": hero_level = 4; office_floor = 3; hero_x = 215.0
 			"boss": hero_level = 4; office_floor = 3; group_battle.intro_t = -1.0
@@ -10714,7 +11148,7 @@ func _run_openingtest() -> void:
 		if _advance_open_line(): exam_active = false
 	if not clues_examined.has("corpse"): fails += 1; print("FAIL clue examined not marked")
 	var x0 := hero_x
-	_nav_to(APT_X + 14.0, 1)
+	_nav_to(APT_X + 15.2, 1)
 	for i in 30: _nav_step(1.0 / 30.0)
 	var wounded_expected := 1.55 * EXPLORATION_RUN_MULT
 	if absf(hero_x - x0) < wounded_expected - 0.30 or absf(hero_x - x0) > wounded_expected + 0.10: fails += 1; print("FAIL wounded default jog dx=", hero_x - x0)
@@ -10751,6 +11185,22 @@ func _run_openingtest() -> void:
 		fails += 1; print("FAIL pickup bag still visible")
 	clues_examined.erase("token"); clues_examined.erase("shells"); clues_examined.erase("bag")
 	_sync_pickup_nodes()
+	# 回归(Hao 2026-12-26): 拖尸他面朝西倒退向东, 尸体须在西侧正面头东脚西,
+	# 旧版放东侧背后双手抓空; 步态须随距离换帧不得单帧滑行
+	_start_action("corpse_self", 6.0, func() -> void: pass)
+	var corpse_ok := true
+	var corpse_poses := {}
+	var corpse_x0 := 0.0
+	for i in 185:
+		_update_action(1.0 / 30.0)
+		if i == 0: corpse_x0 = hero_x
+		if act_kind != "" and (hero_dir != -1 or not woman_flip or woman_x >= hero_x - 0.6):
+			corpse_ok = false
+		corpse_poses[hero_custom] = true
+	if not corpse_ok: fails += 1; print("FAIL corpse drag orientation")
+	if corpse_poses.size() < 3: fails += 1; print("FAIL corpse drag poses=", corpse_poses.keys())
+	if hero_x <= corpse_x0 + 2.0: fails += 1; print("FAIL corpse drag no travel dx=", hero_x - corpse_x0)
+	if woman_flip: fails += 1; print("FAIL corpse drag flip not restored")
 	print("OPENINGTEST ", "PASS single(eat12->terrace7->mural8->mural9->shooting->drag(head-west/face-east)->death8, no hug frames)" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit()
 
@@ -10845,7 +11295,7 @@ func _build_audio_s1s2() -> void:
 		Vector3(APT_X + 3.30, 1.05, -1.05), -60.0, 2.4, 13.0)
 	# 电视滑稽摇滚闷声：程序合成原创曲低通（gen_tv_rock.py，无版权），电视处空间声源
 	_amb3d("tv", "apartment_tv_loop.ogg",
-		Vector3(APT_X + 9.22, 0.95, -0.99), -60.0, 2.3, 12.0)
+		Vector3(APT_X + 10.42, 0.95, -0.99), -60.0, 2.3, 12.0)
 	# 车辆经过（立体声已含方向，不再做声像）
 	veh_l2r = AudioStreamPlayer.new()
 	veh_l2r.stream = _ogg("res://assets/audio/ambience/vehicle_pass_left_to_right.ogg", false)
@@ -10946,7 +11396,7 @@ func _unlock_audio() -> void:
 		elif pl is AudioStreamPlayer:
 			(pl as AudioStreamPlayer).play(float(offs.get(k, 0.0)))
 	if caption_label:
-		caption_label.text = "NIGHTINGALE · 点击移动 · 靠近物件标记才显，点物件互动 · 双指放大"
+		caption_label.text = "NIGHTINGALE · 鼠标悬浮高亮 · 单击走近互动 · 双指放大"
 	print("AUDIO UNLOCKED")
 
 func _fade_db(pl: Node, target: float, delta: float, speed := 1.6) -> void:
@@ -11892,7 +12342,7 @@ func _update_p14_hud() -> void:
 	objective_label.text = _p14_objective()
 	# 任务卡依然保留最简UI；把教程期间的实际目标放进现有底部提示，不新增面板。
 	if caption_label:
-		caption_label.text = objective_label.text if p14_stage < 5 else "NIGHTINGALE · 点击移动 · 靠近物件标记才显，点物件互动 · 双指放大"
+		caption_label.text = objective_label.text if p14_stage < 5 else "NIGHTINGALE · 鼠标悬浮高亮 · 单击走近互动 · 双指放大"
 	_update_may_placement()  # 阿May只在BAR室内一处(B01首遇/B04柜台)
 
 func _damage_floor(hp: float, dmg: float, floor_hp: float) -> float:
@@ -12295,10 +12745,10 @@ func _update_action(delta: float) -> void:
 			hero_custom = "hero-eat2-%d" % fr if sit_k >= 0.98 else ""
 		"smoke":
 			hero_custom = "hero-smoke-%d" % fr
-			hero_x = APT_X + 19.45; hero_dir = 1; hero_custom_z = 2.55
+			hero_x = APT_X + 20.65; hero_dir = 1; hero_custom_z = 2.55
 		"phone":
 			hero_custom = "hero-phone-%d" % fr
-			_act_anchor("apt_desk", Vector3(APT_X + 11.34, 0, -0.35))
+			_act_anchor("apt_desk", Vector3(APT_X + 12.54, 0, -0.35))
 		"search": hero_custom = "hero-search-%d" % fr
 		"shower":
 			hero_custom = "hero-shower-%d" % fr  # 专用淋浴帧(磨砂遮挡后)
@@ -12311,33 +12761,51 @@ func _update_action(delta: float) -> void:
 			hero_custom_y = -0.10
 		"tv":
 			hero_custom = "hero-tv-%d" % fr  # 坐沙发拿遥控器
-			_act_anchor("apt_sofa", Vector3(APT_X + 7.25, 0, -0.99))
+			_act_anchor("apt_sofa", Vector3(APT_X + 8.45, 0, -0.99))
 		"lamp":
 			hero_custom = "hero-lamp-%d" % fr  # 抬手开关灯
-			_act_anchor("apt_lamp_table", Vector3(APT_X + 14.35, 0, -0.55))
+			_act_anchor("apt_lamp_table", Vector3(APT_X + 15.55, 0, -0.55))
 		"sleep":
 			# v25 躺床可见：旧 y=-0.42 把睡帧沉到床下看不见。
 			# 帧内容在下半部（头+被子），按床面 y0.58/枕头西端对齐：
 			# 头落枕头、被子盖身、脚到床尾，z 在床面前半不被床沿全挡
 			hero_custom = "hero-sleep-%d" % fr
-			_act_anchor("apt_bed", Vector3(APT_X + 13.63, 0, -1.08))
+			_act_anchor("apt_bed", Vector3(APT_X + 14.83, 0, -1.08))
 			hero_custom_y = 0.13
 		"sofa":
 			# 坐沙发座面朝东看电视; 锚点随沙发变换(P0-1)
 			hero_custom = "hero-sofa-%d" % fr
-			_act_anchor("apt_sofa", Vector3(APT_X + 7.25, 0, -0.99))
+			_act_anchor("apt_sofa", Vector3(APT_X + 8.45, 0, -0.99))
 		"corpse_self":
-			hero_custom = "hero-drag-%d" % fr
+			# 拖尸朝向铁律(Hao 2026-12-26实玩判动画错误): 他面朝西抓腋下、
+			# 倒退向东去露台储物柜, 尸体必须在他西侧正面、头东脚西尾随。
+			# 旧版woman_x=hero_x+0.98把尸体放东侧背后, 双手抓空+不翻转头脚反。
 			var k := clampf(act_t / act_dur, 0.0, 1.0)
-			var e := k * k * (3.0 - 2.0 * k)
-			hero_x = lerpf(act_from_x, APT_X + 15.15, e)
-			hero_dir = -1  # 抓腋下倒退拖行: 面朝她(西)向东退
-			woman_frame = "woman-drag-0"  # 处理遗体的后续演出同样不主动坐起
-			woman_x = hero_x + 0.98
-			woman_z = lerpf(0.72, 2.30, e)
-			hero_custom_z = lerpf(0.9, 2.30, e)
+			var drag_from := APT_X + P13_BODY_X + 0.85  # 尸体东侧抓握位, 与点击位置无关
+			var drag_to := APT_X + 16.35
+			# 一拽一顿: 每0.5m一个发力周期, 前55%拉动后停顿喘气, 禁匀速滑行
+			var cycles := (drag_to - drag_from) / 0.5
+			var cyc := k * cycles
+			var e := (floorf(cyc) + smoothstep(0.0, 0.55, cyc - floorf(cyc))) / cycles
+			e = clampf(e, 0.0, 1.0)
+			hero_x = lerpf(drag_from, drag_to, e)
+			hero_dir = -1  # 面朝西(她)倒退向东
+			# 步态按拖行距离换帧: 深拉(2)->跨步(4)->收脚(6)->跨步(4)
+			var pull_pose := [2, 4, 6, 4]
+			var pose_i := int(e * (drag_to - drag_from) / 0.16) % 4
+			hero_custom = "hero-drag-%d" % int(pull_pose[pose_i])
+			hero_custom_y = absf(sin(e * (drag_to - drag_from) / 0.16 * PI * 0.5)) * 0.015
+			woman_frame = "woman-drag-0"  # 被动后仰, 不主动坐起
+			woman_flip = true  # 头东靠抓握点、脚西拖地尾随
+			# 抓握偏移随姿势伸手距离微调, 双手始终落她肩腋
+			woman_x = hero_x - [0.90, 0.85, 0.80, 0.85][pose_i]
+			hero_custom_z = lerpf(0.72, 2.30, e)
+			woman_z = hero_custom_z + 0.02  # 同一拖行通道, 不另行斜滑
 	if act_t >= act_dur:
 		var cb := _act_done
+		if act_kind == "corpse_self":
+			woman_flip = false
+			hero_custom_y = 0.0
 		act_kind = ""
 		hero_custom = ""
 		hero_custom_z = -999.0
@@ -13344,7 +13812,7 @@ func _p14_load() -> bool:
 	p14_inquired = cfg.get_value("p14", "inquired", {})
 	p14_done = bool(cfg.get_value("p14", "done", false))
 	clues_examined = cfg.get_value("p14", "clues", {})
-	hero_x = float(cfg.get_value("p14", "hero_x", APT_X + 10.55))
+	hero_x = float(cfg.get_value("p14", "hero_x", APT_X + 11.75))
 	hero_level = int(cfg.get_value("p14", "hero_level", 3))
 	hero_zoff = float(cfg.get_value("p14", "hero_zoff", 0.0))
 	hero_bar_z = clampf(float(cfg.get_value("p14", "hero_bar_z", 0.85)), 0.3, 3.2)
@@ -13483,7 +13951,7 @@ func _p14_load() -> bool:
 	apt_damaged = true
 	_apply_damage()
 	woman_frame = "woman-dead-0"
-	woman_x = APT_X + 11.35
+	woman_x = APT_X + 12.55
 	woman_z = 0.72
 	hero_custom = ""
 	hero_custom_z = -999.0
@@ -13526,9 +13994,9 @@ func _p14_setup_free() -> void:
 	apt_damaged = true
 	_apply_damage()
 	hero_level = 3
-	hero_x = APT_X + 10.55
+	hero_x = APT_X + 11.75
 	woman_frame = "woman-dead-0"
-	woman_x = APT_X + 11.35
+	woman_x = APT_X + 12.55
 	woman_z = 0.72
 	shower_water.emitting = false
 	shower_steam.emitting = false
@@ -13759,7 +14227,7 @@ func _run_p14test() -> void:
 			or _apt_dot_done(5) or not _apt_dot_done(7) \
 			or not _apt_dot_done(8) or _apt_dot_done(11):
 		fails += 1; print("FAIL v24 done flags after load")
-	hero_x = APT_X + 11.15
+	hero_x = APT_X + 12.35
 	_set_state(1.0)
 	for pd in p13_dots:
 		var vis := false
@@ -13782,7 +14250,7 @@ func _run_p14demo(delta: float) -> void:
 	if demo_frame == 1:
 		DirAccess.remove_absolute("user://nightingale_p14.cfg")
 		_p14_setup_free()
-		hero_x = APT_X + 7.6
+		hero_x = APT_X + 8.8
 	var script := {
 		10: func() -> void: _click_p13_dot("bag"),
 		70: func() -> void: _click_p13_dot("bag"),
@@ -13824,7 +14292,7 @@ func _run_p14demo(delta: float) -> void:
 			_open_shop("1.9"),
 		2460: func() -> void:
 			shop_panel.visible = false
-			hero_level = 3; hero_x = APT_X + 13.40; hero_zoff = 0.0
+			hero_level = 3; hero_x = APT_X + 14.6; hero_zoff = 0.0
 			_apply_level_visibility()
 			p14_stage = 4
 			_click_apt_dot(13),
@@ -13861,7 +14329,7 @@ func _run_v22demo() -> void:
 	demo_frame += 1
 	_set_state(demo_frame / 30.0)
 	if demo_frame == 2:
-		hero_x = APT_X + 7.6
+		hero_x = APT_X + 8.8
 		p14_stage = 3
 		p14_money = 66
 		p14_clock = 23 * 60 + 58
@@ -13900,7 +14368,7 @@ func _run_v23demo() -> void:
 	_set_state(demo_frame / 30.0)
 	if demo_frame == 2:
 		clues_examined["corpse"] = true
-		hero_x = APT_X + 10.55
+		hero_x = APT_X + 11.75
 		hero_dir = 1
 		p14_money = 33
 		p14_bandaged = true
@@ -13929,7 +14397,7 @@ func _run_v24demo() -> void:
 	demo_frame += 1
 	_set_state(demo_frame / 30.0)
 	if demo_frame == 2:
-		hero_x = APT_X + 10.55
+		hero_x = APT_X + 11.75
 		hero_dir = 1
 		p14_stage = 0
 		p14_inv["raw_food"] = 1
@@ -14022,7 +14490,7 @@ func _run_v25demo() -> void:
 	if demo_frame == 16:
 		get_viewport().get_texture().get_image().save_png(
 			"res://v25-outline-kitchen.png")
-		hero_x = APT_X + 10.55
+		hero_x = APT_X + 11.75
 		hero_dir = 1
 	if demo_frame == 32:
 		get_viewport().get_texture().get_image().save_png(
@@ -14053,7 +14521,7 @@ func _run_v25demo() -> void:
 			" apt_outlines=", apt_dots.size(),
 			" p13_outlines=", p13_dots.size())
 	if demo_frame == 54:
-		hero_x = APT_X + 13.40
+		hero_x = APT_X + 14.6
 		hero_dir = 1
 		_apt_action(13)  # 躺床睡觉（遗体已处理状态）
 	if demo_frame == 84:
@@ -15408,7 +15876,7 @@ func _run_interactdemo(delta: float) -> void:
 		interact_step = 0
 		interact_t = 0.0
 		_p14_setup_free()
-		hero_x = APT_X + 7.45
+		hero_x = APT_X + 8.65
 		_start_action(acts[0], 30.0, func() -> void: pass)
 	elif interact_step >= 0 and interact_t > 1.2:
 		get_viewport().get_texture().get_image().save_png(
@@ -16600,10 +17068,17 @@ func _run_cardtest() -> void:
 	# 牌库36/手牌5/敌人意图不显示(V1.1)
 	if gb.deck.size() + gb.hand.size() != 39: fails += 1; print("FAIL deck39 ", gb.deck.size(), "+", gb.hand.size())  # P5-C 36+特殊3
 	if gb.hand.size() != 5: fails += 1; print("FAIL hand5")
+	var card_faces: int = gb.Poster.all_card_textures_ok()
+	print("CARDFACES ", card_faces, "/43")
+	if card_faces != 43: fails += 1; print("FAIL cardfaces43 ", card_faces)
 	if gb.get("enemy_intent") != null: fails += 1; print("FAIL intent-hidden")
 	gb._refresh_ui()
-	if gb.info_ui != null and gb.info_ui.visible: fails += 1; print("FAIL info-mult-removed")  # 左下大x标记已删(Hao 2026-12-25),倍率只在血条旁
+	if gb.info_ui != null and gb.info_ui.visible: fails += 1; print("FAIL info-mult-removed")  # x倍率显示全取消(Hao 2026-12-26),结算不变
 	if gb.subtitle_ui.visible: fails += 1; print("FAIL subtitle-hidden")
+	# Hao 2026-12-26: 左牌组62x87/右已选面板184x78收拢/交锋96x84
+	if gb.cards.size() != 5 or gb.cards[0]["node"].size != Vector2(62, 87): fails += 1; print("FAIL handcard-compact ", gb.cards[0]["node"].size if gb.cards.size() else "none")
+	if gb.timeline_ui.size != Vector2(184, 78): fails += 1; print("FAIL timeline-compact ", gb.timeline_ui.size)
+	if gb.btn_execute.size != Vector2(96, 84): fails += 1; print("FAIL execute-compact ", gb.btn_execute.size)
 	# 四牌型判定+优先级
 	var cases := [
 		[[["quick", 7], ["defend", 7], ["heavy", 8]], "对子"],
@@ -16621,6 +17096,8 @@ func _run_cardtest() -> void:
 	# 示例手牌三排法不同结果(消耗/牌型)
 	gb.debug_set_hand([["quick", 7], ["defend", 7], ["heavy", 8], ["dodge", 4], ["quick", 9]])
 	gb.toggle_card(0); gb.toggle_card(1); gb.toggle_card(2)
+	gb._refresh_ui()
+	if gb.timeline_ui.title != "PAIR" or gb.timeline_ui.accent != Color(0.38, 0.07, 0.09): fails += 1; print("FAIL pair-darkred ", gb.timeline_ui.title, " ", gb.timeline_ui.accent)
 	var cost_pair: float = gb._sel_cost()
 	var name_pair: String = gb.hand_type(gb.selected_cards())["name"]
 	gb.selected.clear(); gb.toggle_card(0); gb.toggle_card(2); gb.toggle_card(4)
@@ -16897,7 +17374,7 @@ func _run_cardtest() -> void:
 	if gb.log_scroll < 1 or String(gb.battle_log_ui.cells.back()) == last_cell:  # 高难AI队列短日志行数随之变
 		fails += 1; print("FAIL battle-log-scroll ", gb.log_scroll)
 	gb._toggle_battle_log()
-	if gb.log_expanded or gb.battle_log_ui.title != "!" or gb.battle_log_ui.size != Vector2(30, 30):
+	if gb.log_expanded or gb.battle_log_ui.title != "!" or gb.battle_log_ui.size != Vector2(22, 22):  # Hao 2026-12-26 感叹号整体做小浅灰
 		fails += 1; print("FAIL battle-log-collapse")
 	# 打断不清空剩余队列(硬直后继续, 不空转)
 	pl["queue"] = [{"act": "quick", "target": 1}, {"act": "defend", "target": 1}]
@@ -17896,8 +18373,14 @@ func _interior_nav_blocked(delta: float, pos: Vector2, path: Array) -> void:
 			nav_has = false
 			hero_running = false
 			if pending_dot != "":
-				armed_dot = pending_dot
-				pending_dot = ""
+				var bcd := _find_dot(pending_dot)
+				if auto_dot == pending_dot and not bcd.is_empty() \
+						and _dot_hero_distance(bcd) <= 0.65:
+					_finish_dot_arrival()
+				else:
+					armed_dot = pending_dot
+					pending_dot = ""
+					auto_dot = ""
 	else:
 		nav_block_t = 0.0
 	nav_prev_x = pos.x
@@ -17910,9 +18393,7 @@ func _bar_nav_step(delta: float) -> void:
 		hero_running = false
 		if nav_face != 0:
 			hero_dir = nav_face
-		if pending_dot != "":
-			armed_dot = pending_dot
-			pending_dot = ""
+		_finish_dot_arrival()
 		return
 	var wp: Vector2 = bar_path[0]
 	var d := wp - Vector2(hero_x, hero_bar_z)
@@ -18789,9 +19270,7 @@ func _clinic_nav_step(delta: float) -> void:
 		hero_running = false
 		if nav_face != 0:
 			hero_dir = nav_face
-		if pending_dot != "":
-			armed_dot = pending_dot
-			pending_dot = ""
+		_finish_dot_arrival()
 		return
 	var wp: Vector2 = clinic_path[0]
 	var d := wp - Vector2(hero_x, hero_clinic_z)
@@ -19387,6 +19866,22 @@ func _run_clinictest() -> void:
 		fails += 1; print("FAIL clinic enter level=", hero_level, " x=", hero_x)
 	if not clinic_root.visible or not doctor_spr.visible:
 		fails += 1; print("FAIL clinic visible/doctor")
+	# 家具资产必须在包内(导出排除表曾误排02/03/04目录, 诊所家具消失)
+	for shop_dir in ["02_CLINIC", "03_ALIMENTARI", "04_REPAIR"]:
+		var dir := DirAccess.open(
+			"res://nightingale_interiors_v1/" + shop_dir + "/models")
+		var glb_n := 0
+		if dir:
+			for f in dir.get_files():
+				if f.ends_with(".glb"):
+					glb_n += 1
+		if dir == null or glb_n < 8:
+			fails += 1; print("FAIL shop furniture assets ", shop_dir)
+	var clinic_meshes: Array = []
+	_collect_meshes(clinic_root, clinic_meshes)
+	if clinic_meshes.size() < 20:
+		fails += 1; print("FAIL clinic furniture meshes=",
+			clinic_meshes.size())
 	# 员工门初始锁闭
 	_click_dot("clinic_staff"); _nav_until_done()
 	if Vector2(hero_x, hero_clinic_z).distance_to(
@@ -19712,9 +20207,7 @@ func _ali_nav_step(delta: float) -> void:
 		hero_running = false
 		if nav_face != 0:
 			hero_dir = nav_face
-		if pending_dot != "":
-			armed_dot = pending_dot
-			pending_dot = ""
+		_finish_dot_arrival()
 		return
 	var wp: Vector2 = ali_path[0]
 	var d := wp - Vector2(hero_x, hero_ali_z)
@@ -20471,9 +20964,7 @@ func _rep_nav_step(delta: float) -> void:
 		hero_running = false
 		if nav_face != 0:
 			hero_dir = nav_face
-		if pending_dot != "":
-			armed_dot = pending_dot
-			pending_dot = ""
+		_finish_dot_arrival()
 		return
 	var wp: Vector2 = rep_path[0]
 	var d := wp - Vector2(hero_x, hero_rep_z)
@@ -22361,6 +22852,20 @@ func _run_exttest() -> void:
 		fails += 1; print("FAIL news24 count")
 	if ext_npcs.size() != 4:
 		fails += 1; print("FAIL ext npcs ", ext_npcs.size())
+	# 剧情NPC前路人避让: 区内前方车道绕到身后, 区外/已在身后不变, 驻足目标挪出
+	hero_level = 0
+	for n in ext_npcs:
+		(n["spr"] as Sprite3D).visible = true
+		var nx := float(n["x"])
+		var nz := (n["spr"] as Sprite3D).position.z
+		if _story_keepout_z(nx, 0.95) > nz - 0.45:
+			fails += 1; print("FAIL keepout front ", n["id"])
+		if absf(_story_keepout_z(nx + 6.0, 0.95) - 0.95) > 0.001:
+			fails += 1; print("FAIL keepout far ", n["id"])
+		if absf(_story_keepout_z(nx, nz - 0.8) - (nz - 0.8)) > 0.001:
+			fails += 1; print("FAIL keepout behind ", n["id"])
+		if absf(_story_keepout_tx(nx) - nx) < 1.8:
+			fails += 1; print("FAIL keepout tx ", n["id"])
 	# 电视轮播2-3条且不重复发任务
 	p14_clock = _ext_day() * 1440 + 8 * 60
 	var avail := _news_available()
@@ -22682,7 +23187,7 @@ func _run_extdemo(delta: float) -> void:
 	ext_demo_frame += 1
 	if ext_demo_frame == 1:
 		story_dead = true; p14_stage = 5; battle_done = true; opening = false
-		hero_level = 3; hero_x = APT_X + 8.2; indoor_factor = 1.0
+		hero_level = 3; hero_x = APT_X + 9.4; indoor_factor = 1.0
 		p14_clock = _ext_day() * 1440 + 8 * 60
 		_ext_watch_tv()
 	if ext_demo_frame == 150:
@@ -22800,6 +23305,8 @@ func _furn_editor_toggle(on: bool, with_draft := true) -> void:
 		furn_editor.setup(self)
 		if with_draft:
 			furn_editor.load_draft()
+			# 「撤销全部」基线=点开编辑时看到的布局(含已恢复草稿)
+			furn_editor.mark_session_baseline()
 	elif not on and furn_editor:
 		furn_editor.queue_free()
 		furn_editor = null
@@ -22817,7 +23324,8 @@ const BAR_FP_KEYS := ["table_set", "booth_set", "coffee_counter",
 	"drinks_fridge", "sink_counter", "pedal_bin", "menu_board"]
 # 附属件随主家具: 移动主家具时附属件按自身默认点同步(仍可单独编辑)
 const FURN_CHILDREN := {"apt_desk": ["apt_screen", "apt_keyboard"],
-	"apt_bed": ["apt_pillow"], "apt_sink_bath": ["apt_mirror"]}
+	"apt_bed": ["apt_pillow"], "apt_sink_bath": ["apt_mirror"],
+	"apt_table_dine": ["apt_chair_w", "apt_chair_e"]}  # 餐椅随餐桌(Hao要桌能移)
 
 func _furn_capture_defaults() -> void:
 	if not furn_defaults.is_empty():
@@ -23006,21 +23514,43 @@ func _dine_seat_west() -> Vector3:
 	# z在椅靠镜头侧前沿外+0.02=0.10: 人物平面在椅z中心时
 	# 椅面前半截挡在身体前, 看起来人站在椅后、椅子是空的(Hao判图)。
 	if apt_chair_w:
-		return apt_chair_w.position + Vector3(0.05, 0, 0.02)
-	return Vector3(APT_X + 4.47, 0, 0.10)
+		var off_w := Vector2(0.05, 0.02).rotated(PI / 2.0 - apt_chair_w.rotation.y)
+		return apt_chair_w.position + Vector3(off_w.x, 0, off_w.y)
+	return Vector3(APT_X + 5.07, 0, 0.10)
 
 func _dine_seat_east() -> Vector3:
 	# 映月帧臀部在woman_x东0.09m, 东椅x[6.42,6.82]z[-0.32,0.08], woman_x=原点+0.10臀心6.61落椅面中心
 	# 膝盖西伸入桌东端下; z同西椅靠镜头侧前沿外0.10, 身体压住椅面
 	if apt_chair_e:
-		return apt_chair_e.position + Vector3(0.10, 0, 0.42)
-	return Vector3(APT_X + 6.52, 0, 0.10)
+		var off_e := Vector2(0.10, 0.42).rotated(-PI / 2.0 - apt_chair_e.rotation.y)
+		return apt_chair_e.position + Vector3(off_e.x, 0, off_e.y)
+	return Vector3(APT_X + 7.12, 0, 0.10)
 
 func _furn_load_applied() -> void:
-	if not FileAccess.file_exists("user://furn_applied.json"):
+	# 启动加载已保存布局: 正式/草稿取较新一份(旧版退出只存草稿、冲突
+	# 只存草稿, 启动不读草稿=Hao真机「怎么没保存」); 文件缺失回退
+	# 网页 localStorage 镜像(user:// IndexedDB 关页太快可能没落盘)。
+	var applied := FileAccess.get_file_as_string("user://furn_applied.json") \
+		if FileAccess.file_exists("user://furn_applied.json") else ""
+	var draft := FileAccess.get_file_as_string("user://furn_draft.json") \
+		if FileAccess.file_exists("user://furn_draft.json") else ""
+	var content := applied
+	if draft != "" and (applied == "" or FileAccess.get_modified_time(
+			"user://furn_draft.json") > FileAccess.get_modified_time(
+			"user://furn_applied.json")):
+		content = draft
+	if content == "" and OS.has_feature("web"):
+		var ls = JavaScriptBridge.get_interface("localStorage")
+		if ls:
+			var v = ls.getItem("nightingale_furn_applied")
+			if v == null:
+				v = ls.getItem("nightingale_furn_draft")
+			if v != null:
+				content = String(v)
+	if content == "":
 		return
-	_furn_editor_toggle(true, false)  # 启动只加载正式布局, 不混草稿
-	furn_editor.restore(FileAccess.get_file_as_string("user://furn_applied.json"))
+	_furn_editor_toggle(true, false)
+	furn_editor.restore(content)
 	_furn_editor_toggle(false)
 
 func _furn_find(ed: CanvasLayer, id: String) -> int:
@@ -23054,9 +23584,14 @@ func _run_furntest() -> void:
 	var table_i := _furn_find(ed, "apt_table_dine")
 	ed._select(table_i)
 	var dine_keep: Vector3 = (ed.items[table_i]["node"] as Node3D).position
+	var chairw_keep: Vector3 = apt_chair_w.position
 	ed.move_sel_to(dine_keep + Vector3(0.25, 0, 0.15))
-	if (ed.items[table_i]["node"] as Node3D).position != dine_keep:
-		fails += 1; print("FAIL furn story table locked in main test")
+	if (ed.items[table_i]["node"] as Node3D).position.distance_to(
+			dine_keep + Vector3(0.25, 0, 0.15)) > 0.01:
+		fails += 1; print("FAIL furn dining table must move (Hao 2026-12-26)")
+	if apt_chair_w.position.distance_to(chairw_keep + Vector3(0.25, 0, 0.15)) > 0.01:
+		fails += 1; print("FAIL furn dining chairs follow table ", apt_chair_w.position)
+	ed.move_sel_to(dine_keep)  # 移回, 不影响后续断言
 	# 酒吧: 移柜台, 碰撞footprint同步
 	hero_level = 5
 	_apply_level_visibility()
@@ -23085,8 +23620,15 @@ func _run_furntest() -> void:
 		fails += 1; print("FAIL furn reset default")
 	if not ed.load_draft():
 		fails += 1; print("FAIL furn load draft")
-	if absf((ed.items[sofa_i]["node"] as Node3D).position.x - saved_sofa_x) > 0.01:
-		fails += 1; print("FAIL furn draft reopen retain")
+	# 恢复默认已写成保存布局: 草稿里也是默认, 重启不会复活旧布局
+	if absf((ed.items[sofa_i]["node"] as Node3D).position.x
+			- (furn_defaults["apt_sofa"]["pos"] as Vector3).x) > 0.01:
+		fails += 1; print("FAIL furn reset default saved")
+	ed._select(sofa_i)
+	var sofa_cur: Vector3 = (ed.items[sofa_i]["node"] as Node3D).position
+	ed.move_sel_to(Vector3(saved_sofa_x, sofa_cur.y, sofa_cur.z + 0.30))
+	if not ed.save_all():
+		fails += 1; print("FAIL furn save_all after reset")
 	if not ed.apply_formal():
 		fails += 1; print("FAIL furn apply formal conflict=", ed.validate())
 	_furn_editor_toggle(false)
@@ -23103,18 +23645,26 @@ func _run_furntest() -> void:
 		_nav_step(0.05)
 	if absf(hero_x - stand) > 0.35:
 		fails += 1; print("FAIL furn hero walk to new sofa stand ", hero_x, " vs ", stand)
-	# 安全: 剧情餐桌锁定禁移删; 功能家具旋转后锚点随变换; 冲突禁应用
+	# 安全: 餐桌可移禁删; 门洞锁定; 功能家具旋转后锚点随变换; 冲突禁应用
 	_furn_editor_toggle(true)
 	var ed2 := furn_editor
 	var dine_i := _furn_find(ed2, "apt_table_dine")
 	ed2._select(dine_i)
 	var dine_pos: Vector3 = (ed2.items[dine_i]["node"] as Node3D).position
-	ed2.move_sel_to(dine_pos + Vector3(1, 0, 0))
-	if (ed2.items[dine_i]["node"] as Node3D).position != dine_pos:
-		fails += 1; print("FAIL furn story locked move")
+	ed2.move_sel_to(dine_pos + Vector3(0.3, 0, 0))
+	if (ed2.items[dine_i]["node"] as Node3D).position.distance_to(
+			dine_pos + Vector3(0.3, 0, 0)) > 0.01:
+		fails += 1; print("FAIL furn dining table move")
+	ed2.move_sel_to(dine_pos)
 	ed2.delete_sel()
 	if not (ed2.items[dine_i]["node"] as Node3D).visible:
-		fails += 1; print("FAIL furn story locked delete")
+		fails += 1; print("FAIL furn functional table delete blocked")
+	var door_i := _furn_find(ed2, "apt_doorway")
+	ed2._select(door_i)
+	var door_pos: Vector3 = (ed2.items[door_i]["node"] as Node3D).position
+	ed2.move_sel_to(door_pos + Vector3(1, 0, 0))
+	if (ed2.items[door_i]["node"] as Node3D).position != door_pos:
+		fails += 1; print("FAIL furn doorway locked move")
 	var sofa2_i := _furn_find(ed2, "apt_sofa")
 	ed2._select(sofa2_i)
 	(ed2.items[sofa2_i]["node"] as Node3D).rotation.y += PI / 2.0
@@ -23131,13 +23681,19 @@ func _run_furntest() -> void:
 	ed2.move_sel_to(chair_old + Vector3(-1.6, 0, 0.2))
 	if chair_node.position.x > chair_old.x - 1.5:
 		fails += 1; print("FAIL furn chair move other side")
-	# 冲突: 沙发堵通行带禁应用正式
+	# 冲突: 沙发堵通行带也必须能保存固定(Hao真机「怎么没保存」:
+	# 旧版冲突只存草稿, 重启回原样), 只警告不拦截
 	ed2._select(sofa2_i)
 	var sofa_keep: Vector3 = sofa_node.position
 	ed2.move_sel_to(Vector3(sofa_keep.x, sofa_keep.y, 1.40))
-	if ed2.apply_formal():
-		fails += 1; print("FAIL furn conflict apply blocked")
+	if ed2.validate() == "":
+		fails += 1; print("FAIL furn conflict validate should warn")
+	if not ed2.save_all():
+		fails += 1; print("FAIL furn conflict save must still fix layout")
+	if not FileAccess.file_exists("user://furn_applied.json"):
+		fails += 1; print("FAIL furn conflict applied file missing")
 	ed2.move_sel_to(sofa_keep)
+	ed2.save_all()
 	_furn_editor_toggle(false)
 	# ---- P0-1 真验收: 白点实体/实际坐下/旋转缩放/数字框锁定/撤销副本/重启加载 ----
 	_furn_editor_toggle(true)
@@ -23153,7 +23709,7 @@ func _run_furntest() -> void:
 	print("FURNCOORD sofa mesh=", sofa_node3.position, " stand=", sd["stand"],
 		" mark=", mark_pos, " rect=", sd["rect"])
 	if mark_pos.distance_to(mark_want) > 0.01 \
-			or absf(mark_pos.x - (APT_X + 7.20)) < 0.1:
+			or absf(mark_pos.x - (APT_X + 8.4)) < 0.1:
 		fails += 1; print("FAIL furn white dot entity follows sofa mark=", mark_pos)
 	# 实际坐下: 走到新站位触发, 坐姿锚点=新位置非旧硬编码107.25/-0.99
 	_furn_editor_toggle(false)
@@ -23161,7 +23717,7 @@ func _run_furntest() -> void:
 	hero_x = float(sd["stand"]); armed_apt = 9
 	_click_apt_dot(9)
 	_update_action(0.1)
-	var sit_want := _furn_point("apt_sofa", Vector3(APT_X + 7.25, 0, -0.99))
+	var sit_want := _furn_point("apt_sofa", Vector3(APT_X + 8.45, 0, -0.99))
 	print("FURNCOORD sit pose=(", hero_x, ",", hero_custom_z, ") want=", sit_want)
 	if act_kind != "sofa" or absf(hero_x - sit_want.x) > 0.01 \
 			or absf(hero_custom_z - sit_want.z) > 0.01:
@@ -23185,20 +23741,23 @@ func _run_furntest() -> void:
 	sofa_node3.rotation.y -= PI
 	sofa_node3.scale = furn_defaults["apt_sofa"]["scale"]
 	_furn_sync_item(ed3.items[sofa3_i])
-	# 数字框锁定: 剧情餐桌spin输入不得移动
+	# 数字框移餐桌(Hao: 桌子无法移动): spin输入必须生效, 之后移回
 	var dine3_i := _furn_find(ed3, "apt_table_dine")
 	ed3._select(dine3_i)
 	var dine_node3: Node3D = ed3.items[dine3_i]["node"]
 	var dine_keep3 := dine_node3.position
 	(ed3.spins["x"] as SpinBox).value = dine_keep3.x + 0.3
-	if dine_node3.position != dine_keep3:
-		fails += 1; print("FAIL furn spin lock table moved ", dine_node3.position)
-	# JSON恢复锁定: 篡改草稿餐桌坐标恢复后仍不动
+	if absf(dine_node3.position.x - dine_keep3.x - 0.3) > 0.01:
+		fails += 1; print("FAIL furn spin move table ", dine_node3.position)
+	ed3.move_sel_to(dine_keep3)
+	# JSON恢复: 草稿餐桌坐标恢复后生效(保存后重开桌子在新位置)
 	var tamper: Dictionary = ed3.serialize()
 	tamper["items"]["apt_table_dine"]["pos"] = [dine_keep3.x + 0.5, 0.0, 0.35]
 	ed3.apply_data(tamper)
-	if dine_node3.position != dine_keep3:
-		fails += 1; print("FAIL furn json restore lock")
+	if absf(dine_node3.position.x - dine_keep3.x - 0.5) > 0.01:
+		fails += 1; print("FAIL furn json restore table pos")
+	ed3._select(dine3_i)
+	ed3.move_sel_to(dine_keep3)
 	# 复制后撤销: 副本移除不残留
 	ed3._select(_furn_find(ed3, "apt_sofa"))
 	var cnt_before: int = ed3.items.size()
@@ -23209,7 +23768,7 @@ func _run_furntest() -> void:
 		fails += 1; print("FAIL furn undo duplicate items=", ed3.items.size())
 	# 灶台/床实际动作锚点随移
 	for spec in [["apt_stove", "cook", Vector3(APT_X + 5.87, 0, -0.55)],
-			["apt_bed", "sleep", Vector3(APT_X + 13.63, 0, -1.08)]]:
+			["apt_bed", "sleep", Vector3(APT_X + 14.83, 0, -1.08)]]:
 		var fi := _furn_find(ed3, String(spec[0]))
 		ed3._select(fi)
 		var fn: Node3D = ed3.items[fi]["node"]
@@ -23252,6 +23811,112 @@ func _run_furntest() -> void:
 	if (sd["outlines"][0] as Node3D).position.distance_to(
 			_furn_point("apt_sofa", sd["def_outlines"][0])) > 0.01:
 		fails += 1; print("FAIL furn restart dot follows")
+	# 撤销全部+关闭按钮(Hao 2026-12-26: 面板超高退出被挤出屏无法关闭)
+	var draft_keep := FileAccess.get_file_as_string("user://furn_draft.json") \
+		if FileAccess.file_exists("user://furn_draft.json") else ""
+	var applied_keep := FileAccess.get_file_as_string("user://furn_applied.json") \
+		if FileAccess.file_exists("user://furn_applied.json") else ""
+	hero_level = 3; indoor_factor = 1.0
+	_apply_level_visibility()
+	_furn_editor_toggle(true)
+	var ed4 := furn_editor
+	var rect: Rect2 = ed4.panel.get_global_rect()
+	print("FURNCOORD panel rect=", rect)
+	if rect.position.x < 0.0 or rect.position.y < 0.0 \
+			or rect.end.x > 768.5 or rect.end.y > 329.5:
+		fails += 1; print("FAIL furn panel overflow viewport ", rect)
+	if ed4.close_btn == null or ed4.undo_all_btn == null:
+		fails += 1; print("FAIL furn close/undo-all button missing")
+	# 保存/退出编辑大按钮在视口内(Hao: 没有保存和退出编辑)
+	if ed4.save_btn == null or ed4.exit_btn == null \
+			or not Rect2(Vector2.ZERO, Vector2(768, 329)).encloses(
+				ed4.save_btn.get_global_rect()) \
+			or not Rect2(Vector2.ZERO, Vector2(768, 329)).encloses(
+				ed4.exit_btn.get_global_rect()):
+		fails += 1; print("FAIL furn save/exit button missing or offscreen")
+	# 点选直观: 点餐桌本体中心必须选中餐桌, 名字牌显示「餐桌」
+	hero_x = APT_X + 5.4
+	_set_state(t_now)
+	cam.force_update_transform()
+	var dine4_i := _furn_find(ed4, "apt_table_dine")
+	var dine_aabb: AABB = ed4._node_aabb(ed4.items[dine4_i]["node"])
+	var dine_sp: Vector2 = cam.unproject_position(dine_aabb.get_center())
+	ed4._press_at(dine_sp)
+	print("FURNCOORD pick table screen=", dine_sp, " sel=",
+		ed4.items[ed4.sel]["id"] if ed4.sel >= 0 else "none",
+		" label=", ed4.marker_label.text, " aabb=", dine_aabb)
+	if ed4.sel != dine4_i or not ("餐桌" in ed4.marker_label.text):
+		fails += 1; print("FAIL furn pick dining table by body click")
+	ed4.dragging = false
+	ed4.undo()  # 点选压入的撤销快照还原, 不污染撤销全部基线断言
+	ed4._set_dirty(false)
+	var sofa4_i := _furn_find(ed4, "apt_sofa")
+	var sofa4_node: Node3D = ed4.items[sofa4_i]["node"]
+	var sofa4_open := sofa4_node.position
+	var cnt4: int = ed4.items.size()
+	ed4._select(sofa4_i)
+	ed4.move_sel_to(sofa4_open + Vector3(-0.30, 0, 0.20))
+	ed4.duplicate_sel()
+	ed4.save_draft()
+	if not ed4.apply_formal():
+		fails += 1; print("FAIL furn undo-all setup apply ", ed4.validate())
+	ed4.undo_all()
+	if sofa4_node.position.distance_to(sofa4_open) > 0.01 \
+			or ed4.items.size() != cnt4:
+		fails += 1; print("FAIL furn undo-all scene sofa=", sofa4_node.position,
+			" open=", sofa4_open, " items=", ed4.items.size(), "/", cnt4)
+	if FileAccess.get_file_as_string("user://furn_draft.json") != draft_keep \
+			or FileAccess.get_file_as_string("user://furn_applied.json") != applied_keep:
+		fails += 1; print("FAIL furn undo-all files not restored")
+	ed4.close_btn.pressed.emit()  # 真按钮信号关闭, 不靠F9
+	if furn_editor != null:
+		fails += 1; print("FAIL furn close button did not close editor")
+	# 保存固定真验收(Hao「怎么没保存」): 移动->退出编辑(不点保存)->
+	# 模拟重启(家具回默认)->启动加载必须回到移动后位置
+	_furn_editor_toggle(true)
+	var ed5 := furn_editor
+	var sofa5_i := _furn_find(ed5, "apt_sofa")
+	var sofa5_node: Node3D = ed5.items[sofa5_i]["node"]
+	var sofa5_def: Vector3 = furn_defaults["apt_sofa"]["pos"]
+	ed5._select(sofa5_i)
+	ed5.move_sel_to(sofa5_def + Vector3(-0.60, 0, 1.30))  # z=1.15进通行带冲突区
+	var sofa5_moved := sofa5_node.position
+	ed5.exit_btn.pressed.emit()  # 真退出按钮: 未保存改动自动保存固定
+	if furn_editor != null:
+		fails += 1; print("FAIL furn exit button did not close")
+	sofa5_node.position = sofa5_def  # 模拟重启重建默认布局
+	_furn_sync_item({"id": "apt_sofa", "room": "公寓", "node": sofa5_node})
+	_furn_load_applied()  # 正常启动同路径
+	print("FURNCOORD restart-after-exit sofa=", sofa5_node.position,
+		" moved=", sofa5_moved)
+	if sofa5_node.position.distance_to(sofa5_moved) > 0.01:
+		fails += 1; print("FAIL furn restart after exit not fixed sofa=",
+			sofa5_node.position, " want=", sofa5_moved)
+	# v1旧布局迁移: 东侧沙发旧坐标+1.2, 餐桌旧坐标+0.6(扩房2026-12-26)
+	var mig := {"version": 1, "items": {
+		"apt_sofa": {"room": "公寓", "asset": "", "added": false,
+			"pos": [APT_X + 7.55, 0.0, -0.15], "rot_y": PI / 2.0,
+			"scale": [1.711, 1.45, 1.711]},
+		"apt_table_dine": {"room": "公寓", "asset": "", "added": false,
+			"pos": [APT_X + 4.55, 0.0, 0.35], "rot_y": 0.0,
+			"scale": [2.1004, 1.78, 2.1004]}}}
+	ed.apply_data(mig)
+	if absf((apt_furn_refs["sofa"] as Node3D).position.x - (APT_X + 8.75)) > 0.01:
+		fails += 1; print("FAIL furn v1 migration sofa x=",
+			(apt_furn_refs["sofa"] as Node3D).position.x)
+	if absf((apt_furn_refs["table_dine"] as Node3D).position.x - (APT_X + 5.15)) > 0.01:
+		fails += 1; print("FAIL furn v1 migration table x=",
+			(apt_furn_refs["table_dine"] as Node3D).position.x)
+	# 餐椅旋转90°后坐位偏移跟着转(纠察: 移桌旋转坐姿不偏)
+	var chair_rot0 := apt_chair_w.rotation.y
+	apt_chair_w.rotation.y = chair_rot0 + PI / 2.0
+	var seat_rot := _dine_seat_west() - apt_chair_w.position
+	if absf(seat_rot.x - 0.02) > 0.01 or absf(seat_rot.z + 0.05) > 0.01:
+		fails += 1; print("FAIL dine seat rotation offset=", seat_rot)
+	apt_chair_w.rotation.y = chair_rot0
+	# 手机是书桌附属道具(移桌跟随)
+	if not (apt_furn_refs["phone"] in apt_prop_refs.get("apt_desk", [])):
+		fails += 1; print("FAIL phone not desk prop")
 	# 清理测试应用/草稿, 不污染正式布局
 	DirAccess.remove_absolute("user://furn_applied.json")
 	DirAccess.remove_absolute("user://furn_draft.json")
@@ -23291,9 +23956,9 @@ func _run_furndemo(delta: float) -> void:
 		if f > 175 and f <= 220:
 			var n3: Node3D = ed.items[ed.sel]["node"]
 			ed.move_sel_to(n3.position + Vector3(0.012, 0, 0), f == 176)
+		if f == 228:
+			ed.save_all()  # 保存固定, 按钮变「已保存 ✓」(Hao: 怎么没保存)
 		if f == 235:
-			ed.save_draft()
-			ed.apply_formal()
 			_furn_editor_toggle(false)
 			hero_level = 3; indoor_factor = 1.0; hero_x = APT_X + 4.2
 			_apply_level_visibility()
@@ -23306,9 +23971,10 @@ func _run_furndemo(delta: float) -> void:
 		DirAccess.make_dir_recursive_absolute("res://capture")
 		get_viewport().get_texture().get_image().save_png(
 			"res://capture/furn_%04d.png" % (f / 3))
-	if f in [60, 110, 160, 210, 300]:
+	if f in [60, 110, 160, 210, 232, 300]:
 		var names := {60: "furn-apt-sofa", 110: "furn-apt-table",
-			160: "furn-topview", 210: "furn-bar-counter", 300: "furn-walk-sofa"}
+			160: "furn-topview", 210: "furn-bar-counter",
+			232: "furn-save-fixed", 300: "furn-walk-sofa"}
 		get_viewport().get_texture().get_image().save_png(
 			"res://" + String(names[f]) + ".png")
 	_set_state(t_now + delta)
@@ -24483,7 +25149,7 @@ func _run_c3test() -> void:
 	if not _story_flag("done_M080"):
 		fails += 1; print("FAIL c3 M080")
 	hero_level = 3
-	hero_x = APT_X + 12.0
+	hero_x = APT_X + 13.2
 	_apply_level_visibility()
 	_c3_enter_home(); _story_finish_all()
 	if not chapter1_complete or c3_panel == null or not c3_panel.visible:
@@ -24599,7 +25265,7 @@ func _run_c3demo(delta: float) -> void:
 			if not exam_active and story_commit_pending == "" and arm_state == "prosthetic_basic":
 				_story_tick(0.0)
 				_c3_shot("c3-clinic-implant.png")
-				hero_level = 3; hero_x = APT_X + 12.4; hero_dir = 1
+				hero_level = 3; hero_x = APT_X + 13.6; hero_dir = 1
 				hero_floor = 0.0; cam_floor = 0.0
 				_apply_level_visibility()
 				_c3_enter_home()

@@ -1,0 +1,9 @@
+《夜莺》战斗卡面图标授权（2026-12-26 Hao 确认实施的 43 张卡面）
+
+卡面图标来自 game-icons.net，CC BY 3.0（https://creativecommons.org/licenses/by/3.0/），须署名：
+- 快攻 broadsword、重击 relic-blade、闪避 dodging、虚影 ghost、武器卡壳 gear-hammer、霓虹浪涌 focused-lightning：Lorc
+- 防御 shield：sbed
+- 夜莺 hummingbird、肾上腺素 heart-beats、敌人破绽 crosshair：Delapouite
+- 血契 blood：Skoll
+来源：https://game-icons.net / https://github.com/game-icons/icons
+卡面版式为本项目简洁漫画海报风（平涂色块+粗黑边+底部黑带牌名），无第三方卡框素材。
